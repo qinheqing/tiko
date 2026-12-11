@@ -211,7 +211,64 @@ test('the task column is resized by dragging its border, within limits', () => {
   expect(width()).toBe(260)
   fireEvent.pointerDown(grip, { clientX: 260, pointerId: 1 })
   fireEvent.pointerMove(grip, { clientX: -500, pointerId: 1 })
+  // Drawn as it goes, written on release.
+  expect(width()).toBe(260)
+  fireEvent.pointerUp(grip, { pointerId: 1 })
   expect(width()).toBe(120)
+})
+
+// 92 days over 800px: about 8.7px a day, so 87px is ten days.
+const tipOf = (bar: HTMLElement) =>
+  within(bar.parentElement!).getByRole('tooltip', { hidden: true }).textContent
+const dragBar = (name: string, to: number) => {
+  const bar = screen.getByRole('slider', { name })
+  fireEvent.pointerDown(bar, { clientX: 100, pointerId: 1 })
+  fireEvent.pointerMove(bar, { clientX: 100 + to / 2, pointerId: 1 })
+  fireEvent.pointerMove(bar, { clientX: 100 + to, pointerId: 1 })
+  return bar
+}
+
+test('a bar drag is drawn as it goes and written once, on release', () => {
+  renderGantt()
+  const before = current()
+  const bar = dragBar('Design review dates', 87)
+  expect(current()).toBe(before)
+  expect(tipOf(bar)).toContain('Thu Oct 22 – Sat Oct 24')
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows()[1]).toMatchObject({ start: '2026-10-22', end: '2026-10-24' })
+})
+
+test('Esc during a drag puts the bar back and writes nothing', () => {
+  renderGantt()
+  const before = current()
+  const bar = dragBar('Design review dates', 87)
+  fireEvent.keyDown(window, { key: 'Escape' })
+  fireEvent.pointerMove(bar, { clientX: 300, pointerId: 1 })
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(current()).toBe(before)
+  expect(tipOf(bar)).toContain('Mon Oct 12 – Wed Oct 14')
+})
+
+test('a drag lands on the plan as it is on release, keeping what others changed meanwhile', () => {
+  renderGantt()
+  const bar = dragBar('Design review dates', 87)
+  const theirs = rows().map((r) => (r.id === 'a' ? { ...r, end: '2026-10-30' } : r))
+  act(() => remote('g', { ...current(), rows: theirs }))
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows().map((r) => [r.start, r.end])).toEqual([
+    ['2026-10-05', '2026-10-30'],
+    ['2026-10-22', '2026-10-24'],
+  ])
+})
+
+test('a drag of a row someone removed meanwhile ends without a write', () => {
+  renderGantt()
+  const bar = dragBar('Design review dates', 87)
+  act(() => remote('g', { ...current(), rows: rows().filter((r) => r.id !== 'b') }))
+  const theirs = current()
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows().map((r) => r.id)).toEqual(['a'])
+  expect(current()).toEqual(theirs)
 })
 
 test('the module title is renamed in its header', () => {

@@ -9,6 +9,7 @@ What the measurements of `specs/019-performance` and `specs/021-performance-2` w
 | `repeat.py` | A step run several times, or against several builds in turn: the median and the spread of every number |
 | `window.py` | What the server saw in one measured window, read from Prometheus |
 | `profile.py` | Top frames of a py-spy profile |
+| `gantt/seed.py`, `gantt/bench.mjs` | One Gantt of 200 to 1000 rows: open, scroll, drag a row and a stage, at 1x and 4x CPU in a browser (spec 063) |
 
 The scripts use `httpx`, `websockets` and `pycrdt`, which the backend already has:
 
@@ -56,3 +57,7 @@ Compare two builds only from one such series. A number from another day is anoth
 A step passes when a pointer and an edit reach the others in a room within 150 ms at p95, a board opens within 2 s at p95 and there are no errors.
 
 Do not read the SQLite file of a running instance from the host on Docker Desktop: closing that connection checkpoints the WAL across the VM boundary and the API answers "disk I/O error" until it is restarted.
+
+## Gantt size
+
+`gantt/seed.py` makes one board per plan, named by rows and stages per leaf, and prints the boards as JSON for `gantt/bench.mjs`. The bench needs Playwright in the folder it runs from; the header of the script has the commands. Plans above today's limits need a stand with them raised by hand, never committed: `MAX_ROWS` in `frontend/src/modules/gantt/rows.ts`, `backend/app/domain/gantt_steps.py` and `backend/app/domain/gantt_bring.py`, `max_length` of `rows` in `backend/app/domain/modules/gantt.py`, `MAX_CONTENT_BYTES` in `backend/app/domain/modules/__init__.py` and `MAX_MESSAGE_BYTES` in `backend/app/domain/live.py`. Run it against a production build: the dev server's checks make every number worse.

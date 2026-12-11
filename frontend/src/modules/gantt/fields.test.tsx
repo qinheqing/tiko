@@ -136,6 +136,7 @@ describe('columns', () => {
             rowHeight={34}
             lane={0}
             onChange={(next) => changes.push(next)}
+            drag={(edit) => changes.push(edit(shown))}
             onRow={() => {}}
           />
         </ReactFlowProvider>
@@ -213,6 +214,7 @@ describe('typed fields', () => {
             rowHeight={34}
             lane={0}
             onChange={() => {}}
+            drag={() => {}}
             onRow={(r) => saved.push(r)}
           />
         </ReactFlowProvider>
@@ -263,6 +265,7 @@ describe('tracker fields', () => {
             rowHeight={34}
             lane={0}
             onChange={(next) => changed.push(next)}
+            drag={() => {}}
             onRow={() => {}}
           />
         </ReactFlowProvider>
@@ -304,6 +307,7 @@ describe('tracker fields', () => {
             rowHeight={34}
             lane={0}
             onChange={() => {}}
+            drag={() => {}}
             onRow={() => {}}
           />
         </ReactFlowProvider>

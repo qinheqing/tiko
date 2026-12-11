@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Drag a Gantt bar, stage, milestone or column edge without wiping out what others change meanwhile: the move is saved once, when you let go, and keeps their edits to other rows. Press Esc while dragging to put it back.
+
 ## [2026.12.0] - 2026-12-06
 
 ### Added

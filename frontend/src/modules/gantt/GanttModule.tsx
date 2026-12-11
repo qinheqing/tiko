@@ -98,7 +98,7 @@ import {
   updateRow,
   type Row,
 } from '@/modules/gantt/rows'
-import type { GanttContent } from '@/modules/gantt/schema'
+import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { newId } from '@/lib/id'
 import { land, withRules, type Brought, type Landed } from '@/modules/gantt/bring'
 import {
@@ -111,7 +111,7 @@ import {
   type Block,
   type Rule,
 } from '@/modules/gantt/BringWindow'
-import { pushDependents, pushInGesture, type Gesture } from '@/modules/gantt/push'
+import { pushDependents } from '@/modules/gantt/push'
 import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
@@ -217,11 +217,11 @@ export function GanttModule({
   }
   // Following rows show their task's dates; the board keeps them outside undo, so a guest of a
   // public link, who cannot read the tracker, sees the same bars.
-  const content = followTracker(stored, taskOf)
-  const latest = useRef(content)
+  const base = followTracker(stored, taskOf)
+  const latest = useRef(base)
   const saved = useRef(stored)
   useEffect(() => {
-    latest.current = content
+    latest.current = base
     saved.current = stored
   })
   // Written when this tab's own tracker data changes, not on every change of the board: two
@@ -239,22 +239,63 @@ export function GanttModule({
   }
   // Every change passes here, so no tree edit leaves a leaf apart from its stages, a bar a
   // person moved keeps the dates they gave it, and rows waiting for it make way.
-  const gesture = useRef<Gesture | null>(null)
+  const settle = (next: GanttContent) => {
+    const { content: made, pushed } = pushDependents(base, fitLeaves(syncDone(next)))
+    return { pushed, ...detachEdited(base, made) }
+  }
+  // A drag keeps its change as an edit of the plan and draws it each frame; on release it is
+  // written once, on the plan as it is then, so others' edits made meanwhile stay.
+  const [dragged, setDragged] = useState<{ edit: Edit } | null>(null)
+  const draft = useRef<Edit | null>(null)
+  const pressed = useRef(false)
+  const dropped = useRef(false)
+  const content = dragged ? settle(dragged.edit(base)).content : base
+  const drag = (edit: Edit) => {
+    if (!pressed.current) return onChange(edit(latest.current))
+    if (dropped.current) return
+    draft.current = edit
+    setDragged({ edit })
+  }
+  const dropDrag = () => {
+    draft.current = null
+    setDragged(null)
+  }
   useEffect(() => {
-    const end = () => (gesture.current = null)
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
+    const release = () => {
+      pressed.current = false
+      const edit = draft.current
+      dropDrag()
+      if (edit) onChangeNow.current(edit(latest.current))
+    }
+    const cancel = () => {
+      pressed.current = false
+      dropDrag()
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
     return () => {
-      window.removeEventListener('pointerup', end)
-      window.removeEventListener('pointercancel', end)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
     }
   }, [])
+  // Esc drops the drag before anything else hears it; the rest of the press changes nothing.
+  const dragging = dragged !== null
+  useEffect(() => {
+    if (!dragging) return
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      dropped.current = true
+      dropDrag()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [dragging])
   const onChange = (next: GanttContent) => {
-    const fitted = fitLeaves(syncDone(next))
-    const { content: made, pushed } = gesture.current
-      ? pushInGesture(gesture.current, fitted)
-      : pushDependents(content, fitted)
-    const { content: kept, detached } = detachEdited(content, made)
+    const { content: kept, pushed, detached } = settle(next)
     write(kept)
     if (pushed.length > 0) {
       toast(
@@ -334,15 +375,15 @@ export function GanttModule({
     if (next) onChange(next)
   }
   // A parent's bar moves its whole branch, or stretches its own dates around its children.
-  const onParentSpan = (row: Row, next: Span) => {
-    const current = barSpan(row)
-    const moved = next.end - next.start === current.end - current.start
-    onChange(
-      moved
-        ? shiftBranch(content, row.id, next.start - current.start)
-        : resizeParent(content, row.id, next),
-    )
-  }
+  const onParentSpan = (row: Row, next: Span) =>
+    drag((plan) => {
+      const at = plan.rows.findIndex((r) => r.id === row.id)
+      if (at < 0) return plan
+      const current = branchSpan(plan.rows, at)
+      return next.end - next.start === current.end - current.start
+        ? shiftBranch(plan, row.id, next.start - current.start)
+        : resizeParent(plan, row.id, next)
+    })
 
   const [bring, setBring] = useState<{
     /** A new window for every bring, so a choice never carries over to another task. */
@@ -583,7 +624,7 @@ export function GanttModule({
   useEffect(() => {
     keys.current = (event) => {
       if (!ownsKey(event, rootEl.current)) return
-      if (event.key === 'Escape' && !rowDrag.busy()) {
+      if (event.key === 'Escape' && !rowDrag.busy() && !draft.current) {
         event.preventDefault()
         event.stopPropagation()
         pickRows(new Set())
@@ -636,8 +677,10 @@ export function GanttModule({
     <DragStoreContext.Provider value={store}>
       <div
         ref={rootEl}
-        // A drag's pushes are measured from where it began; see pushInGesture.
-        onPointerDownCapture={() => (gesture.current = { base: content, moved: new Set() })}
+        onPointerDownCapture={() => {
+          pressed.current = true
+          dropped.current = false
+        }}
         // A popover's keys bubble through React to the board's node, whose Esc deselects the Gantt
         // and whose arrows move it; they belong to the popover.
         onKeyDown={(event) => {
@@ -692,7 +735,7 @@ export function GanttModule({
                 width={content.labelWidth}
                 min={LABEL_WIDTH.min}
                 max={Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)}
-                onWidth={(labelWidth) => onChange({ ...content, labelWidth })}
+                onWidth={(labelWidth) => drag((plan) => ({ ...plan, labelWidth }))}
               />
               <div
                 className={cn(
@@ -852,6 +895,7 @@ export function GanttModule({
                 lane={lane}
                 stickTop={expanded ? stickTop : undefined}
                 onChange={onChange}
+                drag={drag}
                 onRow={(next) => onChange(updateRow(content, next.id, () => next))}
               />
             )}
@@ -948,7 +992,7 @@ export function GanttModule({
                         label={stagesLabel(row, taskOf(row))}
                         done={leafDone(row, task)}
                         {...trackerNotes(row, hasChildren, task, off)}
-                        onRow={(next) => onChange(updateRow(content, row.id, () => next))}
+                        onRow={(next) => drag((plan) => updateRow(plan, row.id, () => next))}
                       />
                     ) : (
                       <GanttBar
@@ -966,7 +1010,7 @@ export function GanttModule({
                         onSpan={(next) =>
                           hasChildren
                             ? onParentSpan(row, next)
-                            : onChange(updateRow(content, row.id, (r) => fitStages(r, next)))
+                            : drag((plan) => updateRow(plan, row.id, (r) => fitStages(r, next)))
                         }
                       />
                     )}
@@ -1001,7 +1045,7 @@ export function GanttModule({
                 key={milestone.id}
                 milestone={milestone}
                 axis={axis}
-                onChange={(change) => onChange(updateMilestone(content, milestone.id, change))}
+                onChange={(change) => drag((plan) => updateMilestone(plan, milestone.id, change))}
                 onRemove={() => onChange(removeMilestone(content, milestone.id))}
               />
             ))}

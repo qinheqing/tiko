@@ -9,9 +9,9 @@ description: "Task list for a Gantt of 1000 rows"
 ## Phase 1: Slice `gantt-write-on-release`
 
 - [ ] T001 Bench seed and script in `scripts/load/gantt/`, baseline numbers at 200 rows
-- [ ] T002 Gesture as an operation; bars, stages, milestones, resizers write on release; Esc, blur, pointercancel
-- [ ] T003 Tests rewritten to one write per gesture; edit by another person during a drag survives
-- [ ] T004 CHANGELOG, guide note on Esc
+- [x] T002 Gesture as an operation; bars, stages, milestones, resizers write on release; Esc, blur, pointercancel
+- [x] T003 Tests rewritten to one write per gesture; edit by another person during a drag survives
+- [x] T004 CHANGELOG, guide note on Esc
 
 ## Phase 2: Slice `gantt-live-rows`
 

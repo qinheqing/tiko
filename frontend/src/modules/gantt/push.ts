@@ -93,23 +93,3 @@ export function pushDependents(
   }
   return still
 }
-
-/** One drag of a bar: the plan as the drag found it, and the rows it pushed on the way. */
-export type Gesture = { base: GanttContent; moved: Set<string> }
-
-/**
- * `pushDependents` for one frame of a drag, measured from where the drag began: rows pushed on an
- * earlier frame go back first, so dragging back within the same drag takes the push back too.
- */
-export function pushInGesture(gesture: Gesture, next: GanttContent) {
-  const back = new Map(gesture.base.rows.map((r) => [r.id, r]))
-  const input = {
-    ...next,
-    rows: next.rows.map((r) => (gesture.moved.has(r.id) && back.get(r.id)) || r),
-  }
-  const result = pushDependents(gesture.base, input)
-  result.content.rows.forEach((r, i) => {
-    if (r !== input.rows[i]) gesture.moved.add(r.id)
-  })
-  return result
-}

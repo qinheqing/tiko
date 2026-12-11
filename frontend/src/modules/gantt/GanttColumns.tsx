@@ -34,7 +34,7 @@ import {
 } from '@/modules/gantt/fields'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { HEADER, type Row } from '@/modules/gantt/rows'
-import type { GanttContent } from '@/modules/gantt/schema'
+import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { Shift } from '@/modules/gantt/drag-store'
 import { cn } from '@/lib/utils'
 import { toastError } from '@/lib/toast'
@@ -53,6 +53,8 @@ type Props = {
   /** Expanded: the header sticks this far from the top while rows scroll. */
   stickTop?: number
   onChange: (content: GanttContent) => void
+  /** A width drag: drawn as it goes, written on release. */
+  drag: (edit: Edit) => void
   onRow: (row: Row) => void
 }
 
@@ -67,6 +69,7 @@ export function GanttColumns({
   lane,
   stickTop,
   onChange,
+  drag,
   onRow,
 }: Props) {
   const columns = content.columns ?? []
@@ -91,7 +94,7 @@ export function GanttColumns({
               width={columnWidth(content, id)}
               min={COLUMN_WIDTHS.min}
               max={COLUMN_WIDTHS.max}
-              onWidth={(width) => onChange(setColumnWidth(content, id, width))}
+              onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
               onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
             />
           </div>

@@ -72,6 +72,9 @@ export const ganttSchema = z.object({
 
 export type GanttContent = z.infer<typeof ganttSchema>
 
+/** A change of a plan, applied to whatever the plan is when it lands. */
+export type Edit = (plan: GanttContent) => GanttContent
+
 export function ganttDefaults(): GanttContent {
   const quarter = currentQuarter(today())
   return {
