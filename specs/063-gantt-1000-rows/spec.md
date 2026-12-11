@@ -37,7 +37,7 @@
 
    A row's body is valid on its own (a leaf spans its stages), so it can be written and checked alone. Place and body are separate so that a move and a date edit of the same row by two people both stay. A move writes the moved row's place only.
 3. **Split and join live in one layer.** The live binding in the web app and the live document on the server split a plan when writing and join it when reading. Everything above them (the Gantt, the canvas, search, REST, MCP, export, import, copies, saved boards) keeps seeing one `GanttContent` as today. Writes from REST, the API and the web app go through the same per-row diff, so a save that changes one row writes one row, and one that keeps the order writes no positions.
-4. **Cost per edit follows the change.** Parsing, comparing and copying a plan in the web app cost in proportion to the rows that changed: unchanged rows keep their identity between renders, so each row draws again only when it changed.
+4. **Cost per edit follows the change.** Parsing, comparing and copying a plan in the web app cost in proportion to the rows that changed: unchanged rows keep their identity between renders, so each row draws again only when it changed. Slice 2 reads only the nodes a change touched and parses a module's content once per change; keeping row identity across another person's edit follows if the bench of slice 4 needs it.
 5. **One migration, at server start.** The first server process of the release splits every stored Gantt in one storage migration, before any tab can open a board; the stored version and updated time do not change. A node that still has `content` is in the old shape wherever it comes from (a restore, an import, a rollback and upgrade again): the server splits it and removes `content`. No client ever writes `content`.
 6. **Old tabs reload.** The live connection carries a shape version. The server closes a connection without it with the existing "too big" close code, which every tab of an earlier release already answers by reloading, and the reload brings the new app. A new close code with a visible "Reload to get the new version" message is added to the live contract for the next change of shape. Going back to an earlier release after this migration is not supported; the release notes say so.
 
@@ -47,9 +47,9 @@
    - a row whose parent is gone, or a parent cycle: the row moves to the top level, at the end;
    - a row deeper than 5 levels: lifted to level 5;
    - a leaf whose dates no longer span its stages: its dates are fitted to them;
-   - a line to a missing row, a second line for the same pair, a line between a row and its ancestor: dropped;
+   - a line to a missing row, to itself, or a second line for the same pair: dropped (a line between a row and its ancestor stays: the Gantt allows it today);
    - two stages with one id: the later gets a new id;
-   - more than 1000 rows or 400 lines: the newest are dropped and the person who added them gets a toast naming how many.
+   - more than 1000 rows or 400 lines: the newest are dropped; the toast naming how many, to the person who added them, comes with slice 4.
 
    The web app applies the parent and depth rules when it joins a plan, so tabs agree before the repair arrives. A full check of the whole plan runs on REST saves, imports and the migration.
 
