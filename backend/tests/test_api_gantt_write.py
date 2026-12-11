@@ -139,7 +139,9 @@ def test_a_gantt_open_in_a_tab_takes_steps_and_the_tab_sees_them(app, admin):
     sockets = TestClient(app)
     sockets.__enter__()
     try:
-        with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+        with sockets.websocket_connect(
+            f"/api/boards/{board_id}/live?shape=2", headers=headers
+        ) as socket:
             tab = Tab(socket)
             # As the web app writes it: rows without `collapsed`.
             tab.add(gantt_node("g1", [ROW]) | {"width": 960, "height": 320}, order=5)

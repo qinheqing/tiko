@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from app.api import deps
 from app.api.boards import RefreshOut
-from app.api.live import close, serve
+from app.api.live import close, old_shape, serve
 from app.domain.boards import task_refs
 from app.domain.errors import DomainError, NotFound, TooManyAttempts
 from app.domain.live import ACCESS_CHANGED, ROOM_FULL, room_key
@@ -106,6 +106,8 @@ async def live_public_board(websocket: WebSocket, token: str, key: str) -> None:
     links: PublicLinks = state.public_links
     # Accepted before the link is checked: a refused upgrade cannot carry a close code.
     await websocket.accept()
+    if await old_shape(websocket):
+        return
     try:
         board_id, *_ = await anyio.to_thread.run_sync(links.find, token)
         if key != room_key(board_id):

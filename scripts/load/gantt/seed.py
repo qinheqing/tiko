@@ -48,7 +48,9 @@ def gantt(rows_count: int, stages: int, types: list[str], people: list[str]) -> 
     for i in range(rows_count):
         if i % 10 == 0:
             parent = f"p{i}"
-            rows.append({"id": parent, "title": f"Epic {i // 10}", "start": day(0), "end": day(200)})
+            rows.append(
+                {"id": parent, "title": f"Epic {i // 10}", "start": day(0), "end": day(200)}
+            )
             continue
         off = (i * 7) % 120
         row = {

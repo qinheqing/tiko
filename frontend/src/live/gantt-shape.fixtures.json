@@ -1,0 +1,240 @@
+{
+  "join": [
+    {
+      "name": "rows depth first, siblings by position then id",
+      "parts": {
+        "plan": { "start": "2026-10-01", "end": "2026-12-31", "scale": "week" },
+        "rows": {
+          "c": { "place": { "pos": 1 }, "body": { "title": "C", "start": "2026-10-05", "end": "2026-10-06" } },
+          "a": { "place": { "pos": 0 }, "body": { "title": "A", "start": "2026-10-05", "end": "2026-10-06" } },
+          "b": { "place": { "parent": "a", "pos": 0 }, "body": { "title": "B", "start": "2026-10-05", "end": "2026-10-06" } },
+          "d": { "place": { "pos": 1 }, "body": { "title": "D", "start": "2026-10-05", "end": "2026-10-06" } }
+        },
+        "milestones": { "m2": { "date": "2026-11-02", "title": "Two" }, "m1": { "date": "2026-11-01", "title": "One" } },
+        "links": { "l1": { "from": "a", "to": "c" } }
+      },
+      "content": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "rows": [
+          { "id": "a", "title": "A", "start": "2026-10-05", "end": "2026-10-06" },
+          { "id": "b", "title": "B", "start": "2026-10-05", "end": "2026-10-06", "parent": "a" },
+          { "id": "c", "title": "C", "start": "2026-10-05", "end": "2026-10-06" },
+          { "id": "d", "title": "D", "start": "2026-10-05", "end": "2026-10-06" }
+        ],
+        "milestones": [
+          { "id": "m1", "date": "2026-11-01", "title": "One" },
+          { "id": "m2", "date": "2026-11-02", "title": "Two" }
+        ],
+        "links": [{ "id": "l1", "from": "a", "to": "c" }]
+      }
+    },
+    {
+      "name": "a row whose parent is gone goes to the top level after the rest",
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 0 }, "body": { "title": "A" } },
+          "x": { "place": { "parent": "gone", "pos": 0.5 }, "body": { "title": "X" } },
+          "b": { "place": { "pos": 1 }, "body": { "title": "B" } }
+        },
+        "milestones": {},
+        "links": {}
+      },
+      "content": {
+        "rows": [
+          { "id": "a", "title": "A" },
+          { "id": "b", "title": "B" },
+          { "id": "x", "title": "X" }
+        ],
+        "milestones": [],
+        "links": []
+      }
+    },
+    {
+      "name": "a ring of parents is broken at its first row",
+      "parts": {
+        "plan": {},
+        "rows": {
+          "p": { "place": { "parent": "q", "pos": 0 }, "body": { "title": "P" } },
+          "q": { "place": { "parent": "p", "pos": 1 }, "body": { "title": "Q" } },
+          "a": { "place": { "pos": 0 }, "body": { "title": "A" } }
+        },
+        "milestones": {},
+        "links": {}
+      },
+      "content": {
+        "rows": [
+          { "id": "a", "title": "A" },
+          { "id": "p", "title": "P" },
+          { "id": "q", "title": "Q", "parent": "p" }
+        ],
+        "milestones": [],
+        "links": []
+      }
+    },
+    {
+      "name": "rows deeper than five levels are lifted to the fifth",
+      "parts": {
+        "plan": {},
+        "rows": {
+          "r1": { "place": { "pos": 0 }, "body": {} },
+          "r2": { "place": { "parent": "r1", "pos": 0 }, "body": {} },
+          "r3": { "place": { "parent": "r2", "pos": 0 }, "body": {} },
+          "r4": { "place": { "parent": "r3", "pos": 0 }, "body": {} },
+          "r5": { "place": { "parent": "r4", "pos": 0 }, "body": {} },
+          "r6": { "place": { "parent": "r5", "pos": 0 }, "body": {} },
+          "r7": { "place": { "parent": "r6", "pos": 0 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      },
+      "content": {
+        "rows": [
+          { "id": "r1" },
+          { "id": "r2", "parent": "r1" },
+          { "id": "r3", "parent": "r2" },
+          { "id": "r4", "parent": "r3" },
+          { "id": "r5", "parent": "r4" },
+          { "id": "r6", "parent": "r4" },
+          { "id": "r7", "parent": "r4" }
+        ],
+        "milestones": [],
+        "links": []
+      }
+    },
+    {
+      "name": "entries of the wrong shape are left out",
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 0 }, "body": { "title": "A" } },
+          "b": { "place": { "pos": "1" }, "body": { "title": "B" } },
+          "c": { "body": { "title": "C" } },
+          "d": "D"
+        },
+        "milestones": { "m1": "not a milestone" },
+        "links": {}
+      },
+      "content": { "rows": [{ "id": "a", "title": "A" }], "milestones": [], "links": [] }
+    }
+  ],
+  "split": [
+    {
+      "name": "a new plan numbers siblings from zero",
+      "content": {
+        "start": "2026-10-01",
+        "rows": [
+          { "id": "a", "title": "A" },
+          { "id": "b", "title": "B", "parent": "a" },
+          { "id": "c", "title": "C" }
+        ],
+        "milestones": [{ "id": "m1", "date": "2026-11-01", "title": "One" }],
+        "links": [{ "id": "l1", "from": "a", "to": "c" }]
+      },
+      "before": {},
+      "parts": {
+        "plan": { "start": "2026-10-01" },
+        "rows": {
+          "a": { "place": { "pos": 0 }, "body": { "title": "A" } },
+          "b": { "place": { "parent": "a", "pos": 0 }, "body": { "title": "B" } },
+          "c": { "place": { "pos": 1 }, "body": { "title": "C" } }
+        },
+        "milestones": { "m1": { "date": "2026-11-01", "title": "One" } },
+        "links": { "l1": { "from": "a", "to": "c" } }
+      }
+    },
+    {
+      "name": "the same order keeps every position",
+      "content": { "rows": [{ "id": "a" }, { "id": "b" }, { "id": "c" }] },
+      "before": {
+        "a": { "place": { "pos": 0.5 }, "body": {} },
+        "b": { "place": { "pos": 3 }, "body": {} },
+        "c": { "place": { "pos": 7 }, "body": {} }
+      },
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 0.5 }, "body": {} },
+          "b": { "place": { "pos": 3 }, "body": {} },
+          "c": { "place": { "pos": 7 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      }
+    },
+    {
+      "name": "a row moved to the front is the only one to get a new position",
+      "content": { "rows": [{ "id": "c" }, { "id": "a" }, { "id": "b" }] },
+      "before": {
+        "a": { "place": { "pos": 0 }, "body": {} },
+        "b": { "place": { "pos": 1 }, "body": {} },
+        "c": { "place": { "pos": 2 }, "body": {} }
+      },
+      "parts": {
+        "plan": {},
+        "rows": {
+          "c": { "place": { "pos": -1 }, "body": {} },
+          "a": { "place": { "pos": 0 }, "body": {} },
+          "b": { "place": { "pos": 1 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      }
+    },
+    {
+      "name": "rows put between two go between their positions",
+      "content": { "rows": [{ "id": "a" }, { "id": "x" }, { "id": "y" }, { "id": "b" }] },
+      "before": {
+        "a": { "place": { "pos": 0 }, "body": {} },
+        "b": { "place": { "pos": 1 }, "body": {} }
+      },
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 0 }, "body": {} },
+          "x": { "place": { "pos": 0.3333333333333333 }, "body": {} },
+          "y": { "place": { "pos": 0.6666666666666666 }, "body": {} },
+          "b": { "place": { "pos": 1 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      }
+    },
+    {
+      "name": "a row under a new parent starts there anew",
+      "content": { "rows": [{ "id": "a" }, { "id": "b", "parent": "a" }, { "id": "c" }] },
+      "before": {
+        "a": { "place": { "pos": 0 }, "body": {} },
+        "b": { "place": { "pos": 1 }, "body": {} },
+        "c": { "place": { "pos": 2 }, "body": {} }
+      },
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 0 }, "body": {} },
+          "b": { "place": { "parent": "a", "pos": 0 }, "body": {} },
+          "c": { "place": { "pos": 2 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      }
+    },
+    {
+      "name": "rows added after the last go one by one after it",
+      "content": { "rows": [{ "id": "a" }, { "id": "x" }, { "id": "y" }] },
+      "before": { "a": { "place": { "pos": 4 }, "body": {} } },
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 4 }, "body": {} },
+          "x": { "place": { "pos": 5 }, "body": {} },
+          "y": { "place": { "pos": 6 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      }
+    }
+  ]
+}

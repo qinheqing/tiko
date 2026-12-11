@@ -101,7 +101,7 @@ class Instance:
 
     @contextmanager
     def socket(self, worker: int, board_id: str, session: str):
-        url = f"ws://127.0.0.1:{self.ports[worker]}/api/boards/{board_id}/live"
+        url = f"ws://127.0.0.1:{self.ports[worker]}/api/boards/{board_id}/live?shape=2"
         headers = {"Cookie": f"tiko_session={session}"}
         path = self._unix(worker)
         opened = unix_connect(path, url, additional_headers=headers) if path else None

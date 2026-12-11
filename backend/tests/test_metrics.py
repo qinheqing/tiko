@@ -28,7 +28,7 @@ def test_an_open_board_shows_in_the_metrics():
     admin = signed_in(app_with())
     board = admin.post("/api/boards", json={"name": "Plan"}).json()
     before = admin.get("/metrics").text
-    with admin.websocket_connect(f"/api/boards/{board['id']}/live") as socket:
+    with admin.websocket_connect(f"/api/boards/{board['id']}/live?shape=2") as socket:
         socket.receive_bytes()
         text = admin.get("/metrics").text
     assert value(text, "tiko_live_rooms") == 1
@@ -106,9 +106,9 @@ def test_a_socket_the_server_refuses_is_counted_under_its_code(monkeypatch):
     full = 'tiko_live_closes_total{code="4429"}'
     text = admin.get("/metrics").text
     before = value(text, full) if full in text else 0
-    with admin.websocket_connect(f"/api/boards/{board['id']}/live") as first:
+    with admin.websocket_connect(f"/api/boards/{board['id']}/live?shape=2") as first:
         first.receive_bytes()
-        with admin.websocket_connect(f"/api/boards/{board['id']}/live") as second:
+        with admin.websocket_connect(f"/api/boards/{board['id']}/live?shape=2") as second:
             assert second.receive()["code"] == 4429
     assert value(admin.get("/metrics").text, full) == before + 1
 
@@ -134,7 +134,7 @@ def test_the_metrics_port_answers_while_the_event_loop_is_busy(monkeypatch):
     port = free_port()
     with signed_in(app_with(tiko_metrics_token=TOKEN, tiko_metrics_port=port)) as admin:
         board = admin.post("/api/boards", json={"name": "Plan"}).json()
-        with admin.websocket_connect(f"/api/boards/{board['id']}/live") as live:
+        with admin.websocket_connect(f"/api/boards/{board['id']}/live?shape=2") as live:
             live.receive_bytes()
             deadline = time.monotonic() + 3
             while value(scrape(port, TOKEN)[1], 'tiko_live_sockets{kind="person"}') != 1:

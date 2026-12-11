@@ -126,7 +126,7 @@ class World:
         if origin:
             headers["origin"] = origin
         with self.sockets.websocket_connect(
-            f"/api/boards/{board_id}/live", headers=headers
+            f"/api/boards/{board_id}/live?shape=2", headers=headers
         ) as socket:
             yield Tab(socket)
 
@@ -139,7 +139,7 @@ class World:
         """Someone with the public link and no session."""
         found = TestClient(self.app).get(f"/api/public/{token}")
         room = found.json()["room"] if found.is_success else "00"
-        with self.sockets.websocket_connect(f"/api/public/{token}/live/{room}") as socket:
+        with self.sockets.websocket_connect(f"/api/public/{token}/live/{room}?shape=2") as socket:
             yield Tab(socket)
 
     def guest_close_code(self, token: str) -> int:
@@ -578,7 +578,9 @@ def test_shutdown_saves_open_boards_and_tells_tabs_to_come_back(world):
     headers = {"cookie": f"tiko_session={admin.cookies.get('tiko_session')}"}
     sockets = TestClient(app)
     sockets.__enter__()
-    with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+    with sockets.websocket_connect(
+        f"/api/boards/{board_id}/live?shape=2", headers=headers
+    ) as socket:
         tab = Tab(socket)
         tab.add(sticky("unsaved"))
         tab.sync()
@@ -695,3 +697,19 @@ def test_a_planning_change_reaches_every_open_board_but_not_guests(world):
         ann.sync()
         # The guest's next message is the edit, not the planning change.
         assert guest.read()[0] == YMessageType.SYNC
+
+
+@pytest.mark.parametrize(("query", "code"), [("", 1009), ("?shape=1", 4426)])
+def test_a_tab_of_another_shape_is_closed_and_told_why(world, query, code):
+    """A tab from before spec 063 sends no shape and reloads on 1009; later ones see 4426."""
+    app = create_app(Settings(db_path=":memory:"))
+    admin = signed_in(app)
+    board_id = admin.post("/api/boards", json={"name": "Sprint"}).json()["id"]
+    headers = {"cookie": f"tiko_session={admin.cookies.get('tiko_session')}"}
+    with (
+        TestClient(app) as sockets,
+        sockets.websocket_connect(f"/api/boards/{board_id}/live{query}", headers=headers) as socket,
+    ):
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_bytes()
+        assert closed.value.code == code

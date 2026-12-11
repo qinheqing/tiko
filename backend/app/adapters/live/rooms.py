@@ -126,6 +126,9 @@ class Room:
         # Saves come from timers and other processes too; each goes to the board's workspace.
         self.workspace = workspace
         self.live = live = LiveDoc(state)
+        # A state from before spec 063, say from a backup, keeps a Gantt as one value.
+        if state is not None:
+            live.split_gantts()
         self.last = doc
         self.version = version
         self.connections: set[Connection] = set()

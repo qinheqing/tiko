@@ -109,7 +109,9 @@ def test_a_dry_run_on_an_open_board_reaches_no_tab(app, admin, full):
     sockets = TestClient(app)
     sockets.__enter__()
     try:
-        with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+        with sockets.websocket_connect(
+            f"/api/boards/{board_id}/live?shape=2", headers=headers
+        ) as socket:
             tab = Tab(socket)
             room = app.state.live._rooms[board_id]
             last, state = room.last, room.live.state()

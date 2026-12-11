@@ -8,7 +8,15 @@ from urllib.parse import urlsplit
 import anyio.to_thread
 from fastapi import APIRouter, WebSocket
 
-from app.domain.live import ACCESS_CHANGED, MAX_MESSAGE_BYTES, POLICY, SESSION_ENDED, TOO_BIG
+from app.domain.live import (
+    ACCESS_CHANGED,
+    MAX_MESSAGE_BYTES,
+    POLICY,
+    SESSION_ENDED,
+    SHAPE,
+    TOO_BIG,
+    UPGRADE,
+)
 from app.observability import LIVE_CLOSES, live_message
 
 router = APIRouter(tags=["live"])
@@ -41,6 +49,15 @@ async def close(websocket: WebSocket, code: int) -> None:
     await websocket.close(code)
 
 
+async def old_shape(websocket: WebSocket) -> bool:
+    """Closes a tab that keeps the board in another shape; True when it did."""
+    shape = websocket.query_params.get("shape")
+    if shape == SHAPE:
+        return False
+    await close(websocket, TOO_BIG if shape is None else UPGRADE)
+    return True
+
+
 @router.websocket("/boards/{board_id}/live")
 async def live_board(websocket: WebSocket, board_id: str) -> None:
     state = websocket.app.state
@@ -50,6 +67,8 @@ async def live_board(websocket: WebSocket, board_id: str) -> None:
         return
     # Accepted before the role is known: a refused upgrade cannot carry a close code.
     await websocket.accept()
+    if await old_shape(websocket):
+        return
     role = await anyio.to_thread.run_sync(state.members.role, person, board_id)
     if role is None:
         await close(websocket, ACCESS_CHANGED)

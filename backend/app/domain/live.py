@@ -2,7 +2,9 @@
 
 A node is stored as {type, place: {x, y, parentId?}, size: {width?, height?}, order, data: {...}},
 an edge as {source, target, sourceHandle?, targetHandle?}. Every leaf is one value, so the last
-writer wins per key (specs/009-realtime/data-model.md).
+writer wins per key (specs/009-realtime/data-model.md). A Gantt keeps its content as parts
+instead, a row per entry (`gantt_shape`, spec 063); everything outside this module and the
+binding of the web app reads it joined, as `content`.
 """
 
 from typing import Any
@@ -10,6 +12,7 @@ from typing import Any
 from pycrdt import Doc, Map
 from pydantic import TypeAdapter, ValidationError
 
+from app.domain import gantt_shape
 from app.domain.boards import (
     CARD,
     LEGACY_CARD,
@@ -20,6 +23,7 @@ from app.domain.boards import (
     Node,
     check_doc,
 )
+from app.domain.modules.gantt_mend import mend, restore_bad
 
 # Origin of the server's own writes (repairs, REST saves); never in anyone's undo history.
 SERVER = "server"
@@ -43,6 +47,12 @@ TOO_SLOW = 1013
 SESSION_ENDED = 4401
 ACCESS_CHANGED = 4403
 ROOM_FULL = 4429
+# The tab runs a release that keeps the board in another shape: it reloads for the new one.
+UPGRADE = 4426
+
+# The shape of the shared document a tab must speak, sent as `?shape=` when it joins. A tab
+# without it predates spec 063; it is closed with TOO_BIG, which those tabs answer by reloading.
+SHAPE = "2"
 
 # A message type of our own next to y-protocols' 0–3: the instance's planning lists changed.
 PLANNING_CHANGED = 100
@@ -53,6 +63,21 @@ Stored = dict[str, dict[str, Any]]
 
 _NODE = TypeAdapter(Node)
 _EDGE = TypeAdapter(Edge)
+
+
+_PARTS = ("plan", *gantt_shape.LISTS)
+
+
+def _gantt(data: Any) -> bool:
+    return isinstance(data, dict) and data.get("kind") == "gantt"
+
+
+def _joined(data: dict[str, Any]) -> dict[str, Any]:
+    """A Gantt's data with its parts joined into `content`; any other data as it is."""
+    if not _gantt(data) or "plan" not in data:
+        return data
+    rest = {k: v for k, v in data.items() if k not in _PARTS}
+    return {**rest, "content": gantt_shape.join({k: data.get(k) for k in _PARTS})}
 
 
 def stored_node(node: dict[str, Any], order: float) -> dict[str, Any]:
@@ -171,7 +196,18 @@ def repaired(
             continue
         if _well_formed(node) and node["type"] == LEGACY_CARD:
             node = {**node, "type": CARD}
-        if _well_formed(node) and _valid(_NODE, json_node(node_id, node)):
+        was = previous.get(node_id)
+        if _well_formed(node) and _plan_of(node) is not None:
+            node, fixes = _mended(node, was, mend)
+            notes.extend(fixes)
+        ok = _well_formed(node) and _valid(_NODE, json_node(node_id, node))
+        if not ok and _plan_of(node) is not None:
+            # A Gantt keeps the rows that are fine and loses only the broken ones.
+            fewer, fixes = _mended(node, was, restore_bad)
+            if _valid(_NODE, json_node(node_id, fewer)):
+                node, ok = fewer, True
+                notes.extend(fixes)
+        if ok:
             good[node_id] = node
         elif node_id in previous:
             order = node.get("order") if isinstance(node, dict) else None
@@ -246,6 +282,19 @@ def repaired(
     return good, kept, notes
 
 
+def _plan_of(node: dict[str, Any] | None) -> dict[str, Any] | None:
+    data = node.get("data") if isinstance(node, dict) else None
+    content = data.get("content") if _gantt(data) else None
+    return content if isinstance(content, dict) else None
+
+
+def _mended(node: dict[str, Any], was: dict[str, Any] | None, fix: Any) -> tuple[Any, list[str]]:
+    content, notes = fix(_plan_of(node), _plan_of(was))
+    if not notes:
+        return node, notes
+    return {**node, "data": {**node["data"], "content": content}}, notes
+
+
 def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:
     """A locked node as it may be: moved and reacted to, otherwise as it was."""
     if now is None:
@@ -259,6 +308,16 @@ def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any
         "data": {**data, **reactions},
     }
     return now if now == allowed else allowed
+
+
+def _parts_map(content: dict[str, Any]) -> dict[str, Any]:
+    parts = gantt_shape.split(content)
+    return {
+        "plan": parts["plan"],
+        "rows": Map({row_id: Map(entry) for row_id, entry in parts["rows"].items()}),
+        "milestones": Map(parts["milestones"]),
+        "links": Map(parts["links"]),
+    }
 
 
 class LiveDoc:
@@ -288,8 +347,11 @@ class LiveDoc:
 
     @staticmethod
     def _plain_node(node: Any) -> Any:
-        shaped = isinstance(node, Map) and isinstance(node.get("data"), Map)
-        return node.to_py() if shaped else None
+        if not (isinstance(node, Map) and isinstance(node.get("data"), Map)):
+            return None
+        plain = node.to_py()
+        plain["data"] = _joined(plain["data"])
+        return plain
 
     def checked(self) -> tuple[Stored, Stored] | None:
         """The document as the last repair left it, while nothing has touched it since."""
@@ -326,12 +388,10 @@ class LiveDoc:
                 if have.get(key) != node[key]:
                     ops.append(lambda n=node_id, k=key, v=node[key]: self._nodes[n].update({k: v}))
             for key in have["data"].keys() - node["data"].keys():
-                ops.append(lambda n=node_id, k=key: self._nodes[n]["data"].pop(k))
+                ops.append(lambda n=node_id, k=key: self._pop_data(n, k))
             for key, value in node["data"].items():
                 if key not in have["data"] or have["data"][key] != value:
-                    ops.append(
-                        lambda n=node_id, k=key, v=value: self._nodes[n]["data"].update({k: v})
-                    )
+                    ops.append(lambda n=node_id, k=key, v=value: self._set_data(n, k, v))
         for edge_id in current_edges.keys() - edges.keys():
             ops.append(lambda edge_id=edge_id: self._edges.pop(edge_id))
         for edge_id, edge in edges.items():
@@ -345,7 +405,72 @@ class LiveDoc:
         return True
 
     def _put_node(self, node_id: str, node: dict[str, Any]) -> None:
-        self._nodes[node_id] = Map({**node, "data": Map(node["data"])})
+        data = node["data"]
+        content = data.get("content") if _gantt(data) else None
+        if not isinstance(content, dict):
+            self._nodes[node_id] = Map({**node, "data": Map(data)})
+            return
+        rest = {k: v for k, v in data.items() if k != "content"}
+        self._nodes[node_id] = Map({**node, "data": Map({**rest, **_parts_map(content)})})
+
+    def _set_data(self, node_id: str, key: str, value: Any) -> None:
+        data = self._nodes[node_id]["data"]
+        if key == "content" and _gantt(data.to_py()) and isinstance(value, dict):
+            self._write_plan(data, value)
+        else:
+            data.update({key: value})
+
+    def _pop_data(self, node_id: str, key: str) -> None:
+        data = self._nodes[node_id]["data"]
+        for k in _PARTS if key == "content" and "plan" in data else (key,):
+            if k in data:
+                data.pop(k)
+
+    @staticmethod
+    def _write_plan(data: Map, content: dict[str, Any]) -> None:
+        """Writes a Gantt's content as parts, touching only the entries that differ."""
+        rows = data.get("rows")
+        if "plan" not in data or not all(isinstance(data.get(k), Map) for k in gantt_shape.LISTS):
+            if "content" in data:
+                data.pop("content")
+            data.update(_parts_map(content))
+            return
+        parts = gantt_shape.split(content, rows.to_py())
+        if data.get("plan") != parts["plan"]:
+            data["plan"] = parts["plan"]
+        for name in ("milestones", "links"):
+            have = data[name]
+            for item_id in set(have.keys()) - parts[name].keys():
+                have.pop(item_id)
+            for item_id, item in parts[name].items():
+                if have.get(item_id) != item:
+                    have[item_id] = item
+        for row_id in set(rows.keys()) - parts["rows"].keys():
+            rows.pop(row_id)
+        for row_id, entry in parts["rows"].items():
+            row = rows.get(row_id)
+            if not isinstance(row, Map):
+                rows[row_id] = Map(entry)
+                continue
+            for key in ("place", "body"):
+                if row.get(key) != entry[key]:
+                    row[key] = entry[key]
+
+    def split_gantts(self) -> bool:
+        """Turns every Gantt still keeping one `content` into parts; whatever brought it here."""
+        old = [
+            node["data"]
+            for node in self._nodes.values()
+            if isinstance(node, Map)
+            and isinstance(node.get("data"), Map)
+            and node["data"].get("kind") == "gantt"
+            and isinstance(node["data"].get("content"), dict)
+        ]
+        if old:
+            with self.doc.transaction(origin=SERVER):
+                for data in old:
+                    self._write_plan(data, data.get("content"))
+        return bool(old)
 
     def rename_type(self, old: str, new: str) -> bool:
         """Gives every node of the type `old` the type `new`, whatever else the node holds."""
