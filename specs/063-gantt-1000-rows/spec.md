@@ -1,6 +1,6 @@
 # Feature Specification: A Gantt of 1000 rows
 
-**Status**: Draft for G1 and G2; architecture and EGM reviews applied.
+**Status**: G1 and G2 passed 2026-12-11; architecture and EGM reviews applied.
 
 **Input**: Early users plan a quarter as hypothesis → epics → tasks, and bringing an epic along with its tasks (spec 059) fills a plan fast. A Gantt holds 200 rows today, and a plan with many stages hits its 256 KB content limit before that. A measurement on seeded plans of 200, 500 and 1000 rows with 0, 3 and 12 stages per row found four costs that grow with the plan:
 
