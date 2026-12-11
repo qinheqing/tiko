@@ -101,9 +101,12 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
         )}
       >
         {view && def ? (
-          <Asleep asleep={asleep}>
-            <def.View {...view} />
-          </Asleep>
+          // Asleep it is also left out of style and layout: the open view covers it anyway.
+          <div className="h-full" style={asleep ? { contentVisibility: 'hidden' } : undefined}>
+            <Asleep asleep={asleep}>
+              <def.View {...view} />
+            </Asleep>
+          </div>
         ) : (
           <p className="text-muted-foreground p-3 text-[13px]">
             {def

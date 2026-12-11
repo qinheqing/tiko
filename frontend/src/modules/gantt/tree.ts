@@ -19,10 +19,14 @@ export function depths(rows: Row[]) {
 
 /** Index just past the last descendant of rows[index]. */
 export function subtreeEnd(rows: Row[], index: number) {
-  const depth = depths(rows)
-  const base = depth.get(rows[index].id)!
+  // The subtree follows its row directly: it runs while each row's parent is inside it. A walk
+  // over the subtree only, so asking it of every row stays linear.
+  const inside = new Set([rows[index].id])
   let end = index + 1
-  while (end < rows.length && depth.get(rows[end].id)! > base) end++
+  while (end < rows.length && rows[end].parent !== undefined && inside.has(rows[end].parent!)) {
+    inside.add(rows[end].id)
+    end++
+  }
   return end
 }
 

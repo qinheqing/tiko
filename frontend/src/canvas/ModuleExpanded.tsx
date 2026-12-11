@@ -65,7 +65,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
           // From the dialog itself: the scroller state is still empty in this first render.
           ;(event.currentTarget as HTMLElement)
             .querySelector<HTMLElement>('[data-expanded-scroll]')
-            ?.focus()
+            ?.focus({ preventScroll: true })
         }}
         // Esc in a field ends the edit there; the view stays open.
         onEscapeKeyDown={(event) => {
