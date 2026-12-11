@@ -9,7 +9,7 @@ import { Handles } from '@/canvas/nodes/Handles'
 import type { ModuleNode as ModuleNodeType } from '@/canvas/types'
 import { ExpandModuleContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
-import { findModule } from '@/modules/registry'
+import { findModule, parseContent } from '@/modules/registry'
 import { cn } from '@/lib/utils'
 import { useReadOnly } from '@/canvas/readonly'
 import { usePlanning } from '@/planning/context'
@@ -21,7 +21,7 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
   const host = useContext(ModuleHostContext)
   const expand = useContext(ExpandModuleContext)
   const def = findModule(data.kind)
-  const parsed = def?.schema.safeParse(data.content)
+  const parsed = def && parseContent(def, data.content)
   const onChange = useCallback(
     (content: unknown) => updateNodeData(id, { content }),
     [id, updateNodeData],

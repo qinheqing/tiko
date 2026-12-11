@@ -11,6 +11,7 @@ import {
   type StoredEdge,
   type StoredNode,
 } from '@/live/doc'
+import { ganttEntries, isGanttData, joinedData, writeGantt } from '@/live/gantt-live'
 
 /** Transaction origin of this tab's own edits: what its undo history covers. */
 export const LOCAL = 'local'
@@ -44,6 +45,11 @@ export class LiveBinding {
   private seenOrder = new Map<string, number>()
   private seenEdges = new Map<string, string>()
   private texts = new WeakMap<AppNode, Seen>()
+  // Nodes as read from the document, rebuilt only when a transaction touched them: a big Gantt
+  // is not read again for every change elsewhere on the board.
+  private read_ = new Map<string, StoredNode>()
+  private touched = new Set<string>()
+  private remoteTexts = new WeakMap<StoredNode, string>()
   private snapshot: {
     nodes: Record<string, StoredNode>
     edges: Record<string, StoredEdge>
@@ -55,6 +61,12 @@ export class LiveBinding {
     this.doc = doc
     this.nodes = doc.getMap('nodes')
     this.edges = doc.getMap('edges')
+    this.nodes.observeDeep((events) => {
+      for (const event of events) {
+        if (event.path.length) this.touched.add(String(event.path[0]))
+        else for (const id of event.changes.keys.keys()) this.touched.add(id)
+      }
+    })
     doc.on('afterTransaction', (transaction: Y.Transaction) => {
       if (transaction.changed.size === 0) return
       this.snapshot = null
@@ -66,10 +78,20 @@ export class LiveBinding {
     if (this.snapshot) return this.snapshot
     const nodes: Record<string, StoredNode> = {}
     this.nodes.forEach((map, id) => {
+      const kept = this.touched.has(id) ? undefined : this.read_.get(id)
+      if (kept) {
+        nodes[id] = kept
+        return
+      }
+      this.read_.delete(id)
       if (!(map instanceof Y.Map) || !(map.get('data') instanceof Y.Map)) return
       const value: unknown = map.toJSON()
-      if (isStoredNode(value)) nodes[id] = value
+      if (!isStoredNode(value)) return
+      nodes[id] = { ...value, data: joinedData(value.data) }
+      this.read_.set(id, nodes[id])
     })
+    for (const id of this.read_.keys()) if (!this.nodes.has(id)) this.read_.delete(id)
+    this.touched.clear()
     // An arrow to a node this tab cannot draw is left out with it.
     const shown = new Set(toJson(nodes, {}).nodes.map((node) => node.id))
     const visible: Record<string, StoredNode> = {}
@@ -89,6 +111,15 @@ export class LiveBinding {
       this.texts.set(node, seen)
     }
     return seen
+  }
+
+  private remoteText(node: StoredNode): string {
+    let text = this.remoteTexts.get(node)
+    if (text === undefined) {
+      text = canon(contentOf(node))
+      this.remoteTexts.set(node, text)
+    }
+    return text
   }
 
   /** The board as the shared document has it; what the canvas shows after the first sync. */
@@ -122,7 +153,7 @@ export class LiveBinding {
       }
       const text = this.local(node).text
       const pending = seen !== undefined && seen.text !== text
-      if (node.dragging || pending || text === canon(contentOf(remote[doc.id]))) {
+      if (node.dragging || pending || text === this.remoteText(remote[doc.id])) {
         out.push(node)
         continue
       }
@@ -172,7 +203,7 @@ export class LiveBinding {
       const seen = this.seenNodes.get(node.id)
       const there = remote.nodes[node.id]
       if (seen?.text !== text) {
-        if (there && canon(contentOf(there)) === text) {
+        if (there && this.remoteText(there) === text) {
           this.seenNodes.set(node.id, { text, content })
         } else if (this.canWrite && !(seen && !there)) {
           // `seen && !there`: someone deleted it; the pull takes it off the canvas.
@@ -226,9 +257,16 @@ export class LiveBinding {
   patchData(id: string, patch: Record<string, unknown>): boolean {
     const data = this.nodes.get(id)?.get('data')
     if (!this.canWrite || !(data instanceof Y.Map)) return false
+    const there = this.read().nodes[id]?.data
     this.doc.transact(() => {
       for (const [field, value] of Object.entries(patch)) {
         if (value === undefined) data.delete(field)
+        else if (field === 'content' && there && isGanttData(there))
+          writeGantt(
+            data,
+            value as Record<string, unknown>,
+            there.content as Record<string, unknown>,
+          )
         else data.set(field, value)
       }
     }, UNTRACKED)
@@ -291,7 +329,11 @@ export class LiveBinding {
       fresh.set('place', plain(content.place))
       fresh.set('size', plain(content.size))
       fresh.set('order', order)
-      fresh.set('data', new Y.Map(Object.entries(plain(content.data))))
+      const gantt = isGanttData(content.data) && typeof content.data.content === 'object'
+      fresh.set(
+        'data',
+        new Y.Map(gantt ? ganttEntries(content.data) : Object.entries(plain(content.data))),
+      )
       this.nodes.set(id, fresh)
       return
     }
@@ -302,7 +344,10 @@ export class LiveBinding {
     for (const field of new Set([...Object.keys(content.data), ...Object.keys(before.data)])) {
       const value = content.data[field]
       if (canon(value) === canon(before.data[field])) continue
-      if (value === undefined) data.delete(field)
+      if (field === 'content' && value !== undefined && isGanttData(content.data)) {
+        const seen = isGanttData(before.data) ? before.data.content : undefined
+        writeGantt(data, value as Record<string, unknown>, seen as Record<string, unknown>)
+      } else if (value === undefined) data.delete(field)
       else data.set(field, plain(value))
     }
   }

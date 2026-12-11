@@ -1,5 +1,6 @@
 import { useEdgesState, useNodesState, type XYPosition } from '@xyflow/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
 import type { Board } from '@/api/boards'
@@ -48,6 +49,9 @@ const TOO_BIG = 1009
 const SESSION_ENDED = 4401
 const ACCESS_CHANGED = 4403
 const ROOM_FULL = 4429
+const UPGRADE = 4426
+// Mirrors SHAPE in backend/app/domain/live.py: how this release keeps the board (spec 063).
+const SHAPE = '2'
 // Mirrors PLANNING_CHANGED in backend/app/domain/live.py.
 const PLANNING_CHANGED = 100
 const VOTES_CHANGED = 101
@@ -152,7 +156,11 @@ export function useLiveBoard(
       socketUrl(guest !== undefined),
       guest ?? `${board.id}/live`,
       doc,
-      { disableBc: true, resyncInterval: guest ? GUEST_RESYNC_MS : -1 },
+      {
+        disableBc: true,
+        resyncInterval: guest ? GUEST_RESYNC_MS : -1,
+        params: { shape: SHAPE },
+      },
     )
     provider.messageHandlers[PLANNING_CHANGED] = () =>
       window.dispatchEvent(new Event(PLANNING_CHANGED_EVENT))
@@ -264,6 +272,13 @@ export function useLiveBoard(
         accessChanged.current()
         // A new role remounts the board with a new connection; the same role comes back here.
         retry = setTimeout(() => provider.connect(), RECONNECT_AFTER_ACCESS_MS)
+      }
+      if (code === UPGRADE) {
+        toast('A new version of tiko is out. Reload to get it.', {
+          id: 'tiko-upgrade',
+          duration: Infinity,
+          action: { label: 'Reload', onClick: () => window.location.reload() },
+        })
       }
       if (code === ROOM_FULL) {
         setStatus('full')

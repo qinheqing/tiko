@@ -5,12 +5,27 @@
       "parts": {
         "plan": { "start": "2026-10-01", "end": "2026-12-31", "scale": "week" },
         "rows": {
-          "c": { "place": { "pos": 1 }, "body": { "title": "C", "start": "2026-10-05", "end": "2026-10-06" } },
-          "a": { "place": { "pos": 0 }, "body": { "title": "A", "start": "2026-10-05", "end": "2026-10-06" } },
-          "b": { "place": { "parent": "a", "pos": 0 }, "body": { "title": "B", "start": "2026-10-05", "end": "2026-10-06" } },
-          "d": { "place": { "pos": 1 }, "body": { "title": "D", "start": "2026-10-05", "end": "2026-10-06" } }
+          "c": {
+            "place": { "pos": 1 },
+            "body": { "title": "C", "start": "2026-10-05", "end": "2026-10-06" }
+          },
+          "a": {
+            "place": { "pos": 0 },
+            "body": { "title": "A", "start": "2026-10-05", "end": "2026-10-06" }
+          },
+          "b": {
+            "place": { "parent": "a", "pos": 0 },
+            "body": { "title": "B", "start": "2026-10-05", "end": "2026-10-06" }
+          },
+          "d": {
+            "place": { "pos": 1 },
+            "body": { "title": "D", "start": "2026-10-05", "end": "2026-10-06" }
+          }
         },
-        "milestones": { "m2": { "date": "2026-11-02", "title": "Two" }, "m1": { "date": "2026-11-01", "title": "One" } },
+        "milestones": {
+          "m2": { "date": "2026-11-02", "title": "Two" },
+          "m1": { "date": "2026-11-01", "title": "One" }
+        },
         "links": { "l1": { "from": "a", "to": "c" } }
       },
       "content": {

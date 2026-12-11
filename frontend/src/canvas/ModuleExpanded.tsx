@@ -6,7 +6,7 @@ import type { ModuleNode } from '@/canvas/types'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ExpandedContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
-import { findModule } from '@/modules/registry'
+import { findModule, parseContent } from '@/modules/registry'
 import { cn } from '@/lib/utils'
 import { usePlanning } from '@/planning/context'
 
@@ -32,7 +32,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const [box, setBox] = useState<Box>({ width: 0, height: 0 })
   const def = findModule(node.data.kind)
-  const parsed = def?.schema.safeParse(node.data.content)
+  const parsed = def && parseContent(def, node.data.content)
 
   useEffect(() => {
     if (!scroller) return

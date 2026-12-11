@@ -63,7 +63,7 @@ export function joinGantt(parts: GanttParts): Item {
       placed.add(id)
       const lifted = chain.length >= MAX_DEPTH ? chain.slice(0, MAX_DEPTH - 1) : chain
       const parent = lifted.at(-1)
-      out.push({ id, ...withoutPlace(rows[id].body), ...(parent !== undefined && { parent }) })
+      out.push({ id, ...rowBody(rows[id].body), ...(parent !== undefined && { parent }) })
       const below = [...lifted, id]
       for (const child of [...(children.get(id) ?? [])].reverse()) {
         if (!placed.has(child)) stack.push({ id: child, chain: below })
@@ -80,7 +80,8 @@ export function joinGantt(parts: GanttParts): Item {
   }
 }
 
-function withoutPlace(body: Item): Item {
+/** A row without its id and parent: what its entry keeps as `body`. */
+export function rowBody(body: Item): Item {
   const { id: _id, parent: _parent, ...rest } = body
   return rest
 }
@@ -98,7 +99,12 @@ function items(map: unknown): Item[] {
  * writes the moved rows only.
  */
 export function splitGantt(content: Item, before: Record<string, RowEntry> = {}): GanttParts {
-  const { rows = [], milestones = [], links = [], ...plan } = content as Item & {
+  const {
+    rows = [],
+    milestones = [],
+    links = [],
+    ...plan
+  } = content as Item & {
     rows?: Item[]
     milestones?: Item[]
     links?: Item[]
@@ -121,7 +127,7 @@ export function splitGantt(content: Item, before: Record<string, RowEntry> = {})
       const id = ids[index]
       out[id] = {
         place: { ...(parent !== undefined && { parent }), pos: pos[index] },
-        body: withoutPlace(row),
+        body: rowBody(row),
       }
     })
   }
@@ -134,27 +140,7 @@ export function splitGantt(content: Item, before: Record<string, RowEntry> = {})
  * stays, the others go between their kept neighbours.
  */
 export function positions(ids: string[], known: (id: string) => number | undefined): number[] {
-  const less = (a: number, b: number) => {
-    const [pa, pb] = [known(ids[a])!, known(ids[b])!]
-    return pa < pb || (pa === pb && ids[a] < ids[b])
-  }
-  // Longest rising run by patience sorting; `tails[k]` ends the best run of length k + 1.
-  const tails: number[] = []
-  const back = new Array<number>(ids.length).fill(-1)
-  ids.forEach((id, index) => {
-    if (known(id) === undefined) return
-    let lo = 0
-    let hi = tails.length
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if (less(tails[mid], index)) lo = mid + 1
-      else hi = mid
-    }
-    back[index] = lo > 0 ? tails[lo - 1] : -1
-    tails[lo] = index
-  })
-  const kept = new Set<number>()
-  for (let at = tails.at(-1) ?? -1; at !== -1; at = back[at]) kept.add(at)
+  const kept = risingRun(ids, known)
   const out = ids.map((id, index) => (kept.has(index) ? known(id)! : NaN))
   let index = 0
   while (index < ids.length) {
@@ -180,4 +166,57 @@ export function positions(ids: string[], known: (id: string) => number | undefin
     index = end
   }
   return out
+}
+
+/** Indices of the longest run of known positions that rises, by patience sorting. */
+function risingRun(ids: string[], known: (id: string) => number | undefined): Set<number> {
+  const less = (a: number, b: number) => {
+    const [pa, pb] = [known(ids[a])!, known(ids[b])!]
+    return pa < pb || (pa === pb && ids[a] < ids[b])
+  }
+  // Longest rising run by patience sorting; `tails[k]` ends the best run of length k + 1.
+  const tails: number[] = []
+  const back = new Array<number>(ids.length).fill(-1)
+  ids.forEach((id, index) => {
+    if (known(id) === undefined) return
+    let lo = 0
+    let hi = tails.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (less(tails[mid], index)) lo = mid + 1
+      else hi = mid
+    }
+    back[index] = lo > 0 ? tails[lo - 1] : -1
+    tails[lo] = index
+  })
+  const kept = new Set<number>()
+  for (let at = tails.at(-1) ?? -1; at !== -1; at = back[at]) kept.add(at)
+  return kept
+}
+
+/**
+ * Rows this change put somewhere else: under another parent, new, or out of their order among
+ * the siblings they had. Only their places are written, so a move by someone else that this tab
+ * has not seen yet is not undone.
+ */
+export function movedRows(before: Item[], after: Item[]): Set<string> {
+  const groups = (rows: Item[]) => {
+    const out = new Map<unknown, string[]>()
+    for (const row of rows) {
+      const siblings = out.get(row.parent)
+      if (siblings) siblings.push(row.id as string)
+      else out.set(row.parent, [row.id as string])
+    }
+    return out
+  }
+  const was = groups(before)
+  const moved = new Set<string>()
+  for (const [parent, ids] of groups(after)) {
+    const index = new Map((was.get(parent) ?? []).map((id, at) => [id, at]))
+    const kept = risingRun(ids, (id) => index.get(id))
+    ids.forEach((id, at) => {
+      if (!kept.has(at)) moved.add(id)
+    })
+  }
+  return moved
 }

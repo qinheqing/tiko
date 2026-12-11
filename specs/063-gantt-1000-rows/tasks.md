@@ -15,11 +15,11 @@ description: "Task list for a Gantt of 1000 rows"
 
 ## Phase 2: Slice `gantt-live-rows`
 
-- [ ] T005 Split, join and positions, shared fixtures, TS and Python
-- [ ] T006 Binding writes and reads per entry; incremental `read()`; parse cache
-- [ ] T007 Server live doc per entry; repair by changed entries; `gantt_mend` cases; trim message
-- [ ] T008 Shape version on the socket, 1009 for old tabs, `UPGRADE` 4426
-- [ ] T009 Startup migration `gantt_split`, split on room open
+- [x] T005 Split, join and positions, shared fixtures, TS and Python
+- [x] T006 Binding writes and reads per entry; incremental `read()`; parse cache
+- [x] T007 Server live doc per entry; repair by changed entries; `gantt_mend` cases; trim message
+- [x] T008 Shape version on the socket, 1009 for old tabs, `UPGRADE` 4426
+- [x] T009 Startup migration `gantt_split`, split on room open
 - [ ] T010 Bench on a raised stand in the PR; release note on no downgrade
 
 ## Phase 3: Slice `gantt-virtual-rows`
