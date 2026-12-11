@@ -13,6 +13,7 @@ import {
   type Span,
 } from '@/modules/gantt/timeline'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
+import { overFull } from '@/modules/gantt/size'
 import { insertRow } from '@/modules/gantt/tree'
 import type { PlanningState } from '@/planning/context'
 import { newId } from '@/lib/id'
@@ -26,7 +27,8 @@ export const ROW_HEIGHT = 34
 // Names in a line under each stage, like the spreadsheet the plan came from.
 export const ROW_HEIGHT_BELOW = 50
 export const FOOTER = 40
-export const MAX_ROWS = 200
+// Mirrors MAX_ROWS in backend/app/domain/modules/gantt.py.
+export const MAX_ROWS = 1000
 /** Rows a Gantt draws on the board; the expanded view shows the rest (spec 063). */
 export const BOARD_ROWS = 200
 
@@ -144,5 +146,11 @@ export function acceptCard(
     visible.length,
   )
   const before = visible[slot]?.row.id ?? null
-  return insertRow(content, makeRow(content, task, day), before, visible[slot - 1]?.depth ?? 0)
+  const next = insertRow(
+    content,
+    makeRow(content, task, day),
+    before,
+    visible[slot - 1]?.depth ?? 0,
+  )
+  return next && !overFull(content, next) ? next : null
 }

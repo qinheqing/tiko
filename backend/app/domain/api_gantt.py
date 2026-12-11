@@ -328,9 +328,13 @@ def narrow(
     start: date | None = None,
     end: date | None = None,
     cap: int = CAP,
-) -> tuple[list[RowOut], str | None]:
+    after: int = 0,
+) -> tuple[list[RowOut], str | None, int | None]:
     """Rows of one branch, or whose bars touch a window (with their ancestors); folded to the
-    top level of what remains when that is more than `cap`, with a note on how to narrow."""
+    top level of what remains when that is more than `cap`, with a note on how to narrow.
+
+    A top level of more than `cap` rows comes `cap` at a time from `after`, with the index the
+    next page starts at (spec 063)."""
     kept = rows
     if branch is not None:
         index = next((i for i, row in enumerate(kept) if row.id == branch), None)
@@ -350,7 +354,7 @@ def narrow(
                     at = by_id.get(at.parent) if at.parent else None
         kept = [row for row in kept if row.id in wanted]
     if len(kept) <= cap:
-        return kept, None
+        return kept, None, None
     top = min(row.depth for row in kept)
     depths = [row.depth for row in kept]
     folded = [
@@ -362,4 +366,11 @@ def narrow(
         f"{len(kept)} rows are too many for one answer; these are the top ones. Pass branch "
         "with a row id, or start and end dates, to read the rows under them."
     )
-    return folded, note
+    if len(folded) <= cap:
+        return folded, note, None
+    page = folded[after : after + cap]
+    more = after + cap if after + cap < len(folded) else None
+    note += f" The top level has {len(folded)} rows; this is {after + 1} to {after + len(page)}."
+    if more is not None:
+        note += " Pass cursor for the next ones."
+    return page, note, more

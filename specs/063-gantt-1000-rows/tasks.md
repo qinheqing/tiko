@@ -30,7 +30,7 @@ description: "Task list for a Gantt of 1000 rows"
 
 ## Phase 4: Slice `gantt-1000`
 
-- [ ] T014 Limits 1000 rows and 768 KB, byte count shared by both sides
+- [x] T014 Limits 1000 rows and 768 KB, byte count shared by both sides
 - [ ] T015 Toasts at every limit on web; 422 on REST and MCP
-- [ ] T016 `read_gantt` cursor past a 100-row top level; contract
+- [x] T016 `read_gantt` cursor past a 100-row top level; contract
 - [ ] T017 Budgets met on the bench; guide and CHANGELOG

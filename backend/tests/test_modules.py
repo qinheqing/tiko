@@ -1,9 +1,12 @@
+import json
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
 from app.domain.boards import BoardDoc, check_doc, task_refs
 from app.domain.errors import ValidationFailed
-from app.domain.modules import validate_module
+from app.domain.modules import content_bytes, validate_module
 
 GANTT = {"start": "2026-10-01", "end": "2026-12-31", "scale": "week"}
 
@@ -37,6 +40,34 @@ def test_unknown_kind_passes_through():
 def test_content_size_is_limited():
     with pytest.raises(ValueError, match="over 256 KB"):
         validate_module("future_thing", {"blob": "x" * 300_000})
+
+
+def test_a_gantt_holds_768_kb_counted_as_compact_utf8():
+    def plan(people: int) -> dict:
+        # Cyrillic titles take two bytes a letter; people ids fill the stages.
+        stage = {"type": "t", "start": "2026-10-05", "end": "2026-10-09"}
+        rows = [
+            {
+                "id": f"r{i}",
+                "title": "п" * 199,
+                "start": "2026-10-05",
+                "end": "2026-10-09",
+                "stages": [
+                    {
+                        **stage,
+                        "id": f"s{i}",
+                        "people": [f"person-with-a-long-id-{k:03}" for k in range(people)],
+                    }
+                ],
+            }
+            for i in range(1000)
+        ]
+        return {"start": "2026-10-01", "end": "2026-12-31", "rows": rows}
+
+    assert content_bytes(plan(3)) < 768 * 1024 < content_bytes(plan(10))
+    assert validate_module("gantt", plan(3))
+    with pytest.raises(ValueError, match="over 768 KB"):
+        validate_module("gantt", plan(10))
 
 
 def test_invalid_kind_name_rejected():
@@ -80,3 +111,10 @@ def test_task_refs_include_module_rows():
     card = {"id": "c", "type": "task_card", "position": {"x": 0, "y": 0}, "data": {"key": "DEV-1"}}
     board = doc([card, module("m", content=GANTT | {"rows": rows}), module("u", "x", {"rows": 1})])
     assert task_refs(board, "jira") == ["jira:DEV-1", "jira:DEV-3"]
+
+
+def test_a_plan_is_counted_as_the_web_app_counts_it():
+    fixture = json.loads(
+        (Path(__file__).parents[2] / "frontend/src/modules/gantt/size.fixtures.json").read_text()
+    )
+    assert content_bytes(fixture["content"]) == fixture["bytes"]

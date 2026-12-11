@@ -113,6 +113,7 @@ import {
   type Rule,
 } from '@/modules/gantt/BringWindow'
 import { pushDependents } from '@/modules/gantt/push'
+import { overFull } from '@/modules/gantt/size'
 import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
@@ -298,6 +299,7 @@ export function GanttModule({
   }, [dragging])
   const onChange = (next: GanttContent) => {
     const { content: kept, pushed, detached } = settle(next)
+    if (overFull(base, kept)) return
     write(kept)
     if (pushed.length > 0) {
       toast(

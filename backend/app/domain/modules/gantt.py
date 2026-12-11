@@ -8,6 +8,8 @@ from app.domain.tasks import SOURCE_PATTERN
 
 MAX_RANGE_DAYS = 1096
 MAX_DEPTH = 5
+# Mirrors MAX_ROWS in frontend/src/modules/gantt/rows.ts.
+MAX_ROWS = 1000
 # Mirrors MAX_STAGES in frontend/src/modules/gantt/stages.ts.
 MAX_STAGES = 20
 MAX_STAGE_PEOPLE = 10
@@ -126,7 +128,7 @@ class GanttContent(_Strict):
     end: date
     scale: Literal["day", "week", "month", "quarter"] = "week"
     labelWidth: int = Field(default=160, ge=120, le=480)  # noqa: N815 - mirrors the frontend
-    rows: list[Row] = Field(default_factory=list, max_length=200)
+    rows: list[Row] = Field(default_factory=list, max_length=MAX_ROWS)
     milestones: list[Milestone] = Field(default_factory=list, max_length=100)
     links: list[Link] = Field(default_factory=list, max_length=400)
     # Where stage people show; absent means inline, so older content stays the same.

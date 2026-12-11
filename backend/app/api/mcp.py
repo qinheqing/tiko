@@ -280,6 +280,10 @@ def create(app: FastAPI) -> TikoMCP:
         end: Annotated[
             date | None, Field(description="Only rows whose bars start this day or earlier.")
         ] = None,
+        cursor: Annotated[
+            str | None,
+            Field(description="The cursor of the previous answer, for the next top-level rows."),
+        ] = None,
     ) -> dict[str, Any]:
         """A gantt plan as the board draws it: rows as a tree with their dates, the live task of
         each row, stages with the people on them, field values, milestones and dependencies.
@@ -304,12 +308,15 @@ def create(app: FastAPI) -> TikoMCP:
                 read = boards.read_module(board, module, role, request)
                 if read.gantt is None:
                     raise NotFound("This module is not a gantt.")
-                rows, note = narrow(read.gantt.rows, branch, start, end)
+                after = int(cursor) if cursor and cursor.isdigit() else 0
+                rows, note, more = narrow(read.gantt.rows, branch, start, end, after=after)
                 answer = read.model_dump(mode="json")
                 answer["gantt"]["rows"] = [row.model_dump(mode="json") for row in rows]
                 answer["url"] = deps.board_url(request, board)
                 if note:
                     answer["note"] = note
+                if more is not None:
+                    answer["cursor"] = str(more)
                 return answer
 
         return _run(work)

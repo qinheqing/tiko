@@ -45,7 +45,7 @@ def test_links_serialize_with_from():
             },
             "duplicates another link",
         ),
-        ({"rows": [row(str(i)) for i in range(201)]}, "at most 200"),
+        ({"rows": [row(str(i)) for i in range(1001)]}, "at most 1000"),
     ],
 )
 def test_rules(extra, reason):

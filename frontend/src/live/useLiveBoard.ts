@@ -55,6 +55,8 @@ const SHAPE = '2'
 // Mirrors PLANNING_CHANGED in backend/app/domain/live.py.
 const PLANNING_CHANGED = 100
 const VOTES_CHANGED = 101
+// Mirrors GANTT_TRIMMED: the count of rows that did not fit follows as ASCII digits.
+const GANTT_TRIMMED = 102
 // A guest sends nothing on its own, and the provider drops a socket that is silent for 30 s.
 const GUEST_RESYNC_MS = 20_000
 const EDITABLE: LiveStatus[] = ['live', 'reconnecting', 'unsaved']
@@ -164,6 +166,16 @@ export function useLiveBoard(
     )
     provider.messageHandlers[PLANNING_CHANGED] = () =>
       window.dispatchEvent(new Event(PLANNING_CHANGED_EVENT))
+    provider.messageHandlers[GANTT_TRIMMED] = (_encoder, decoder) => {
+      const count = Number(new TextDecoder().decode(decoder.arr.subarray(decoder.pos)))
+      decoder.pos = decoder.arr.length
+      toast(
+        count === 1
+          ? '1 row did not fit the plan and was left out.'
+          : `${count} rows did not fit the plan and were left out.`,
+        { id: 'gantt-trimmed' },
+      )
+    }
     provider.messageHandlers[VOTES_CHANGED] = () =>
       window.dispatchEvent(new Event(VOTES_CHANGED_EVENT))
     const awareness = provider.awareness

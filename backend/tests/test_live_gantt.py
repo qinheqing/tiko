@@ -199,14 +199,14 @@ def test_two_stages_with_one_id_from_two_rows_get_two_ids():
 
 
 def test_rows_over_the_limit_are_the_ones_just_added():
-    start = gantt(plan([row(f"r{i}") for i in range(197)]))
+    start = gantt(plan([row(f"r{i}") for i in range(997)]))
 
     def add(prefix: str) -> Callable[[dict], None]:
         return lambda c: c["rows"].extend(row(f"{prefix}{i}") for i in range(3))
 
     merged, notes = merge(start, add("ann"), add("bob"))
     ids = [r["id"] for r in content_of(merged)["rows"]]
-    assert len(ids) == 200 and ids[:197] == [f"r{i}" for i in range(197)]
+    assert len(ids) == 1000 and ids[:997] == [f"r{i}" for i in range(997)]
     assert "gantt_rows_dropped" in notes
 
 

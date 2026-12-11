@@ -1,0 +1,32 @@
+{
+  "content": {
+    "start": "2026-10-01",
+    "end": "2026-12-31",
+    "scale": "week",
+    "labelWidth": 160,
+    "rows": [
+      {
+        "id": "a",
+        "title": "Запуск — этап «Ромашка»",
+        "start": "2026-10-05",
+        "end": "2026-10-09"
+      },
+      {
+        "id": "b",
+        "title": "Emoji 🚀 and \"quotes\"",
+        "start": "2026-10-06",
+        "end": "2026-10-07",
+        "parent": "a"
+      }
+    ],
+    "milestones": [
+      {
+        "id": "m",
+        "date": "2026-11-01",
+        "title": "Срок"
+      }
+    ],
+    "links": []
+  },
+  "bytes": 364
+}

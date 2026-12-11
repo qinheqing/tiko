@@ -4,6 +4,7 @@ The tree itself (a parent gone, a ring, too deep) is fixed when the plan is join
 (`gantt_shape.join`); the rest is fixed here, before the plan is checked (spec 063 Decision 7).
 """
 
+import json
 import uuid
 from typing import Any
 
@@ -46,6 +47,30 @@ def _trim(items: list[Item], limit: int, known: set[str]) -> tuple[list[Item], i
     return [item for index, item in enumerate(items) if index not in drop], over
 
 
+def _size(value: Any) -> int:
+    return len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())
+
+
+def _fit_bytes(content: Item, rows: list[Item], known: set[str]) -> tuple[list[Item], int]:
+    """Rows the merge added dropped from the end until the plan fits GANTT_BYTES again."""
+    from app.domain.modules import GANTT_BYTES
+
+    total = _size({**content, "rows": rows})
+    if total <= GANTT_BYTES:
+        return rows, 0
+    out = list(rows)
+    dropped = 0
+    for index in range(len(out) - 1, -1, -1):
+        if total <= GANTT_BYTES:
+            break
+        if out[index].get("id") in known:
+            continue
+        total -= _size(out[index]) + 1
+        out.pop(index)
+        dropped += 1
+    return out, dropped
+
+
 def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
     """The plan with every merge rule holding again, and a note per kind of fix."""
     rows, milestones, links = content.get("rows"), content.get("milestones"), content.get("links")
@@ -54,8 +79,11 @@ def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
     notes: list[str] = []
 
     rows, cut = _trim(rows, _limit("rows"), _ids(previous, "rows"))
+    rows, over = _fit_bytes(content, rows, _ids(previous, "rows"))
+    cut += over
     if cut:
-        notes.append("gantt_rows_dropped")
+        # One note a row: the room tells the people who added them how many did not fit.
+        notes.extend(["gantt_rows_dropped"] * cut)
         kept = {row.get("id") for row in rows}
         rows = [
             {k: v for k, v in row.items() if k != "parent"}

@@ -16,6 +16,7 @@ from app.domain.errors import ValidationFailed
 from app.domain.gantt_bring import Brought, Make, land
 from app.domain.modules import validate_module
 from app.domain.modules.gantt import (
+    MAX_ROWS,
     MAX_STAGE_PEOPLE,
     MAX_VALUES,
     FieldId,
@@ -27,7 +28,6 @@ from app.domain.modules.gantt import (
 # `date` is also a step's field: a milestone's day.
 date_ = date
 MAX_STEPS = 200
-MAX_ROWS = 200
 NEW_DAYS = 6
 MAX_BRING = 10
 
