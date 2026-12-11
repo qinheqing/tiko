@@ -24,8 +24,8 @@ description: "Task list for a Gantt of 1000 rows"
 
 ## Phase 3: Slice `gantt-virtual-rows`
 
-- [ ] T011 Row window with overscan and pinned rows; labels, timeline, columns
-- [ ] T012 Board cap at 200 with "N more rows · Expand"; sleeping board copy
+- [x] T011 Row window with overscan and pinned rows; labels, timeline, columns
+- [x] T012 Board cap at 200 with "N more rows · Expand"; sleeping board copy
 - [ ] T013 Tests with a mocked scroller; bench in the PR
 
 ## Phase 4: Slice `gantt-1000`

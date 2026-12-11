@@ -42,6 +42,9 @@ import { toastError } from '@/lib/toast'
 type Props = {
   content: GanttContent
   visible: Row[]
+  /** Heights of the rows left undrawn above and below `visible`. */
+  before?: number
+  after?: number
   /** Rows picked in the task column, tinted here too. */
   selected?: ReadonlySet<string>
   fields: Field[]
@@ -62,6 +65,8 @@ type Props = {
 export function GanttColumns({
   content,
   visible,
+  before = 0,
+  after = 0,
   selected,
   fields,
   taskOf,
@@ -102,6 +107,7 @@ export function GanttColumns({
         <ColumnPicker content={content} fields={fields} onChange={onChange} />
       </div>
       {lane > 0 && <div className="bg-muted shrink-0 border-b" style={{ height: lane }} />}
+      {before > 0 && <div aria-hidden style={{ height: before }} />}
       {visible.map((row) => (
         <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
           <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
@@ -135,6 +141,7 @@ export function GanttColumns({
           </div>
         </Shift>
       ))}
+      {after > 0 && <div aria-hidden style={{ height: after }} />}
     </div>
   )
 }

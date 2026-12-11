@@ -89,6 +89,7 @@ import {
   HEADER_ROW,
   LABEL_WIDTH,
   makeRow,
+  BOARD_ROWS,
   MAX_ROWS,
   range,
   ROW_HEIGHT,
@@ -145,7 +146,8 @@ import {
   type Scale,
 } from '@/modules/gantt/timeline'
 import type { ModuleControlsProps, ModuleViewProps } from '@/modules/types'
-import { useZoom } from '@/modules/expanded'
+import { ExpandModuleContext, useZoom } from '@/modules/expanded'
+import { useRowWindow } from '@/modules/gantt/useRowWindow'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { cn } from '@/lib/utils'
 import { didOnboarding } from '@/onboarding/done'
@@ -356,12 +358,14 @@ export function GanttModule({
   ].sort()
   const full = content.rows.length >= MAX_ROWS
   const visible = shownRows(content, planning, taskOf)
+  const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
+  const more = visible.length - capped.length
   const filtered = activeFilters(content, planning.enabled) !== null
   const nested = !readOnly && content.rows.some((r) => r.parent)
   const indexOf = new Map(content.rows.map((r, i) => [r.id, i]))
   const barSpan = (row: Row) => branchSpan(content.rows, indexOf.get(row.id)!)
   const bars = new Map<string, BarPlace>()
-  visible.forEach(({ row }, i) => {
+  capped.forEach(({ row }, i) => {
     const rowSpan = barSpan(row)
     const box = barBox(rowSpan, axis)
     if (!box) return
@@ -589,7 +593,7 @@ export function GanttModule({
     rowsEl,
     ghostEl,
     rows: content.rows,
-    visible,
+    visible: capped,
     rowHeight: height,
     expanded,
     edgeTop: stickTop + HEADER,
@@ -610,6 +614,26 @@ export function GanttModule({
     },
     onSelect: pickRows,
   })
+  // Expanded, only the rows in view are drawn. The row being pressed and the one holding focus
+  // stay drawn, or a drag would lose its pointer and a field its text.
+  const [pins, setPins] = useState<{ press?: string; focus?: string }>({})
+  const rowAt = (clientY: number) => {
+    const top = rowsEl.current?.getBoundingClientRect().top
+    if (top === undefined) return undefined
+    return capped[Math.floor((clientY - top) / (height * getZoom()))]?.row.id
+  }
+  const pin = (kind: 'press' | 'focus', id: string | undefined) => {
+    if (expanded && id !== pins[kind]) setPins((now) => ({ ...now, [kind]: id }))
+  }
+  const pinned = [pins.press, pins.focus].flatMap((id) => {
+    const at = id === undefined ? -1 : capped.findIndex((t) => t.row.id === id)
+    return at < 0 ? [] : [at]
+  })
+  const [from, to] = useRowWindow(rowsEl, expanded, capped.length, height, pinned)
+  const drawn = capped.slice(from, to)
+  const padTop = from * height
+  const padBottom = (capped.length - to) * height
+  const expandModule = useContext(ExpandModuleContext)
   // A row's own buttons act on the whole selection when the row is in it.
   const rowsFor = (id: string) => (selection.has(id) ? [...selection] : [id])
   const lassoFrom = (event: PointerEvent, id?: string) =>
@@ -677,9 +701,16 @@ export function GanttModule({
     <DragStoreContext.Provider value={store}>
       <div
         ref={rootEl}
-        onPointerDownCapture={() => {
+        onPointerDownCapture={(event) => {
           pressed.current = true
           dropped.current = false
+          pin('press', rowAt(event.clientY))
+        }}
+        onFocusCapture={(event) => {
+          // A field in a popover is drawn elsewhere; its row is found by the field it came from.
+          if (!rootEl.current?.contains(event.target)) return
+          const box = event.target.getBoundingClientRect()
+          pin('focus', rowAt(box.top + box.height / 2))
         }}
         // A popover's keys bubble through React to the board's node, whose Esc deselects the Gantt
         // and whose arrows move it; they belong to the popover.
@@ -774,7 +805,8 @@ export function GanttModule({
                 aria-multiselectable
                 className="relative"
               >
-                {visible.map(({ row, depth, hasChildren }) => (
+                {padTop > 0 && <div aria-hidden style={{ height: padTop }} />}
+                {drawn.map(({ row, depth, hasChildren }) => (
                   <Shift key={row.id} id={row.id} label selected={selection.has(row.id)}>
                     <GanttLabel
                       row={row}
@@ -825,6 +857,7 @@ export function GanttModule({
                   </Shift>
                 ))}
                 <Placeholder />
+                {padBottom > 0 && <div aria-hidden style={{ height: padBottom }} />}
                 <LassoBox />
                 <DragGhost
                   ref={ghostEl}
@@ -833,6 +866,16 @@ export function GanttModule({
                   width={content.labelWidth}
                 />
               </div>
+              {more > 0 && (
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground shrink-0 px-3 text-left"
+                  style={{ height }}
+                  onClick={() => expandModule?.(id)}
+                >
+                  {more === 1 ? '1 more row' : `${more} more rows`} · Expand
+                </button>
+              )}
               {expanded && (
                 // Blank rows under a long list, so a lasso has room to start below the last row;
                 // presses fall through to the column, which starts it.
@@ -887,7 +930,9 @@ export function GanttModule({
             {planning.enabled && (
               <GanttColumns
                 content={content}
-                visible={visible.map(({ row }) => row)}
+                visible={drawn.map(({ row }) => row)}
+                before={padTop}
+                after={padBottom}
                 selected={selection}
                 fields={planning.fields}
                 taskOf={taskOf}
@@ -948,7 +993,8 @@ export function GanttModule({
                 }}
               />
             )}
-            {visible.map(({ row, hasChildren }) => {
+            {padTop > 0 && <div aria-hidden style={{ height: padTop }} />}
+            {drawn.map(({ row, hasChildren }) => {
               const task = taskOf(row)
               // Rows with their own dates show the tracker's beside them where the two differ.
               const off = row.key && !follows(row, hasChildren) ? drift(task, barSpan(row)) : null
@@ -1026,6 +1072,7 @@ export function GanttModule({
                 </Shift>
               )
             })}
+            {padBottom > 0 && <div aria-hidden style={{ height: padBottom }} />}
             <FadeWhileDragging>
               <Links
                 links={content.links}

@@ -146,7 +146,7 @@ import {
   type ReactionsHost,
 } from '@/canvas/reactions'
 import { barNodes, withStyle, type Kind, type Style } from '@/canvas/selection-props'
-import { ExpandModuleContext } from '@/modules/expanded'
+import { ExpandedIdContext, ExpandModuleContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
 import { PlanningContext } from '@/planning/context'
 import { getSettings } from '@/api/settings'
@@ -1616,35 +1616,37 @@ export function BoardCanvas({
                       <SelectedByContext.Provider value={live.selections}>
                         <ModuleHostContext.Provider value={moduleHost}>
                           <ExpandModuleContext.Provider value={setExpandedId}>
-                            {readOnly ? (
-                              surface
-                            ) : (
-                              <CanvasContextMenu
-                                target={menuTarget}
-                                onPlace={placeAt}
-                                onAddCards={addCards}
-                                onAddModule={addModule}
-                                onAddImages={(files, point) => void addImages(files, point)}
-                                onDelete={deleteSelection}
-                                cards={cardCounts}
-                                onCollapse={setCollapsed}
-                                onAddTimer={
-                                  timerHolder && (() => addTimer({ holder: timerHolder }))
-                                }
-                              >
-                                {surface}
-                              </CanvasContextMenu>
-                            )}
-                            {expandedNode && (
-                              <ModuleExpanded
-                                node={expandedNode}
-                                readOnly={readOnly}
-                                onChange={(content) =>
-                                  flow.updateNodeData(expandedNode.id, { content })
-                                }
-                                onClose={() => setExpandedId(null)}
-                              />
-                            )}
+                            <ExpandedIdContext.Provider value={expandedId}>
+                              {readOnly ? (
+                                surface
+                              ) : (
+                                <CanvasContextMenu
+                                  target={menuTarget}
+                                  onPlace={placeAt}
+                                  onAddCards={addCards}
+                                  onAddModule={addModule}
+                                  onAddImages={(files, point) => void addImages(files, point)}
+                                  onDelete={deleteSelection}
+                                  cards={cardCounts}
+                                  onCollapse={setCollapsed}
+                                  onAddTimer={
+                                    timerHolder && (() => addTimer({ holder: timerHolder }))
+                                  }
+                                >
+                                  {surface}
+                                </CanvasContextMenu>
+                              )}
+                              {expandedNode && (
+                                <ModuleExpanded
+                                  node={expandedNode}
+                                  readOnly={readOnly}
+                                  onChange={(content) =>
+                                    flow.updateNodeData(expandedNode.id, { content })
+                                  }
+                                  onClose={() => setExpandedId(null)}
+                                />
+                              )}
+                            </ExpandedIdContext.Provider>
                           </ExpandModuleContext.Provider>
                         </ModuleHostContext.Provider>
                       </SelectedByContext.Provider>

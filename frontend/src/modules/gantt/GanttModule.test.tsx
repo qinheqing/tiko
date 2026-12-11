@@ -217,6 +217,19 @@ test('the task column is resized by dragging its border, within limits', () => {
   expect(width()).toBe(120)
 })
 
+test('the board draws 200 rows and says how many more the expanded view shows', () => {
+  const many = Array.from({ length: 300 }, (_, i) => ({
+    id: `r${i}`,
+    title: `Row ${i}`,
+    start: '2026-10-05',
+    end: '2026-10-09',
+  }))
+  renderGantt({}, { ...content, rows: many })
+  expect(screen.getByRole('button', { name: '100 more rows · Expand' })).toBeTruthy()
+  expect(screen.getAllByText('Row 199').length).toBeGreaterThan(0)
+  expect(screen.queryByText('Row 200')).toBeNull()
+})
+
 // 92 days over 800px: about 8.7px a day, so 87px is ten days.
 const tipOf = (bar: HTMLElement) =>
   within(bar.parentElement!).getByRole('tooltip', { hidden: true }).textContent

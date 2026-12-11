@@ -27,6 +27,8 @@ export const ROW_HEIGHT = 34
 export const ROW_HEIGHT_BELOW = 50
 export const FOOTER = 40
 export const MAX_ROWS = 200
+/** Rows a Gantt draws on the board; the expanded view shows the rest (spec 063). */
+export const BOARD_ROWS = 200
 
 export function range(content: GanttContent): Span {
   return { start: parseDay(content.start), end: parseDay(content.end) }
@@ -67,7 +69,9 @@ export function rowsTop(content: GanttContent, planning: PlanningState) {
 
 /** Body height that shows every row on screen, keeping one empty row as a drop target. */
 export function bodyHeight(content: GanttContent, planning: PlanningState) {
-  const rows = Math.max(shownRows(content, planning).length, 1)
+  const shown = shownRows(content, planning).length
+  // Past BOARD_ROWS one more row says how many the expanded view adds.
+  const rows = Math.max(Math.min(shown, BOARD_ROWS) + (shown > BOARD_ROWS ? 1 : 0), 1)
   return rowsTop(content, planning) + rows * rowHeight(content, planning.enabled) + FOOTER
 }
 
