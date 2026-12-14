@@ -208,9 +208,12 @@ def repaired(
             node, fixes = _mended(node, was, mend)
             notes.extend(fixes)
         model = _model(_NODE, json_node(node_id, node)) if _well_formed(node) else None
-        if model is None and _plan_of(node) is not None:
-            # A Gantt keeps the rows that are fine and loses only the broken ones.
+        if model is None and _well_formed(node) and _plan_of(node) is not None:
+            # A Gantt keeps the rows that are fine and loses only the broken ones; lines to a
+            # dropped row go with it.
             fewer, fixes = _mended(node, was, restore_bad)
+            fewer, more = _mended(fewer, was, mend)
+            fixes = fixes + more
             model = _model(_NODE, json_node(node_id, fewer))
             if model is not None:
                 node = fewer

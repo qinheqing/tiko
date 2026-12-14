@@ -80,7 +80,7 @@ export function writeGantt(data: Y.Map<unknown>, next: Item, before: Item | unde
       if (!old) rows.set(id, new Y.Map(Object.entries(plain(entry))))
       continue
     }
-    if (moved.has(id)) map.set('place', plain(entry.place))
+    if (moved.has(id) || parts.renumbered.has(id)) map.set('place', plain(entry.place))
     if (old !== row && (!old || canon(rowBody(old)) !== canon(entry.body)))
       map.set('body', plain(entry.body))
   }

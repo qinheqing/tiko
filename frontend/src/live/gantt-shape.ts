@@ -12,6 +12,8 @@ export type GanttParts = {
   rows: Record<string, RowEntry>
   milestones: Record<string, Item>
   links: Record<string, Item>
+  /** Rows whose siblings had to be numbered again: their places are written too. */
+  renumbered: Set<string>
 }
 
 export const LISTS = ['rows', 'milestones', 'links'] as const
@@ -117,12 +119,14 @@ export function splitGantt(content: Item, before: Record<string, RowEntry> = {})
     else groups.set(parent, [row])
   }
   const out: Record<string, RowEntry> = {}
+  const renumbered = new Set<string>()
   for (const [parent, siblings] of groups) {
     const ids = siblings.map((row) => row.id as string)
-    const pos = positions(ids, (id) => {
+    const { pos, again } = placed(ids, (id) => {
       const was = rowEntry(before[id])
       return was && was.place.parent === parent ? was.place.pos : undefined
     })
+    if (again) ids.forEach((id) => renumbered.add(id))
     siblings.forEach((row, index) => {
       const id = ids[index]
       out[id] = {
@@ -132,7 +136,7 @@ export function splitGantt(content: Item, before: Record<string, RowEntry> = {})
     })
   }
   const byId = (list: Item[]) => Object.fromEntries(list.map(({ id, ...rest }) => [id, rest]))
-  return { plan, rows: out, milestones: byId(milestones), links: byId(links) }
+  return { plan, rows: out, milestones: byId(milestones), links: byId(links), renumbered }
 }
 
 /**
@@ -140,6 +144,10 @@ export function splitGantt(content: Item, before: Record<string, RowEntry> = {})
  * stays, the others go between their kept neighbours.
  */
 export function positions(ids: string[], known: (id: string) => number | undefined): number[] {
+  return placed(ids, known).pos
+}
+
+function placed(ids: string[], known: (id: string) => number | undefined) {
   const kept = risingRun(ids, known)
   const out = ids.map((id, index) => (kept.has(index) ? known(id)! : NaN))
   let index = 0
@@ -165,7 +173,12 @@ export function positions(ids: string[], known: (id: string) => number | undefin
     }
     index = end
   }
-  return out
+  // Equal neighbours or a gap worn down to nothing leave no room: the siblings are numbered
+  // again, and the writer stores every place that changed.
+  const ordered = out.every(
+    (pos, i) => i === 0 || out[i - 1] < pos || (out[i - 1] === pos && ids[i - 1] < ids[i]),
+  )
+  return ordered ? { pos: out, again: false } : { pos: ids.map((_, i) => i), again: true }
 }
 
 /** Indices of the longest run of known positions that rises, by patience sorting. */

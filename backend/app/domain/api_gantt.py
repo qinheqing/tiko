@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from app.domain.api_view import TaskOut, public_task
-from app.domain.errors import NotFound
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.modules.gantt import BringRule, GanttContent, Row
 from app.domain.tasks import Task, task_ref
 
@@ -328,7 +328,7 @@ def narrow(
     start: date | None = None,
     end: date | None = None,
     cap: int = CAP,
-    after: int = 0,
+    after: str | None = None,
 ) -> tuple[list[RowOut], str | None, int | None]:
     """Rows of one branch, or whose bars touch a window (with their ancestors); folded to the
     top level of what remains when that is more than `cap`, with a note on how to narrow.
@@ -368,9 +368,15 @@ def narrow(
     )
     if len(folded) <= cap:
         return folded, note, None
-    page = folded[after : after + cap]
-    more = after + cap if after + cap < len(folded) else None
-    note += f" The top level has {len(folded)} rows; this is {after + 1} to {after + len(page)}."
+    # The cursor is the last row read, so rows removed or added above it shift nothing.
+    at = 0
+    if after is not None:
+        at = next((i + 1 for i, row in enumerate(folded) if row.id == after), -1)
+        if at < 0:
+            raise ValidationFailed("The row the cursor points at is gone; read again without it.")
+    page = folded[at : at + cap]
+    more = page[-1].id if at + cap < len(folded) else None
+    note += f" The top level has {len(folded)} rows; this is {at + 1} to {at + len(page)}."
     if more is not None:
         note += " Pass cursor for the next ones."
     return page, note, more

@@ -99,6 +99,6 @@ Off: `{"enabled": false}`. Time off and days off from today on. A key for chosen
 
 - `read_gantt` without `gantt`: the board's only gantt; with several, `{"gantts": [{id, title, rows}]}`; with none, a tool error.
 - `branch`: one row and everything under it. `start`/`end`: rows whose bars touch the window, with their ancestors.
-- When more than 100 rows remain, narrowed or not, the answer holds the top level of what remains, each row with `holds` (rows under it), and `note` on how to narrow. A top level of more than 100 rows comes 100 at a time: the answer carries `cursor`, passed back for the next ones (spec 063).
+- When more than 100 rows remain, narrowed or not, the answer holds the top level of what remains, each row with `holds` (rows under it), and `note` on how to narrow. A top level of more than 100 rows comes 100 at a time: the answer carries `cursor`, the id of the last row read, passed back for the next ones; when that row is gone the call fails and the read starts over (spec 063).
 - `read_workload` takes a Planning id or a name (any case); a name several people share answers `{"matches": [{id, name, teams}]}`.
 - A `read` key now lists six tools.

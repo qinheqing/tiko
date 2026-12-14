@@ -1,6 +1,7 @@
 """A Gantt in the shared document keeps a row per entry, so edits of two rows merge (spec 063)."""
 
 import copy
+import dataclasses
 from collections.abc import Callable
 from typing import Any
 
@@ -8,6 +9,7 @@ from pycrdt import Map
 
 from app.domain.boards import BoardDoc, check_doc
 from app.domain.live import LiveDoc
+from app.domain.modules import content_bytes
 
 
 def row(row_id: str, **extra: Any) -> dict:
@@ -219,6 +221,52 @@ def test_a_broken_row_goes_back_alone_and_the_other_edits_stay():
     )
     assert [r["title"] for r in content_of(merged)["rows"]] == ["Ann's", "b"]
     assert notes == ["gantt_rows_restored"]
+
+
+def test_a_line_to_a_broken_new_row_goes_with_it_and_the_other_edits_stay():
+    start = gantt(plan([row("a"), row("b")]))
+    merged, _ = merge(
+        start,
+        lambda c: c["rows"][1].update(title="Bob's"),
+        lambda c: (
+            c["rows"].append(row("c", title="x" * 300)),
+            c["links"].append({"id": "l", "from": "a", "to": "c"}),
+        ),
+    )
+    content = content_of(merged)
+    assert [r["title"] for r in content["rows"]] == ["a", "Bob's"]
+    assert content["links"] == []
+
+
+def test_a_stage_with_a_broken_id_goes_back_and_the_other_edits_stay():
+    stage = {"id": "s", "type": "t", "start": "2026-10-05", "end": "2026-10-09"}
+    start = gantt(plan([row("a"), row("b", stages=[stage])]))
+    merged, notes = merge(
+        start,
+        lambda c: c["rows"][0].update(title="Ann's"),
+        lambda c: c["rows"][1].update(stages=[{**stage, "id": ["s"]}]),
+    )
+    content = content_of(merged)
+    assert content["rows"][0]["title"] == "Ann's"
+    assert content["rows"][1]["stages"][0]["id"] == "s"
+    assert "gantt_rows_restored" in notes
+
+
+def test_two_edits_that_overflow_together_keep_the_first_and_take_back_the_later(monkeypatch):
+    from app.domain import modules
+
+    start = gantt(plan([row("a"), row("b")]))
+    limit = content_bytes(content_of(start)) + 100
+    monkeypatch.setattr(modules, "GANTT_BYTES", limit)
+    monkeypatch.setitem(
+        modules.MODULES, "gantt", dataclasses.replace(modules.MODULES["gantt"], max_bytes=limit)
+    )
+    merged, _ = merge(
+        start,
+        lambda c: c["rows"][0].update(title="a" * 61),
+        lambda c: c["rows"][1].update(title="b" * 61),
+    )
+    assert [r["title"] for r in content_of(merged)["rows"]] == ["a" * 61, "b"]
 
 
 def test_a_gantt_kept_as_one_value_is_split_wherever_it_comes_from():

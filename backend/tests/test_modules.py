@@ -117,4 +117,5 @@ def test_a_plan_is_counted_as_the_web_app_counts_it():
     fixture = json.loads(
         (Path(__file__).parents[2] / "frontend/src/modules/gantt/size.fixtures.json").read_text()
     )
-    assert content_bytes(fixture["content"]) == fixture["bytes"]
+    # Counted as stored: with the defaults the server adds.
+    assert content_bytes(validate_module("gantt", fixture["content"])) == fixture["bytes"]

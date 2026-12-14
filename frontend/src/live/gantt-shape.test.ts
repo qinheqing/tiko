@@ -8,7 +8,8 @@ test.each(cases.join)('join: $name', ({ parts, content }) => {
 })
 
 test.each(cases.split)('split: $name', ({ content, before, parts }) => {
-  expect(splitGantt(content, before as Record<string, RowEntry>)).toEqual(parts)
+  const { renumbered: _, ...got } = splitGantt(content, before as Record<string, RowEntry>)
+  expect(got).toEqual(parts)
 })
 
 test('a split plan joins back to the same content', () => {

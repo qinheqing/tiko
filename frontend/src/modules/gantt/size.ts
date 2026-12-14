@@ -10,9 +10,12 @@ export const MAX_PLAN_BYTES = 768 * 1024
 
 const encoder = new TextEncoder()
 
-/** Size as compact UTF-8 JSON. */
+/** Size as compact UTF-8 JSON, with the defaults the server stores (a row's `collapsed`). */
 export function planBytes(content: GanttContent) {
-  return encoder.encode(JSON.stringify(content)).length
+  const rows = content.rows.map((row) =>
+    row.collapsed === undefined ? { ...row, collapsed: false } : row,
+  )
+  return encoder.encode(JSON.stringify({ ...content, rows })).length
 }
 
 /** True when the change would take the plan past its limit; then says so. */

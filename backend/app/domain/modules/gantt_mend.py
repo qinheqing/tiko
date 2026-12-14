@@ -27,9 +27,16 @@ def _limit(name: str) -> int:
     raise LookupError(name)
 
 
+def _id(value: Any) -> str | None:
+    """An id fit for a set: a broken one (a list, a dict) is left for validation to reject."""
+    return value if isinstance(value, str) else None
+
+
 def _ids(content: Item | None, name: str) -> set[str]:
     items = (content or {}).get(name)
-    return {i["id"] for i in items if isinstance(i, dict)} if isinstance(items, list) else set()
+    if not isinstance(items, list):
+        return set()
+    return {i["id"] for i in items if isinstance(i, dict) and _id(i.get("id")) is not None}
 
 
 def _trim(items: list[Item], limit: int, known: set[str]) -> tuple[list[Item], int]:
@@ -42,7 +49,7 @@ def _trim(items: list[Item], limit: int, known: set[str]) -> tuple[list[Item], i
         for index in range(len(items) - 1, -1, -1):
             if len(drop) == over:
                 break
-            if index not in drop and (items[index].get("id") not in known) == fresh:
+            if index not in drop and (_id(items[index].get("id")) not in known) == fresh:
                 drop.add(index)
     return [item for index, item in enumerate(items) if index not in drop], over
 
@@ -51,24 +58,46 @@ def _size(value: Any) -> int:
     return len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())
 
 
-def _fit_bytes(content: Item, rows: list[Item], known: set[str]) -> tuple[list[Item], int]:
-    """Rows the merge added dropped from the end until the plan fits GANTT_BYTES again."""
+# What storing adds to a row without it: `,"collapsed":false`.
+_COLLAPSED = len(',"collapsed":false')
+
+
+def _row_size(row: Item) -> int:
+    return _size(row) + (0 if "collapsed" in row else _COLLAPSED)
+
+
+def _fit_bytes(
+    content: Item, rows: list[Item], previous: dict[str, Item]
+) -> tuple[list[Item], int, int]:
+    """The plan within GANTT_BYTES as stored: rows the merge added dropped from the end, then
+    edits of older rows taken back from the end; with the counts of both."""
     from app.domain.modules import GANTT_BYTES
 
-    total = _size({**content, "rows": rows})
+    total = _size({**content, "rows": rows}) + sum(_COLLAPSED for r in rows if "collapsed" not in r)
     if total <= GANTT_BYTES:
-        return rows, 0
+        return rows, 0, 0
     out = list(rows)
     dropped = 0
     for index in range(len(out) - 1, -1, -1):
         if total <= GANTT_BYTES:
             break
-        if out[index].get("id") in known:
+        if _id(out[index].get("id")) in previous:
             continue
-        total -= _size(out[index]) + 1
+        total -= _row_size(out[index]) + 1
         out.pop(index)
         dropped += 1
-    return out, dropped
+    # Two edits that each fit can overflow together: the later rows get their old bodies back.
+    restored = 0
+    for index in range(len(out) - 1, -1, -1):
+        if total <= GANTT_BYTES:
+            break
+        was = previous.get(_id(out[index].get("id")) or "")
+        if was is None or was == out[index]:
+            continue
+        total += _row_size(was) - _row_size(out[index])
+        out[index] = was
+        restored += 1
+    return out, dropped, restored
 
 
 def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
@@ -79,15 +108,21 @@ def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
     notes: list[str] = []
 
     rows, cut = _trim(rows, _limit("rows"), _ids(previous, "rows"))
-    rows, over = _fit_bytes(content, rows, _ids(previous, "rows"))
+    before = {
+        r["id"]: r
+        for r in (previous or {}).get("rows") or []
+        if isinstance(r, dict) and _id(r.get("id")) is not None
+    }
+    rows, over, restored = _fit_bytes(content, rows, before)
+    notes.extend(["gantt_rows_restored"] * restored)
     cut += over
     if cut:
         # One note a row: the room tells the people who added them how many did not fit.
         notes.extend(["gantt_rows_dropped"] * cut)
-        kept = {row.get("id") for row in rows}
+        kept = {_id(row.get("id")) for row in rows}
         rows = [
             {k: v for k, v in row.items() if k != "parent"}
-            if row.get("parent") not in kept
+            if _id(row.get("parent")) not in kept
             else row
             for row in rows
         ]
@@ -95,23 +130,23 @@ def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
     if cut:
         notes.append("gantt_milestones_dropped")
 
-    parents = {row.get("parent") for row in rows}
-    seen_stages: set[Any] = set()
+    parents = {_id(row.get("parent")) for row in rows}
+    seen_stages: set[str] = set()
     fixed: list[Item] = []
     for row in rows:
         stages = row.get("stages")
         if isinstance(stages, list) and all(isinstance(s, dict) for s in stages):
             # Two rows that each took a stage with the same id: the later one gets a new id.
-            if any(s.get("id") in seen_stages for s in stages):
+            if any(_id(s.get("id")) in seen_stages for s in stages):
                 stages = [
-                    {**s, "id": uuid.uuid4().hex[:16]} if s.get("id") in seen_stages else s
+                    {**s, "id": uuid.uuid4().hex[:16]} if _id(s.get("id")) in seen_stages else s
                     for s in stages
                 ]
                 row = {**row, "stages": stages}
                 notes.append("gantt_stage_renamed")
-            seen_stages.update(s.get("id") for s in stages)
+            seen_stages.update(i for s in stages if (i := _id(s.get("id"))) is not None)
             # A leaf spans its stages; its dates and its stages may come from two edits.
-            if stages and row.get("id") not in parents:
+            if stages and _id(row.get("id")) not in parents:
                 span = (stages[0].get("start"), stages[-1].get("end"))
                 if (row.get("start"), row.get("end")) != span:
                     row = {**row, "start": span[0], "end": span[1]}
@@ -119,13 +154,13 @@ def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
         fixed.append(row)
     rows = fixed
 
-    ids = {row.get("id") for row in rows}
+    ids = {i for row in rows if (i := _id(row.get("id"))) is not None}
     pairs: set[tuple[Any, Any]] = set()
     kept_links: list[Item] = []
     for link in links:
         if not isinstance(link, dict):
             continue
-        pair = (link.get("from"), link.get("to"))
+        pair = (_id(link.get("from")), _id(link.get("to")))
         if pair[0] not in ids or pair[1] not in ids or pair[0] == pair[1] or pair in pairs:
             notes.append("gantt_link_dropped")
             continue
@@ -145,13 +180,17 @@ def restore_bad(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
         items = content.get(name)
         if not isinstance(items, list):
             continue
-        was = {i.get("id"): i for i in (previous or {}).get(name) or [] if isinstance(i, dict)}
+        was = {
+            i["id"]: i
+            for i in (previous or {}).get(name) or []
+            if isinstance(i, dict) and _id(i.get("id")) is not None
+        }
         kept: list[Item] = []
         for item in items:
             try:
                 adapter.validate_python(item)
             except (ValidationError, ValueError, TypeError):
-                item_id = item.get("id") if isinstance(item, dict) else None
+                item_id = _id(item.get("id")) if isinstance(item, dict) else None
                 if item_id in was:
                     kept.append(was[item_id])
                     notes.append(f"gantt_{name}_restored")

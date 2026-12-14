@@ -42,7 +42,11 @@ def validate_module(kind: str, content: dict[str, Any]) -> dict[str, Any]:
         where = ".".join(str(part) for part in first["loc"])
         reason = first["msg"].removeprefix("Value error, ")
         raise ValueError(f"{kind}: {where + ': ' if where else ''}{reason}") from None
-    return model.model_dump(mode="json", exclude_none=True)
+    out = model.model_dump(mode="json", exclude_none=True)
+    # Defaults such as a row's `collapsed` add bytes; the stored plan must fit too.
+    if content_bytes(out) > limit:
+        raise ValueError(f"{kind}: content over {limit // 1024} KB")
+    return out
 
 
 def content_bytes(content: Any) -> int:

@@ -250,6 +250,24 @@
         "milestones": {},
         "links": {}
       }
+    },
+    {
+      "name": "a row put between two with one position numbers the siblings again",
+      "content": { "rows": [{ "id": "a" }, { "id": "zz" }, { "id": "z" }] },
+      "before": {
+        "a": { "place": { "pos": 1 }, "body": {} },
+        "z": { "place": { "pos": 1 }, "body": {} }
+      },
+      "parts": {
+        "plan": {},
+        "rows": {
+          "a": { "place": { "pos": 0 }, "body": {} },
+          "zz": { "place": { "pos": 1 }, "body": {} },
+          "z": { "place": { "pos": 2 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      }
     }
   ]
 }

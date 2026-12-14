@@ -177,4 +177,10 @@ def positions(ids: list[str], known: Any) -> list[float]:
                     low + 1 + i if high is None else low + (high - low) * (i + 1) / (count + 1)
                 )
         index = end
-    return out
+    # Equal neighbours or a gap worn down to nothing leave no room: the siblings are numbered
+    # again, and every place that changed is written.
+    ordered = all(
+        out[i] < out[i + 1] or (out[i] == out[i + 1] and ids[i] < ids[i + 1])
+        for i in range(len(ids) - 1)
+    )
+    return out if ordered else [float(i) for i in range(len(ids))]

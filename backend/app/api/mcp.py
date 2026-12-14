@@ -308,15 +308,14 @@ def create(app: FastAPI) -> TikoMCP:
                 read = boards.read_module(board, module, role, request)
                 if read.gantt is None:
                     raise NotFound("This module is not a gantt.")
-                after = int(cursor) if cursor and cursor.isdigit() else 0
-                rows, note, more = narrow(read.gantt.rows, branch, start, end, after=after)
+                rows, note, more = narrow(read.gantt.rows, branch, start, end, after=cursor or None)
                 answer = read.model_dump(mode="json")
                 answer["gantt"]["rows"] = [row.model_dump(mode="json") for row in rows]
                 answer["url"] = deps.board_url(request, board)
                 if note:
                     answer["note"] = note
                 if more is not None:
-                    answer["cursor"] = str(more)
+                    answer["cursor"] = more
                 return answer
 
         return _run(work)

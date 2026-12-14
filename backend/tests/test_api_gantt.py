@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app.domain.api_gantt import Names, gantt_view, narrow, tracker_span
-from app.domain.errors import NotFound
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.tasks import Task
 
 D = date.fromisoformat
@@ -358,7 +358,13 @@ def test_a_tracker_column_shows_nothing_from_another_site():
 def test_a_top_level_over_the_cap_comes_a_page_at_a_time():
     rows = view(content(*({**ROW, "id": f"t{i}", "key": None} for i in range(250))))
     first, note, more = narrow(rows)
-    assert [r.id for r in first] == [f"t{i}" for i in range(100)] and more == 100
+    assert [r.id for r in first] == [f"t{i}" for i in range(100)] and more == "t99"
     assert "1 to 100" in note and "cursor" in note
-    last, note, more = narrow(rows, after=200)
+    # Rows removed above the cursor between two reads skip nothing.
+    fewer = [r for r in rows if r.id not in {"t0", "t1"}]
+    second, note, more = narrow(fewer, after="t99")
+    assert [r.id for r in second] == [f"t{i}" for i in range(100, 200)] and more == "t199"
+    last, note, more = narrow(rows, after="t199")
     assert [r.id for r in last] == [f"t{i}" for i in range(200, 250)] and more is None
+    with pytest.raises(ValidationFailed, match="cursor"):
+        narrow(fewer, after="t0")
