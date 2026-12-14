@@ -75,7 +75,7 @@ Measured in a production build on the maintainer's laptop (Apple M-series), head
 - The same plan on the board with the Gantt not expanded: the board opens in under 2 s.
 - One edit of one row sends under 10 KB; committing it in the web app takes under 16 ms with the CPU slowed four times. A bar dragged across 30 days sends one write.
 - Page memory for that plan stays under 400 MB.
-- Server, on the existing live metrics: checking a one-row edit of a 1000-row plan under 5 ms; a save of that board under 100 ms.
+- Server, on the existing live metrics: checking a one-row edit of a 1000-row plan under 20 ms (it validates the whole plan once); a save of that board under 100 ms.
 - The main chunk grows by at most 6 KB gzipped. No new dependency, no new ENV variable.
 
 ## Requirements

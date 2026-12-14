@@ -148,7 +148,8 @@ import {
 } from '@/modules/gantt/timeline'
 import type { ModuleControlsProps, ModuleViewProps } from '@/modules/types'
 import { ExpandModuleContext, useZoom } from '@/modules/expanded'
-import { useRowWindow } from '@/modules/gantt/useRowWindow'
+import { useRowView } from '@/modules/gantt/useRowWindow'
+import { Windowed } from '@/modules/gantt/Windowed'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { cn } from '@/lib/utils'
 import { didOnboarding } from '@/onboarding/done'
@@ -631,10 +632,9 @@ export function GanttModule({
     const at = id === undefined ? -1 : capped.findIndex((t) => t.row.id === id)
     return at < 0 ? [] : [at]
   })
-  const [from, to] = useRowWindow(rowsEl, expanded, capped.length, height, pinned)
-  const drawn = capped.slice(from, to)
-  const padTop = from * height
-  const padBottom = (capped.length - to) * height
+  const view = useRowView(rowsEl, expanded, height)
+  const rowKey = (item: (typeof capped)[number]) => item.row.id
+  const cappedRows = capped.map(({ row }) => row)
   const expandModule = useContext(ExpandModuleContext)
   // A row's own buttons act on the whole selection when the row is in it.
   const rowsFor = (id: string) => (selection.has(id) ? [...selection] : [id])
@@ -807,59 +807,64 @@ export function GanttModule({
                 aria-multiselectable
                 className="relative"
               >
-                {padTop > 0 && <div aria-hidden style={{ height: padTop }} />}
-                {drawn.map(({ row, depth, hasChildren }) => (
-                  <Shift key={row.id} id={row.id} label selected={selection.has(row.id)}>
-                    <GanttLabel
-                      row={row}
-                      depth={depth}
-                      hasChildren={hasChildren}
-                      height={height}
-                      task={taskOf(row)}
-                      url={taskOf(row)?.url}
-                      fresh={row.id === fresh}
-                      onTitle={(title) =>
-                        onChange(updateRow(content, row.id, (r) => ({ ...r, title })))
-                      }
-                      onRemove={() => {
-                        if (selection.has(row.id)) pickRows(new Set())
-                        onChange(
-                          rowsFor(row.id).reduce((next, id) => removeBranch(next, id), content),
-                        )
-                      }}
-                      onToggle={() =>
-                        onChange(
-                          updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
-                        )
-                      }
-                      onIndent={() => onChange(indentAll(content, rowsFor(row.id)))}
-                      onOutdent={() => onChange(outdentAll(content, rowsFor(row.id)))}
-                      onAddChild={() => addChildRow(row.id)}
-                      onBring={bringFor(taskOf(row))}
-                      onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
-                      onLasso={(event) => lassoFrom(event, row.id)}
-                      follow={
-                        row.key && !hasChildren && !row.stages?.length
-                          ? Boolean(row.follow)
-                          : undefined
-                      }
-                      onFollow={(follow) => setFollow([row.id], follow)}
-                      done={!hasChildren && leafDone(row, taskOf(row))}
-                      onDone={
-                        readOnly || row.key
-                          ? undefined
-                          : (done) => onChange(tickRow(content, row.id, done))
-                      }
-                      progress={
-                        hasChildren
-                          ? progress(content.rows, indexOf.get(row.id)!, taskOf)
-                          : undefined
-                      }
-                    />
-                  </Shift>
-                ))}
+                <Windowed
+                  view={view}
+                  items={capped}
+                  pinned={pinned}
+                  height={height}
+                  keyOf={rowKey}
+                  render={({ row, depth, hasChildren }) => (
+                    <Shift key={row.id} id={row.id} label selected={selection.has(row.id)}>
+                      <GanttLabel
+                        row={row}
+                        depth={depth}
+                        hasChildren={hasChildren}
+                        height={height}
+                        task={taskOf(row)}
+                        url={taskOf(row)?.url}
+                        fresh={row.id === fresh}
+                        onTitle={(title) =>
+                          onChange(updateRow(content, row.id, (r) => ({ ...r, title })))
+                        }
+                        onRemove={() => {
+                          if (selection.has(row.id)) pickRows(new Set())
+                          onChange(
+                            rowsFor(row.id).reduce((next, id) => removeBranch(next, id), content),
+                          )
+                        }}
+                        onToggle={() =>
+                          onChange(
+                            updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
+                          )
+                        }
+                        onIndent={() => onChange(indentAll(content, rowsFor(row.id)))}
+                        onOutdent={() => onChange(outdentAll(content, rowsFor(row.id)))}
+                        onAddChild={() => addChildRow(row.id)}
+                        onBring={bringFor(taskOf(row))}
+                        onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
+                        onLasso={(event) => lassoFrom(event, row.id)}
+                        follow={
+                          row.key && !hasChildren && !row.stages?.length
+                            ? Boolean(row.follow)
+                            : undefined
+                        }
+                        onFollow={(follow) => setFollow([row.id], follow)}
+                        done={!hasChildren && leafDone(row, taskOf(row))}
+                        onDone={
+                          readOnly || row.key
+                            ? undefined
+                            : (done) => onChange(tickRow(content, row.id, done))
+                        }
+                        progress={
+                          hasChildren
+                            ? progress(content.rows, indexOf.get(row.id)!, taskOf)
+                            : undefined
+                        }
+                      />
+                    </Shift>
+                  )}
+                />
                 <Placeholder />
-                {padBottom > 0 && <div aria-hidden style={{ height: padBottom }} />}
                 <LassoBox />
                 <DragGhost
                   ref={ghostEl}
@@ -932,9 +937,9 @@ export function GanttModule({
             {planning.enabled && (
               <GanttColumns
                 content={content}
-                visible={drawn.map(({ row }) => row)}
-                before={padTop}
-                after={padBottom}
+                rows={cappedRows}
+                view={view}
+                pinned={pinned}
                 selected={selection}
                 fields={planning.fields}
                 taskOf={taskOf}
@@ -995,86 +1000,91 @@ export function GanttModule({
                 }}
               />
             )}
-            {padTop > 0 && <div aria-hidden style={{ height: padTop }} />}
-            {drawn.map(({ row, hasChildren }) => {
-              const task = taskOf(row)
-              // Rows with their own dates show the tracker's beside them where the two differ.
-              const off = row.key && !follows(row, hasChildren) ? drift(task, barSpan(row)) : null
-              const ghost = off && (
-                <DriftGhost
-                  tracked={off}
-                  axis={axis}
-                  bar={bars.get(row.id)}
-                  onSpread={
-                    readOnly || hasChildren || !row.stages?.length
-                      ? undefined
-                      : () => {
-                          const next = spreadStages(row, off.span, axis)
-                          if (next) onChange(updateRow(content, row.id, () => next))
-                        }
-                  }
-                  canSpread={spreadStages(row, off.span, axis) !== null}
-                  parent={hasChildren}
-                  onFollow={
-                    readOnly || hasChildren || row.stages?.length
-                      ? undefined
-                      : () => setFollow([row.id], true)
-                  }
-                />
-              )
-              return (
-                <Shift key={row.id} id={row.id} selected={selection.has(row.id)}>
-                  <div
-                    data-gantt-row={row.id}
-                    className="group/row relative border-b border-border/60"
-                    style={{ height }}
-                  >
-                    {planning.enabled && !hasChildren ? (
-                      <GanttStages
-                        row={row}
-                        axis={axis}
-                        types={planning.types}
-                        people={planning.people}
-                        assignees={assignees}
-                        below={content.people === 'below'}
-                        label={stagesLabel(row, taskOf(row))}
-                        done={leafDone(row, task)}
-                        {...trackerNotes(row, hasChildren, task, off)}
-                        onRow={(next) => drag((plan) => updateRow(plan, row.id, () => next))}
-                      />
-                    ) : (
-                      <GanttBar
-                        span={barSpan(row)}
-                        summary={hasChildren}
-                        axis={axis}
-                        label={
-                          row.key
-                            ? `${keyOf(row, taskOf(row))} ${taskOf(row)?.summary ?? ''}`
-                            : row.title
-                        }
-                        task={task}
-                        done={!hasChildren && leafDone(row, task)}
-                        {...trackerNotes(row, hasChildren, task, off)}
-                        onSpan={(next) =>
-                          hasChildren
-                            ? onParentSpan(row, next)
-                            : drag((plan) => updateRow(plan, row.id, (r) => fitStages(r, next)))
-                        }
-                      />
-                    )}
-                    {ghost}
-                    {bars.has(row.id) && (
-                      <ConnectHandle
-                        bar={bars.get(row.id)!}
-                        onWire={setWire}
-                        onDrop={(target) => link(row.id, target)}
-                      />
-                    )}
-                  </div>
-                </Shift>
-              )
-            })}
-            {padBottom > 0 && <div aria-hidden style={{ height: padBottom }} />}
+            <Windowed
+              view={view}
+              items={capped}
+              pinned={pinned}
+              height={height}
+              keyOf={rowKey}
+              render={({ row, hasChildren }) => {
+                const task = taskOf(row)
+                // Rows with their own dates show the tracker's beside them where the two differ.
+                const off = row.key && !follows(row, hasChildren) ? drift(task, barSpan(row)) : null
+                const ghost = off && (
+                  <DriftGhost
+                    tracked={off}
+                    axis={axis}
+                    bar={bars.get(row.id)}
+                    onSpread={
+                      readOnly || hasChildren || !row.stages?.length
+                        ? undefined
+                        : () => {
+                            const next = spreadStages(row, off.span, axis)
+                            if (next) onChange(updateRow(content, row.id, () => next))
+                          }
+                    }
+                    canSpread={spreadStages(row, off.span, axis) !== null}
+                    parent={hasChildren}
+                    onFollow={
+                      readOnly || hasChildren || row.stages?.length
+                        ? undefined
+                        : () => setFollow([row.id], true)
+                    }
+                  />
+                )
+                return (
+                  <Shift key={row.id} id={row.id} selected={selection.has(row.id)}>
+                    <div
+                      data-gantt-row={row.id}
+                      className="group/row relative border-b border-border/60"
+                      style={{ height }}
+                    >
+                      {planning.enabled && !hasChildren ? (
+                        <GanttStages
+                          row={row}
+                          axis={axis}
+                          types={planning.types}
+                          people={planning.people}
+                          assignees={assignees}
+                          below={content.people === 'below'}
+                          label={stagesLabel(row, taskOf(row))}
+                          done={leafDone(row, task)}
+                          {...trackerNotes(row, hasChildren, task, off)}
+                          onRow={(next) => drag((plan) => updateRow(plan, row.id, () => next))}
+                        />
+                      ) : (
+                        <GanttBar
+                          span={barSpan(row)}
+                          summary={hasChildren}
+                          axis={axis}
+                          label={
+                            row.key
+                              ? `${keyOf(row, taskOf(row))} ${taskOf(row)?.summary ?? ''}`
+                              : row.title
+                          }
+                          task={task}
+                          done={!hasChildren && leafDone(row, task)}
+                          {...trackerNotes(row, hasChildren, task, off)}
+                          onSpan={(next) =>
+                            hasChildren
+                              ? onParentSpan(row, next)
+                              : drag((plan) => updateRow(plan, row.id, (r) => fitStages(r, next)))
+                          }
+                        />
+                      )}
+                      {ghost}
+                      {bars.has(row.id) && (
+                        <ConnectHandle
+                          bar={bars.get(row.id)!}
+                          onWire={setWire}
+                          onDrop={(target) => link(row.id, target)}
+                        />
+                      )}
+                    </div>
+                  </Shift>
+                )
+              }}
+            />
             <FadeWhileDragging>
               <Links
                 links={content.links}

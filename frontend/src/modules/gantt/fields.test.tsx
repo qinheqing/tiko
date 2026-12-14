@@ -21,6 +21,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactFlowProvider } from '@xyflow/react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { GanttColumns } from '@/modules/gantt/GanttColumns'
+import { RowView } from '@/modules/gantt/useRowWindow'
 
 const row = (id: string, extra: Partial<Row> = {}): Row => ({
   id,
@@ -131,7 +132,9 @@ describe('columns', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={shown}
-            visible={[]}
+            rows={[]}
+            view={new RowView()}
+            pinned={[]}
             fields={[{ ...qtr, kind: 'own' as const }]}
             rowHeight={34}
             lane={0}
@@ -209,7 +212,9 @@ describe('typed fields', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={plain}
-            visible={plain.rows}
+            rows={plain.rows}
+            view={new RowView()}
+            pinned={[]}
             fields={[qtr, est]}
             rowHeight={34}
             lane={0}
@@ -260,7 +265,9 @@ describe('tracker fields', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={content}
-            visible={[]}
+            rows={[]}
+            view={new RowView()}
+            pinned={[]}
             fields={[]}
             rowHeight={34}
             lane={0}
@@ -299,7 +306,9 @@ describe('tracker fields', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={plain}
-            visible={plain.rows}
+            rows={plain.rows}
+            view={new RowView()}
+            pinned={[]}
             fields={[quarter]}
             taskOf={(r) =>
               r.key ? task(r.key, r.key === 'DEMO-1' ? ['Q1', 'Q2'] : []) : undefined

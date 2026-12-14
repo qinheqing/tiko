@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, expect, test } from 'vitest'
-import { useRowWindow } from '@/modules/gantt/useRowWindow'
+import { rowRange, useRowView } from '@/modules/gantt/useRowWindow'
 
 const ROW = 34
 
@@ -21,7 +21,7 @@ function stage(seen: number, scrolled: number) {
 afterEach(() => document.body.replaceChildren())
 
 const run = (rows: HTMLElement, pinned: number[] = [], on = true) =>
-  renderHook(() => useRowWindow(useRef(rows), on, 1000, ROW, pinned)).result.current
+  rowRange(renderHook(() => useRowView(useRef(rows), on, ROW)).result.current.get(), 1000, pinned)
 
 test('draws the rows in view and twenty on each side, in steps of ten', () => {
   // 9000px down is row 264; the view holds 20 rows, measured in steps of 10.

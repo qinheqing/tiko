@@ -40,7 +40,8 @@ export function OverlayScrollbars({ target, insetLeft = 0 }: Props) {
         height: target.clientHeight,
       })
     const onScroll = () => {
-      read()
+      // Sizes come from the observer: reading them here would lay out rows drawn this frame.
+      setM((last) => (last ? { ...last, left: target.scrollLeft, top: target.scrollTop } : last))
       setShown(true)
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => setShown(false), HIDE_MS)
@@ -49,9 +50,16 @@ export function OverlayScrollbars({ target, insetLeft = 0 }: Props) {
     const observer = new ResizeObserver(read)
     observer.observe(target)
     for (const child of target.children) observer.observe(child)
+    // Children added later change the content's size too.
+    const added = new MutationObserver(() => {
+      for (const child of target.children) observer.observe(child)
+      read()
+    })
+    added.observe(target, { childList: true })
     target.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       observer.disconnect()
+      added.disconnect()
       target.removeEventListener('scroll', onScroll)
       window.clearTimeout(timer.current)
     }
