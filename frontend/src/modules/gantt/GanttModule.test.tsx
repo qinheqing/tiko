@@ -11,6 +11,7 @@ import { ModuleNode } from '@/canvas/nodes/ModuleNode'
 import { TasksContext } from '@/canvas/tasks-context'
 import type { AppNode, ModuleNode as ModuleNodeType } from '@/canvas/types'
 import { ModuleHostContext } from '@/modules/host-context'
+import { MAX_ROWS } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { parseDay } from '@/modules/gantt/timeline'
 import type { ModuleHost } from '@/modules/types'
@@ -179,6 +180,25 @@ test('adds a plain row and removes a row', () => {
   expect(rows()).toHaveLength(3)
   fireEvent.click(screen.getByRole('button', { name: 'Remove Design review' }))
   expect(rows().map((r) => r.id)).not.toContain('b')
+})
+
+test('a full plan says why Add and the row + add nothing', () => {
+  const many = Array.from({ length: MAX_ROWS }, (_, i) => ({
+    id: `r${i}`,
+    title: `Row ${i}`,
+    start: '2026-10-05',
+    end: '2026-10-09',
+  }))
+  renderGantt({}, { ...content, rows: many })
+  toast.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(screen.queryByRole('tab', { name: 'Plain task' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Add a task under Row 0' }))
+  expect(rows()).toHaveLength(MAX_ROWS)
+  expect(toast).toHaveBeenCalledTimes(2)
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining(`up to ${MAX_ROWS} rows`), {
+    id: 'gantt-full',
+  })
 })
 
 test('renames a plain row in place', () => {

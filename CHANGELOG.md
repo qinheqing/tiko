@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - After this upgrade tiko cannot go back to an earlier release: the first start stores each Gantt a row at a time. Back up before upgrading, as always. Tabs left open from the earlier release reload by themselves.
 - Drag a Gantt bar, stage, milestone or column edge without wiping out what others change meanwhile: the move is saved once, when you let go, and keeps their edits to other rows. Press Esc while dragging to put it back.
 
+### Fixed
+
+- A full Gantt now says why nothing is added: Add and the + on a row show that a Gantt holds up to 1000 rows, instead of doing nothing.
+
 ## [2026.12.0] - 2026-12-06
 
 ### Added
