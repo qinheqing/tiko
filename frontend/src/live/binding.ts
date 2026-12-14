@@ -343,11 +343,13 @@ export class LiveBinding {
     }
     for (const field of new Set([...Object.keys(content.data), ...Object.keys(before.data)])) {
       const value = content.data[field]
-      if (canon(value) === canon(before.data[field])) continue
+      if (value === before.data[field]) continue
+      // A plan is compared row by row inside writeGantt; a whole-plan text here costs a frame.
       if (field === 'content' && value !== undefined && isGanttData(content.data)) {
         const seen = isGanttData(before.data) ? before.data.content : undefined
         writeGantt(data, value as Record<string, unknown>, seen as Record<string, unknown>)
-      } else if (value === undefined) data.delete(field)
+      } else if (canon(value) === canon(before.data[field])) continue
+      else if (value === undefined) data.delete(field)
       else data.set(field, plain(value))
     }
   }
