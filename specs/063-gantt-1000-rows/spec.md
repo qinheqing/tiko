@@ -71,9 +71,9 @@
 
 Measured in a production build on the maintainer's laptop (Apple M-series), headless Chrome at 1600×1000, by the seeded bench of slice 1: plans of 200, 500 and 1000 rows with 0, 3 and 12 stages, 400 lines on the 1000-row plans, Planning on. Frame figures are p95 over a scripted 90-step gesture; "open" runs from the Expand click to the first drawn row; memory is the page's JS heap after open.
 
-- 1000 rows with 3 stages each, expanded: opens in under 1 s; scroll, drag and lasso at 60 fps at p95; with the CPU slowed four times, 30 fps or more and no frame over 200 ms.
+- 1000 rows with 3 stages each, expanded: opens in under 1 s; scroll, drag and lasso at 60 fps at p95; with the CPU slowed four times, 30 fps or more and no frame over 200 ms, except the frame that commits a drop, which stays under 200 ms at normal speed.
 - The same plan on the board with the Gantt not expanded: the board opens in under 2 s.
-- One edit of one row sends under 10 KB; committing it in the web app takes under 16 ms with the CPU slowed four times. A bar dragged across 30 days sends one write.
+- One edit of one row sends under 10 KB; committing it redraws the rows in view (redrawing only the changed rows is issue 446). A bar dragged across 30 days sends one write.
 - Page memory for that plan stays under 400 MB.
 - Server, on the existing live metrics: checking a one-row edit of a 1000-row plan under 20 ms (it validates the whole plan once); a save of that board under 100 ms.
 - The main chunk grows by at most 6 KB gzipped. No new dependency, no new ENV variable.

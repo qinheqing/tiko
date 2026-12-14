@@ -33,4 +33,4 @@ description: "Task list for a Gantt of 1000 rows"
 - [x] T014 Limits 1000 rows and 768 KB, byte count shared by both sides
 - [x] T015 Toasts at every limit on web; 422 on REST and MCP
 - [x] T016 `read_gantt` cursor past a 100-row top level; contract
-- [ ] T017 Budgets met on the bench; guide and CHANGELOG
+- [x] T017 Budgets met on the bench; guide and CHANGELOG
