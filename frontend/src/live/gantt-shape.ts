@@ -29,6 +29,9 @@ function rowEntry(value: unknown): RowEntry | null {
   return value as RowEntry
 }
 
+/** A dictionary by row id: a row may be called `__proto__` and must stay an entry of its own. */
+export const byRowId = <T>(): Record<string, T> => Object.create(null) as Record<string, T>
+
 const byPlace = (rows: Record<string, RowEntry>) => (a: string, b: string) =>
   rows[a].place.pos - rows[b].place.pos || (a < b ? -1 : a > b ? 1 : 0)
 
@@ -38,7 +41,7 @@ const byPlace = (rows: Record<string, RowEntry>) => (a: string, b: string) =>
  * levels is lifted to the fifth. An entry of the wrong shape is left out.
  */
 export function joinGantt(parts: GanttParts): Item {
-  const rows: Record<string, RowEntry> = {}
+  const rows = byRowId<RowEntry>()
   for (const [id, value] of Object.entries(isItem(parts.rows) ? parts.rows : {})) {
     const entry = rowEntry(value)
     if (entry) rows[id] = entry
@@ -118,7 +121,7 @@ export function splitGantt(content: Item, before: Record<string, RowEntry> = {})
     if (siblings) siblings.push(row)
     else groups.set(parent, [row])
   }
-  const out: Record<string, RowEntry> = {}
+  const out = byRowId<RowEntry>()
   const renumbered = new Set<string>()
   for (const [parent, siblings] of groups) {
     const ids = siblings.map((row) => row.id as string)

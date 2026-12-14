@@ -153,6 +153,21 @@ test('undo takes back only this tab own row after someone else edited another', 
   }
 })
 
+test('a patch made from an older plan keeps an edit this tab has not pulled yet', () => {
+  bob.edit(setRow('c', { title: 'New' }))
+  // Ann's document has Bob's title; her canvas does not yet.
+  Y.applyUpdate(ann.doc, Y.encodeStateAsUpdate(bob.doc), 'remote')
+  const base = ann.content()
+  const next = setRow('b', { start: '2026-10-06' })(base)
+  expect(ann.live.patchData('g', { content: next }, { content: base })).toBe(true)
+  sync(ann, bob)
+  expect(bob.content().rows.map((r) => [r.title, r.start])).toEqual([
+    ['a', '2026-10-05'],
+    ['b', '2026-10-06'],
+    ['New', '2026-10-05'],
+  ])
+})
+
 test('a patch of the content outside undo writes the rows that differ', () => {
   const next = setRow('b', { start: '2026-10-06' })(ann.content())
   const seen = Y.encodeStateVector(ann.doc)

@@ -147,7 +147,7 @@ import {
   type Scale,
 } from '@/modules/gantt/timeline'
 import type { ModuleControlsProps, ModuleViewProps } from '@/modules/types'
-import { ExpandModuleContext, useZoom } from '@/modules/expanded'
+import { ExpandedIdContext, ExpandModuleContext, useZoom } from '@/modules/expanded'
 import { useRowView } from '@/modules/gantt/useRowWindow'
 import { Windowed } from '@/modules/gantt/Windowed'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
@@ -213,6 +213,8 @@ export function GanttModule({
   host,
 }: Props) {
   const tasks = useContext(TasksContext)
+  // The board's copy of a Gantt open over the board sleeps under it.
+  const asleep = useContext(ExpandedIdContext) === id && !expanded
   const planning = usePlanning()
   const readOnly = useReadOnly()
   const taskOf = (row: Row) => {
@@ -232,8 +234,10 @@ export function GanttModule({
   // editors whose snapshots differ for a moment would otherwise overwrite each other in turn.
   const tracked = trackedKey(stored, taskOf)
   useEffect(() => {
-    if (!readOnly && latest.current !== saved.current) host.syncContent(id, latest.current)
-  }, [tracked, readOnly, host, id])
+    // Asleep under the open view, this copy may hold an older plan: the open one syncs.
+    if (!readOnly && !asleep && latest.current !== saved.current)
+      host.syncContent(id, latest.current, saved.current)
+  }, [tracked, readOnly, asleep, host, id])
   const setFollow = (ids: string[], follow: boolean) => {
     const now = latest.current
     write({
@@ -631,6 +635,18 @@ export function GanttModule({
   const pin = (kind: 'press' | 'focus', id: string | undefined) => {
     if (expanded && id !== pins[kind]) setPins((now) => ({ ...now, [kind]: id }))
   }
+  // A press pin lasts until the button comes up: scrolled away later, the row may go.
+  const pressing = pins.press !== undefined
+  useEffect(() => {
+    if (!pressing) return
+    const up = () => setPins(({ press: _gone, ...rest }) => rest)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }, [pressing])
   const pinned = [pins.press, pins.focus].flatMap((id) => {
     const at = id === undefined ? -1 : capped.findIndex((t) => t.row.id === id)
     return at < 0 ? [] : [at]
@@ -1053,7 +1069,17 @@ export function GanttModule({
                           label={stagesLabel(row, taskOf(row))}
                           done={leafDone(row, task)}
                           {...trackerNotes(row, hasChildren, task, off)}
-                          onRow={(next) => drag((plan) => updateRow(plan, row.id, () => next))}
+                          onRow={(next) =>
+                            // Only what a stage drag changes: a title edited meanwhile stays.
+                            drag((plan) =>
+                              updateRow(plan, row.id, (now) => ({
+                                ...now,
+                                start: next.start,
+                                end: next.end,
+                                ...(next.stages && { stages: next.stages }),
+                              })),
+                            )
+                          }
                         />
                       ) : (
                         <GanttBar

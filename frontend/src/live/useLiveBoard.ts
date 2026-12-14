@@ -31,7 +31,8 @@ import {
  * reconnecting: the connection dropped after a sync, edits go on; unsaved: it has been down for
  * a while and this tab holds changes the server has not seen; full: the board has no free place.
  */
-export type LiveStatus = 'connecting' | 'unavailable' | 'live' | 'reconnecting' | 'unsaved' | 'full'
+export type LiveStatus =
+  'connecting' | 'unavailable' | 'live' | 'reconnecting' | 'unsaved' | 'full' | 'outdated'
 
 // A burst of changes, like typing or a resize, is one undo step.
 const UNDO_CAPTURE_MS = 300
@@ -286,6 +287,8 @@ export function useLiveBoard(
         retry = setTimeout(() => provider.connect(), RECONNECT_AFTER_ACCESS_MS)
       }
       if (code === UPGRADE) {
+        // The server takes nothing more from this tab: an edit now would be lost on reload.
+        setStatus('outdated')
         toast('A new version of tiko is out. Reload to get it.', {
           id: 'tiko-upgrade',
           duration: Infinity,
@@ -336,7 +339,8 @@ export function useLiveBoard(
   }, [nodes, edges, status])
 
   const patchData = useCallback(
-    (id: string, patch: Record<string, unknown>) => binding.current?.patchData(id, patch) ?? false,
+    (id: string, patch: Record<string, unknown>, base?: Record<string, unknown>) =>
+      binding.current?.patchData(id, patch, base) ?? false,
     [],
   )
   const undo = useCallback(() => void history.current?.undo(), [])

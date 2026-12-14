@@ -251,10 +251,12 @@ export class LiveBinding {
 
   /**
    * Sets fields of a node's data outside the undo history, `undefined` clearing one; the
-   * canvas takes them in as it takes in other people's changes. False when the node is not
-   * on the board.
+   * canvas takes them in as it takes in other people's changes. A Gantt's content is written
+   * as its change from `base` when given (what the patch was made from), else from the
+   * document: rows this tab has not pulled yet stay as others left them. False when the node
+   * is not on the board.
    */
-  patchData(id: string, patch: Record<string, unknown>): boolean {
+  patchData(id: string, patch: Record<string, unknown>, base?: Record<string, unknown>): boolean {
     const data = this.nodes.get(id)?.get('data')
     if (!this.canWrite || !(data instanceof Y.Map)) return false
     const there = this.read().nodes[id]?.data
@@ -265,7 +267,7 @@ export class LiveBinding {
           writeGantt(
             data,
             value as Record<string, unknown>,
-            there.content as Record<string, unknown>,
+            (base?.content ?? there.content) as Record<string, unknown>,
           )
         else data.set(field, value)
       }

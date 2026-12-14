@@ -75,15 +75,18 @@ export function useRowView(
   return view
 }
 
-/** The rows worth drawing: those in view plus OVERSCAN on each side, and the pinned ones. */
-export function rowRange(view: View | null, count: number, pinned: number[]): [number, number] {
-  if (!view) return [0, count]
-  let from = Math.max(0, view.first - OVERSCAN)
-  let to = Math.min(count, view.first + view.size + OVERSCAN)
+/**
+ * The rows worth drawing, as sorted spans: those in view plus OVERSCAN on each side, and each
+ * pinned row on its own, so a pin far away does not draw every row between.
+ */
+export function rowSpans(view: View | null, count: number, pinned: number[]): [number, number][] {
+  if (!view) return count ? [[0, count]] : []
+  const from = Math.max(0, view.first - OVERSCAN)
+  const to = Math.min(count, view.first + view.size + OVERSCAN)
+  const spans: [number, number][] = from < to ? [[from, to]] : []
   for (const index of pinned) {
-    if (index < 0 || index >= count) continue
-    from = Math.min(from, index)
-    to = Math.max(to, index + 1)
+    if (index >= 0 && index < count && (index < from || index >= to)) spans.push([index, index + 1])
   }
-  return [from, to]
+  spans.sort((a, b) => a[0] - b[0])
+  return spans.filter((span, i) => i === 0 || span[0] !== spans[i - 1][0])
 }

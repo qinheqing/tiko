@@ -531,6 +531,17 @@ const pushable: GanttContent = {
 }
 const starts = () => rows()[0].stages!.map((s) => parseDay(s.start))
 
+test('a stage dropped after someone renamed its row keeps the new title', () => {
+  renderGantt({}, pushable, PLANNING)
+  const bar = screen.getAllByRole('button', { name: /stage of Payment API/ })[2]
+  fireEvent.pointerDown(bar, { clientX: 500, pointerId: 1, button: 0 })
+  fireEvent.pointerMove(bar, { clientX: 600, pointerId: 1 })
+  act(() => remote('g', { ...current(), rows: [{ ...rows()[0], title: 'Payments v2' }] }))
+  fireEvent.pointerUp(bar, { clientX: 600, pointerId: 1 })
+  expect(rows()[0].title).toBe('Payments v2')
+  expect(parseDay(rows()[0].stages![2].start)).toBeGreaterThan(parseDay('2026-10-19'))
+})
+
 test('a stage dragged right with Alt pushes the later ones; without Alt it stops at the next', () => {
   renderGantt({}, pushable, PLANNING)
   const bar = screen.getAllByRole('button', { name: 'Discovery stage of Payment API' })[0]

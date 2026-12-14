@@ -12,6 +12,18 @@ test.each(cases.split)('split: $name', ({ content, before, parts }) => {
   expect(got).toEqual(parts)
 })
 
+test('a row called __proto__ stays a row of its own', () => {
+  const content = {
+    rows: [
+      { id: '__proto__', title: 'P' },
+      { id: 'b', title: 'B' },
+    ],
+  }
+  const parts = splitGantt(content)
+  expect(Object.keys(parts.rows)).toEqual(['__proto__', 'b'])
+  expect((joinGantt(parts).rows as { id: string }[]).map((r) => r.id)).toEqual(['__proto__', 'b'])
+})
+
 test('a split plan joins back to the same content', () => {
   const [{ content }] = cases.join
   expect(joinGantt(splitGantt(content))).toEqual(content)

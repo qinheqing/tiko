@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
-import { rowRange, type RowView } from '@/modules/gantt/useRowWindow'
+import { rowSpans, type RowView } from '@/modules/gantt/useRowWindow'
 
 type Props<T> = {
   view: RowView
@@ -18,7 +18,6 @@ type Props<T> = {
  */
 export function Windowed<T>({ view, items, pinned, height, keyOf, render }: Props<T>) {
   const seen = useSyncExternalStore(view.subscribe, view.get)
-  const [from, to] = rowRange(seen, items.length, pinned)
   // A new render function means the Gantt drew again: every row may have changed.
   const draw = useMemo(() => {
     const made = new Map<string, ReactNode>()
@@ -32,12 +31,15 @@ export function Windowed<T>({ view, items, pinned, height, keyOf, render }: Prop
       return element
     }
   }, [items, render, keyOf])
-  const drawn = items.slice(from, to).map(draw)
-  return (
-    <>
-      {from > 0 && <div aria-hidden style={{ height: from * height }} />}
-      {drawn}
-      {to < items.length && <div aria-hidden style={{ height: (items.length - to) * height }} />}
-    </>
-  )
+  const out: ReactNode[] = []
+  let at = 0
+  for (const [from, to] of rowSpans(seen, items.length, pinned)) {
+    if (from > at)
+      out.push(<div key={`gap-${at}`} aria-hidden style={{ height: (from - at) * height }} />)
+    out.push(...items.slice(from, to).map(draw))
+    at = to
+  }
+  if (at < items.length)
+    out.push(<div key={`gap-${at}`} aria-hidden style={{ height: (items.length - at) * height }} />)
+  return <>{out}</>
 }

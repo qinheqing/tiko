@@ -242,6 +242,7 @@ const LIVE_NOTICE: Partial<Record<LiveStatus, string>> = {
   reconnecting: 'Reconnecting…',
   unsaved: 'Not saved yet. Changes are kept in this tab.',
   full: 'This board is full right now.',
+  outdated: 'A new version of tiko is out. Reload to keep editing.',
 }
 const NO_ICONS: Record<string, string> = {}
 const GUEST_FULL = 'Many people are viewing this board. It updates every few seconds.'
@@ -1072,7 +1073,8 @@ export function BoardCanvas({
         }
         setNodes((current) => reparent([...current, node], [node.id]))
       },
-      syncContent: (id, content) => patchData(id, { content }),
+      syncContent: (id, content, base) =>
+        patchData(id, { content }, base === undefined ? undefined : { content: base }),
     }),
     [screenToFlowPosition, setNodes, patchData],
   )

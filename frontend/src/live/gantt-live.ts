@@ -1,6 +1,7 @@
 import * as Y from 'yjs'
 import { canon } from '@/live/doc'
 import {
+  byRowId,
   joinGantt,
   LISTS,
   movedRows,
@@ -58,7 +59,7 @@ export function writeGantt(data: Y.Map<unknown>, next: Item, before: Item | unde
     return
   }
   const [rows, milestones, links] = maps as Y.Map<unknown>[]
-  const places: Record<string, RowEntry> = {}
+  const places = byRowId<RowEntry>()
   rows.forEach((row, id) => {
     if (row instanceof Y.Map)
       places[id] = { place: row.get('place') as RowEntry['place'], body: {} }
