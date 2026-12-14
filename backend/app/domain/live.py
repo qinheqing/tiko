@@ -2,7 +2,9 @@
 
 A node is stored as {type, place: {x, y, parentId?}, size: {width?, height?}, order, data: {...}},
 an edge as {source, target, sourceHandle?, targetHandle?}. Every leaf is one value, so the last
-writer wins per key (specs/009-realtime/data-model.md).
+writer wins per key (specs/009-realtime/data-model.md). A Gantt keeps its content as parts
+instead, a row per entry (`gantt_shape`, spec 063); everything outside this module and the
+binding of the web app reads it joined, as `content`.
 """
 
 from typing import Any
@@ -10,6 +12,7 @@ from typing import Any
 from pycrdt import Doc, Map
 from pydantic import TypeAdapter, ValidationError
 
+from app.domain import gantt_shape
 from app.domain.boards import (
     CARD,
     LEGACY_CARD,
@@ -20,6 +23,7 @@ from app.domain.boards import (
     Node,
     check_doc,
 )
+from app.domain.modules.gantt_mend import mend, restore_bad
 
 # Origin of the server's own writes (repairs, REST saves); never in anyone's undo history.
 SERVER = "server"
@@ -43,16 +47,40 @@ TOO_SLOW = 1013
 SESSION_ENDED = 4401
 ACCESS_CHANGED = 4403
 ROOM_FULL = 4429
+# The tab runs a release that keeps the board in another shape: it reloads for the new one.
+UPGRADE = 4426
+
+# The shape of the shared document a tab must speak, sent as `?shape=` when it joins. A tab
+# without it predates spec 063; it is closed with TOO_BIG, which those tabs answer by reloading.
+SHAPE = "2"
 
 # A message type of our own next to y-protocols' 0–3: the instance's planning lists changed.
 PLANNING_CHANGED = 100
 # The board's votes changed: read them again (spec 043).
 VOTES_CHANGED = 101
+# Rows of a Gantt that two people added at once did not all fit: sent to the editors of the burst
+# with the count as ASCII digits (spec 063).
+GANTT_TRIMMED = 102
 
 Stored = dict[str, dict[str, Any]]
 
 _NODE = TypeAdapter(Node)
 _EDGE = TypeAdapter(Edge)
+
+
+_PARTS = ("plan", *gantt_shape.LISTS)
+
+
+def _gantt(data: Any) -> bool:
+    return isinstance(data, dict) and data.get("kind") == "gantt"
+
+
+def _joined(data: dict[str, Any]) -> dict[str, Any]:
+    """A Gantt's data with its parts joined into `content`; any other data as it is."""
+    if not _gantt(data) or "plan" not in data:
+        return data
+    rest = {k: v for k, v in data.items() if k not in _PARTS}
+    return {**rest, "content": gantt_shape.join({k: data.get(k) for k in _PARTS})}
 
 
 def stored_node(node: dict[str, Any], order: float) -> dict[str, Any]:
@@ -130,11 +158,14 @@ def to_json(nodes: Stored, edges: Stored) -> dict[str, Any]:
 
 
 def _valid(adapter: TypeAdapter, value: dict[str, Any]) -> bool:
+    return _model(adapter, value) is not None
+
+
+def _model(adapter: TypeAdapter, value: dict[str, Any]) -> Any:
     try:
-        adapter.validate_python(value)
+        return adapter.validate_python(value)
     except (ValidationError, ValueError):
-        return False
-    return True
+        return None
 
 
 def _origin(node_id: str | None, *sources: Stored) -> tuple[float, float]:
@@ -155,6 +186,7 @@ def repaired(
     previous: Stored,
     changed: tuple[set[str], set[str]] | None = None,
     locked: frozenset[str] = frozenset(),
+    made: dict[str, tuple[Any, Any]] | None = None,
 ) -> tuple[Stored, Stored, list[str]]:
     """The same board with every rule of `BoardDoc` and `check_doc` holding again.
 
@@ -171,8 +203,26 @@ def repaired(
             continue
         if _well_formed(node) and node["type"] == LEGACY_CARD:
             node = {**node, "type": CARD}
-        if _well_formed(node) and _valid(_NODE, json_node(node_id, node)):
+        was = previous.get(node_id)
+        if _well_formed(node) and _plan_of(node) is not None:
+            node, fixes = _mended(node, was, mend)
+            notes.extend(fixes)
+        model = _model(_NODE, json_node(node_id, node)) if _well_formed(node) else None
+        if model is None and _well_formed(node) and _plan_of(node) is not None:
+            # A Gantt keeps the rows that are fine and loses only the broken ones; lines to a
+            # dropped row go with it.
+            fewer, fixes = _mended(node, was, restore_bad)
+            fewer, more = _mended(fewer, was, mend)
+            fixes = fixes + more
+            model = _model(_NODE, json_node(node_id, fewer))
+            if model is not None:
+                node = fewer
+                notes.extend(fixes)
+        if model is not None:
             good[node_id] = node
+            # The model is made once: the board built after the repair takes it as it is.
+            if made is not None:
+                made[node_id] = (node, model)
         elif node_id in previous:
             order = node.get("order") if isinstance(node, dict) else None
             keep = order if isinstance(order, int | float) else previous[node_id]["order"]
@@ -246,6 +296,19 @@ def repaired(
     return good, kept, notes
 
 
+def _plan_of(node: dict[str, Any] | None) -> dict[str, Any] | None:
+    data = node.get("data") if isinstance(node, dict) else None
+    content = data.get("content") if _gantt(data) else None
+    return content if isinstance(content, dict) else None
+
+
+def _mended(node: dict[str, Any], was: dict[str, Any] | None, fix: Any) -> tuple[Any, list[str]]:
+    content, notes = fix(_plan_of(node), _plan_of(was))
+    if not notes:
+        return node, notes
+    return {**node, "data": {**node["data"], "content": content}}, notes
+
+
 def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:
     """A locked node as it may be: moved and reacted to, otherwise as it was."""
     if now is None:
@@ -259,6 +322,16 @@ def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any
         "data": {**data, **reactions},
     }
     return now if now == allowed else allowed
+
+
+def _parts_map(content: dict[str, Any]) -> dict[str, Any]:
+    parts = gantt_shape.split(content)
+    return {
+        "plan": parts["plan"],
+        "rows": Map({row_id: Map(entry) for row_id, entry in parts["rows"].items()}),
+        "milestones": Map(parts["milestones"]),
+        "links": Map(parts["links"]),
+    }
 
 
 class LiveDoc:
@@ -276,6 +349,10 @@ class LiveDoc:
         # Ids of the nodes and the edges touched since; watched from the first repair on.
         self._touched: tuple[set[str], set[str]] = (set(), set())
         self._watch: Any = None
+        # A Gantt's rows as plain values, and which of them changed since the last repair (None:
+        # all of them), so a one-row edit reads one row out of the document.
+        self._row_cache: dict[str, dict[str, Any]] = {}
+        self._touched_rows: dict[str, set[str] | None] = {}
         # Validated models by id, each next to the stored value it was made from.
         self._node_models: dict[str, tuple[Any, Any]] = {}
         self._edge_models: dict[str, tuple[Any, Any]] = {}
@@ -288,8 +365,38 @@ class LiveDoc:
 
     @staticmethod
     def _plain_node(node: Any) -> Any:
-        shaped = isinstance(node, Map) and isinstance(node.get("data"), Map)
-        return node.to_py() if shaped else None
+        if not (isinstance(node, Map) and isinstance(node.get("data"), Map)):
+            return None
+        plain = node.to_py()
+        plain["data"] = _joined(plain["data"])
+        return plain
+
+    def _read_node(self, node_id: str, node: Any) -> Any:
+        """`_plain_node`, with a Gantt's untouched rows taken from the last read."""
+        data = node.get("data") if isinstance(node, Map) else None
+        rows = data.get("rows") if isinstance(data, Map) else None
+        if not isinstance(rows, Map) or data.get("kind") != "gantt":
+            self._row_cache.pop(node_id, None)
+            return self._plain_node(node)
+        cache = self._row_cache.get(node_id)
+        touched = self._touched_rows.get(node_id)
+
+        def plain(value: Any) -> Any:
+            return value.to_py() if hasattr(value, "to_py") else value
+
+        if cache is None or touched is None:
+            cache = {row_id: plain(row) for row_id, row in rows.items()}
+        else:
+            for row_id in touched:
+                if row_id in rows:
+                    cache[row_id] = plain(rows[row_id])
+                else:
+                    cache.pop(row_id, None)
+        self._row_cache[node_id] = cache
+        out = {key: plain(value) for key, value in node.items() if key != "data"}
+        parts = {key: plain(value) for key, value in data.items() if key != "rows"}
+        out["data"] = _joined({**parts, "rows": dict(cache)})
+        return out
 
     def checked(self) -> tuple[Stored, Stored] | None:
         """The document as the last repair left it, while nothing has touched it since."""
@@ -326,12 +433,10 @@ class LiveDoc:
                 if have.get(key) != node[key]:
                     ops.append(lambda n=node_id, k=key, v=node[key]: self._nodes[n].update({k: v}))
             for key in have["data"].keys() - node["data"].keys():
-                ops.append(lambda n=node_id, k=key: self._nodes[n]["data"].pop(k))
+                ops.append(lambda n=node_id, k=key: self._pop_data(n, k))
             for key, value in node["data"].items():
                 if key not in have["data"] or have["data"][key] != value:
-                    ops.append(
-                        lambda n=node_id, k=key, v=value: self._nodes[n]["data"].update({k: v})
-                    )
+                    ops.append(lambda n=node_id, k=key, v=value: self._set_data(n, k, v))
         for edge_id in current_edges.keys() - edges.keys():
             ops.append(lambda edge_id=edge_id: self._edges.pop(edge_id))
         for edge_id, edge in edges.items():
@@ -345,7 +450,72 @@ class LiveDoc:
         return True
 
     def _put_node(self, node_id: str, node: dict[str, Any]) -> None:
-        self._nodes[node_id] = Map({**node, "data": Map(node["data"])})
+        data = node["data"]
+        content = data.get("content") if _gantt(data) else None
+        if not isinstance(content, dict):
+            self._nodes[node_id] = Map({**node, "data": Map(data)})
+            return
+        rest = {k: v for k, v in data.items() if k != "content"}
+        self._nodes[node_id] = Map({**node, "data": Map({**rest, **_parts_map(content)})})
+
+    def _set_data(self, node_id: str, key: str, value: Any) -> None:
+        data = self._nodes[node_id]["data"]
+        if key == "content" and _gantt(data.to_py()) and isinstance(value, dict):
+            self._write_plan(data, value)
+        else:
+            data.update({key: value})
+
+    def _pop_data(self, node_id: str, key: str) -> None:
+        data = self._nodes[node_id]["data"]
+        for k in _PARTS if key == "content" and "plan" in data else (key,):
+            if k in data:
+                data.pop(k)
+
+    @staticmethod
+    def _write_plan(data: Map, content: dict[str, Any]) -> None:
+        """Writes a Gantt's content as parts, touching only the entries that differ."""
+        rows = data.get("rows")
+        if "plan" not in data or not all(isinstance(data.get(k), Map) for k in gantt_shape.LISTS):
+            if "content" in data:
+                data.pop("content")
+            data.update(_parts_map(content))
+            return
+        parts = gantt_shape.split(content, rows.to_py())
+        if data.get("plan") != parts["plan"]:
+            data["plan"] = parts["plan"]
+        for name in ("milestones", "links"):
+            have = data[name]
+            for item_id in set(have.keys()) - parts[name].keys():
+                have.pop(item_id)
+            for item_id, item in parts[name].items():
+                if have.get(item_id) != item:
+                    have[item_id] = item
+        for row_id in set(rows.keys()) - parts["rows"].keys():
+            rows.pop(row_id)
+        for row_id, entry in parts["rows"].items():
+            row = rows.get(row_id)
+            if not isinstance(row, Map):
+                rows[row_id] = Map(entry)
+                continue
+            for key in ("place", "body"):
+                if row.get(key) != entry[key]:
+                    row[key] = entry[key]
+
+    def split_gantts(self) -> bool:
+        """Turns every Gantt still keeping one `content` into parts; whatever brought it here."""
+        old = [
+            node["data"]
+            for node in self._nodes.values()
+            if isinstance(node, Map)
+            and isinstance(node.get("data"), Map)
+            and node["data"].get("kind") == "gantt"
+            and isinstance(node["data"].get("content"), dict)
+        ]
+        if old:
+            with self.doc.transaction(origin=SERVER):
+                for data in old:
+                    self._write_plan(data, data.get("content"))
+        return bool(old)
 
     def rename_type(self, old: str, new: str) -> bool:
         """Gives every node of the type `old` the type `new`, whatever else the node holds."""
@@ -360,8 +530,8 @@ class LiveDoc:
         self.write(*from_board(board), origin=origin)
 
     def _watch_changes(self) -> Any:
-        # The callbacks hold the two sets and not the document: pycrdt objects must be freed
-        # on the thread that made them, and a cycle would leave that to the collector.
+        # The callbacks hold the sets and not the document: pycrdt objects must be freed on the
+        # thread that made them, and a cycle would leave that to the collector.
         def watch(touched: set[str]) -> Any:
             def note(events: list[Any]) -> None:
                 for event in events:
@@ -370,8 +540,37 @@ class LiveDoc:
 
             return note
 
+        def watch_rows(rows: dict[str, set[str] | None]) -> Any:
+            # Which rows of each Gantt changed; None when the node or its rows changed whole.
+            def note(events: list[Any]) -> None:
+                for event in events:
+                    path = list(event.path)
+                    if not path:
+                        rows.update(dict.fromkeys(event.keys))
+                        continue
+                    node_id, tail = path[0], path[1:]
+                    if node_id in rows and rows[node_id] is None:
+                        continue
+                    whole = (
+                        (not tail and "data" in event.keys)
+                        or (tail == ["data"] and "rows" in event.keys)
+                        or (tail[:2] != ["data", "rows"] and len(tail) > 1)
+                    )
+                    if whole:
+                        rows[node_id] = None
+                        continue
+                    seen = rows.setdefault(node_id, set())
+                    if tail[:2] == ["data", "rows"]:
+                        seen.update([tail[2]] if len(tail) > 2 else event.keys)
+
+            return note
+
         nodes, edges = self._touched
-        return self._nodes.observe_deep(watch(nodes)), self._edges.observe_deep(watch(edges))
+        return (
+            self._nodes.observe_deep(watch(nodes)),
+            self._edges.observe_deep(watch(edges)),
+            self._nodes.observe_deep(watch_rows(self._touched_rows)),
+        )
 
     def _changed(
         self, nodes: Stored, edges: Stored
@@ -381,7 +580,7 @@ class LiveDoc:
         now, now_edges = dict(nodes), dict(edges)
         for node_id in changed[0]:
             if node_id in self._nodes:
-                now[node_id] = self._plain_node(self._nodes[node_id])
+                now[node_id] = self._read_node(node_id, self._nodes[node_id])
             else:
                 now.pop(node_id, None)
         for edge_id in changed[1]:
@@ -433,6 +632,8 @@ class LiveDoc:
         if self._watch is None:
             self._watch = self._watch_changes()
         checked, self._checked = self._checked, None
+        changed: tuple[set[str], set[str]] | None = None
+        done = False
         try:
             if checked and last.nodes is checked[2].nodes and last.edges is checked[2].edges:
                 previous = checked[0]
@@ -440,14 +641,24 @@ class LiveDoc:
             else:
                 previous = from_board(last)[0]
                 nodes, edges = self.read()
-                changed = None
-            good, kept, notes = repaired(nodes, edges, previous, changed, locked)
+            good, kept, notes = repaired(
+                nodes, edges, previous, changed, locked, made=self._node_models
+            )
             self.write(good, kept, current=(nodes, edges))
+            # Rows the repair itself rewrote are read again next time.
+            for node_id in [
+                n for n in self._row_cache if n not in good or good.get(n) is not nodes.get(n)
+            ]:
+                del self._row_cache[node_id]
             board = self._board(good, kept, last)
             check_doc(board)
+            done = True
         finally:
             # A repair that failed leaves nothing to start from: the next one checks everything.
             for touched in self._touched:
                 touched.clear()
+            self._touched_rows.clear()
+            if changed is None or not done:
+                self._row_cache.clear()
         self._checked = (good, kept, board)
         return board, notes

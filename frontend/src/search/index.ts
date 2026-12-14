@@ -2,7 +2,7 @@ import { shortKey } from '@/sources/registry'
 import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
 import type { AppEdge, AppNode, FrameData, ModuleData } from '@/canvas/types'
-import { findModule } from '@/modules/registry'
+import { findModule, parseContent } from '@/modules/registry'
 import { holderLabel } from '@/timers/attach'
 import { normalize, rank, type Searchable } from './match'
 import { compileFilters, FIELDS, passes, type Facets, type Filter } from './query'
@@ -177,7 +177,7 @@ function pushModule(
     context: frame,
     extra: [def?.name ?? ''],
   })
-  const parsed = def?.searchable && def.schema.safeParse(data.content)
+  const parsed = def?.searchable && parseContent(def, data.content)
   if (!def?.searchable || !parsed?.success) return
   def.searchable(parsed.data).forEach((item, i) => {
     const task = item.key ? tasks[taskRef({ key: item.key, source: item.source })] : undefined

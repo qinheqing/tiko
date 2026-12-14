@@ -34,14 +34,19 @@ import {
 } from '@/modules/gantt/fields'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { HEADER, type Row } from '@/modules/gantt/rows'
-import type { GanttContent } from '@/modules/gantt/schema'
+import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { Shift } from '@/modules/gantt/drag-store'
+import type { RowView } from '@/modules/gantt/useRowWindow'
+import { Windowed } from '@/modules/gantt/Windowed'
 import { cn } from '@/lib/utils'
 import { toastError } from '@/lib/toast'
 
 type Props = {
   content: GanttContent
-  visible: Row[]
+  /** The rows shown; those in view are drawn. */
+  rows: Row[]
+  view: RowView
+  pinned: number[]
   /** Rows picked in the task column, tinted here too. */
   selected?: ReadonlySet<string>
   fields: Field[]
@@ -53,13 +58,17 @@ type Props = {
   /** Expanded: the header sticks this far from the top while rows scroll. */
   stickTop?: number
   onChange: (content: GanttContent) => void
+  /** A width drag: drawn as it goes, written on release. */
+  drag: (edit: Edit) => void
   onRow: (row: Row) => void
 }
 
 /** Field columns between the titles and the timeline; an empty cell shows its parent's value. */
 export function GanttColumns({
   content,
-  visible,
+  rows,
+  view,
+  pinned,
   selected,
   fields,
   taskOf,
@@ -67,6 +76,7 @@ export function GanttColumns({
   lane,
   stickTop,
   onChange,
+  drag,
   onRow,
 }: Props) {
   const columns = content.columns ?? []
@@ -91,7 +101,7 @@ export function GanttColumns({
               width={columnWidth(content, id)}
               min={COLUMN_WIDTHS.min}
               max={COLUMN_WIDTHS.max}
-              onWidth={(width) => onChange(setColumnWidth(content, id, width))}
+              onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
               onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
             />
           </div>
@@ -99,39 +109,46 @@ export function GanttColumns({
         <ColumnPicker content={content} fields={fields} onChange={onChange} />
       </div>
       {lane > 0 && <div className="bg-muted shrink-0 border-b" style={{ height: lane }} />}
-      {visible.map((row) => (
-        <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
-          <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
-            {columns.map((id) => {
-              const field = fieldOf(id)
-              if (field?.kind === 'tracker') {
-                const items = trackerValues(field, taskOf?.(row))
+      <Windowed
+        view={view}
+        items={rows}
+        pinned={pinned}
+        height={rowHeight}
+        keyOf={(row) => row.id}
+        render={(row) => (
+          <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
+            <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
+              {columns.map((id) => {
+                const field = fieldOf(id)
+                if (field?.kind === 'tracker') {
+                  const items = trackerValues(field, taskOf?.(row))
+                  return (
+                    <TrackerCell
+                      key={id}
+                      field={field}
+                      items={items}
+                      width={columnWidth(content, id)}
+                    />
+                  )
+                }
+                const { value, own } = cellValue(content.rows, row, id)
                 return (
-                  <TrackerCell
+                  <Cell
                     key={id}
-                    field={field}
-                    items={items}
+                    field={fieldOf(id)}
+                    label={`${nameOf(id)} of ${row.title || row.key || 'row'}`}
+                    value={own ? value : ''}
+                    inherited={own ? '' : value}
                     width={columnWidth(content, id)}
+                    onSave={(text) => onRow(setValue(row, id, text))}
                   />
                 )
-              }
-              const { value, own } = cellValue(content.rows, row, id)
-              return (
-                <Cell
-                  key={id}
-                  field={fieldOf(id)}
-                  label={`${nameOf(id)} of ${row.title || row.key || 'row'}`}
-                  value={own ? value : ''}
-                  inherited={own ? '' : value}
-                  width={columnWidth(content, id)}
-                  onSave={(text) => onRow(setValue(row, id, text))}
-                />
-              )
-            })}
-            <div style={{ width: ADD_COLUMN_WIDTH }} />
-          </div>
-        </Shift>
-      ))}
+              })}
+              <div style={{ width: ADD_COLUMN_WIDTH }} />
+            </div>
+          </Shift>
+        )}
+      />
     </div>
   )
 }

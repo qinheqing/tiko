@@ -13,6 +13,7 @@ import {
   type Span,
 } from '@/modules/gantt/timeline'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
+import { overFull } from '@/modules/gantt/size'
 import { insertRow } from '@/modules/gantt/tree'
 import type { PlanningState } from '@/planning/context'
 import { newId } from '@/lib/id'
@@ -26,7 +27,10 @@ export const ROW_HEIGHT = 34
 // Names in a line under each stage, like the spreadsheet the plan came from.
 export const ROW_HEIGHT_BELOW = 50
 export const FOOTER = 40
-export const MAX_ROWS = 200
+// Mirrors MAX_ROWS in backend/app/domain/modules/gantt.py.
+export const MAX_ROWS = 1000
+/** Rows a Gantt draws on the board; the expanded view shows the rest (spec 063). */
+export const BOARD_ROWS = 200
 
 export function range(content: GanttContent): Span {
   return { start: parseDay(content.start), end: parseDay(content.end) }
@@ -67,7 +71,9 @@ export function rowsTop(content: GanttContent, planning: PlanningState) {
 
 /** Body height that shows every row on screen, keeping one empty row as a drop target. */
 export function bodyHeight(content: GanttContent, planning: PlanningState) {
-  const rows = Math.max(shownRows(content, planning).length, 1)
+  const shown = shownRows(content, planning).length
+  // Past BOARD_ROWS one more row says how many the expanded view adds.
+  const rows = Math.max(Math.min(shown, BOARD_ROWS) + (shown > BOARD_ROWS ? 1 : 0), 1)
   return rowsTop(content, planning) + rows * rowHeight(content, planning.enabled) + FOOTER
 }
 
@@ -115,7 +121,9 @@ export function addRows(content: GanttContent, rows: Row[]): GanttContent {
   return { ...next, rows: next.rows.slice(0, MAX_ROWS) }
 }
 
+/** The plan with one row changed; the same plan when that row is gone. */
 export function updateRow(content: GanttContent, id: string, change: (row: Row) => Row) {
+  if (!content.rows.some((r) => r.id === id)) return content
   return { ...content, rows: content.rows.map((r) => (r.id === id ? change(r) : r)) }
 }
 
@@ -140,5 +148,11 @@ export function acceptCard(
     visible.length,
   )
   const before = visible[slot]?.row.id ?? null
-  return insertRow(content, makeRow(content, task, day), before, visible[slot - 1]?.depth ?? 0)
+  const next = insertRow(
+    content,
+    makeRow(content, task, day),
+    before,
+    visible[slot - 1]?.depth ?? 0,
+  )
+  return next && !overFull(content, next) ? next : null
 }

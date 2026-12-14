@@ -210,8 +210,8 @@ def test_a_failing_step_names_itself_and_changes_nothing():
     )
     assert message.startswith("step 1 (add_row): ") and "deeper than 5" in message
     assert len(deep["rows"]) == 5
-    full = plan(*(row(f"r{i}") for i in range(200)))
-    assert "at most 200 rows" in fails(full, {"op": "add_row", "id": "n", "title": "One more"})
+    full = plan(*(row(f"r{i}") for i in range(1000)))
+    assert "at most 1000 rows" in fails(full, {"op": "add_row", "id": "n", "title": "One more"})
     assert "row nope not found" in fails(PLAN, {"op": "remove_row", "id": "nope"})
 
 

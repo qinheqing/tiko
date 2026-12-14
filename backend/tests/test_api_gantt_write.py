@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v1 import deps as v1_deps
 from app.config import Settings
+from app.domain.modules import GANTT_BYTES, content_bytes
 from app.main import create_app
 from tests.conftest import signed_in
 from tests.test_api_keys import make_key, with_key
@@ -139,7 +140,9 @@ def test_a_gantt_open_in_a_tab_takes_steps_and_the_tab_sees_them(app, admin):
     sockets = TestClient(app)
     sockets.__enter__()
     try:
-        with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+        with sockets.websocket_connect(
+            f"/api/boards/{board_id}/live?shape=2", headers=headers
+        ) as socket:
             tab = Tab(socket)
             # As the web app writes it: rows without `collapsed`.
             tab.add(gantt_node("g1", [ROW]) | {"width": 960, "height": 320}, order=5)
@@ -323,3 +326,54 @@ def test_bringing_spends_one_more_search(app, admin, monkeypatch):
     refused = steps(key, board_id, "q1", bring)
     assert code(refused) == "rate_limited"
     assert [r["key"] for r in plan(key, board_id, "q1")["rows"]] == ["DEMO-3"]
+
+
+def near_full_plan() -> list[dict]:
+    """Rows that leave the plan a few hundred bytes short of GANTT_BYTES once normalized."""
+    target = GANTT_BYTES - 300
+    stage = {"type": "t", "start": "2026-10-05", "end": "2026-10-09"}
+    people = [f"person-with-a-long-id-{k:03}" for k in range(10)]
+    rows: list[dict] = []
+
+    def size() -> int:
+        return content_bytes(
+            {"start": "2026-10-01", "end": "2026-12-31", "scale": "week", "labelWidth": 160}
+            | {"rows": rows, "milestones": [], "links": []}
+        )
+
+    def row(i: int, title: str, stages: bool) -> dict:
+        made = {"id": f"r{i}", "title": title, "start": "2026-10-05", "end": "2026-10-09"}
+        made["collapsed"] = False
+        return made | ({"stages": [{**stage, "id": f"s{i}", "people": people}]} if stages else {})
+
+    while True:
+        rows.append(row(len(rows), "п" * 199, True))
+        if size() > target:
+            rows.pop()
+            break
+    while True:
+        rows.append(row(len(rows), "", False))
+        bare = size()
+        if bare > target:
+            rows.pop()
+            return rows
+        rows[-1]["title"] = "п" * min(199, (target - bare) // 2)
+
+
+def test_rest_refuses_a_step_past_1000_rows_or_768_kb(app, admin):
+    assert admin.put("/api/settings", json={"full_keys": True}).status_code == 200
+    key = with_key(app, make_key(admin, scope="full")["token"])
+    thousand = [{**ROW, "id": f"r{i}"} for i in range(1000)]
+    rows_board = board(admin, "Rows", {"nodes": [gantt_node("g1", thousand)], "edges": []})
+    one_more = steps(key, rows_board, "g1", {"op": "add_row", "title": "One more"})
+    assert (one_more.status_code, code(one_more)) == (422, "validation_failed")
+    assert "at most 1000 rows" in one_more.json()["error"]["message"]
+
+    heavy = near_full_plan()
+    bytes_board = board(admin, "Bytes", {"nodes": [gantt_node("g1", heavy)], "edges": []})
+    small = steps(key, bytes_board, "g1", {"op": "add_row", "title": "A"})
+    assert small.status_code == 200, small.json()
+    big = steps(key, bytes_board, "g1", {"op": "add_row", "title": "п" * 199})
+    assert (big.status_code, code(big)) == (422, "validation_failed")
+    assert "over 768 KB" in big.json()["error"]["message"]
+    assert len(plan(key, bytes_board, "g1")["rows"]) == len(heavy) + 1

@@ -222,7 +222,9 @@ def test_a_request_works_in_the_workspace_of_its_board_or_person(other):
     headers = {"cookie": f"tiko_session={client.cookies.get('tiko_session')}"}
     sockets = TestClient(app)
     sockets.__enter__()
-    with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+    with sockets.websocket_connect(
+        f"/api/boards/{board_id}/live?shape=2", headers=headers
+    ) as socket:
         tab = Tab(socket)
         tab.add(sticky("unsaved"))
         tab.sync()

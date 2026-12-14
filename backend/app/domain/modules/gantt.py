@@ -1,13 +1,15 @@
 from datetime import date
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.sources import valid_key
 from app.domain.tasks import SOURCE_PATTERN
 
 MAX_RANGE_DAYS = 1096
 MAX_DEPTH = 5
+# Mirrors MAX_ROWS in frontend/src/modules/gantt/rows.ts.
+MAX_ROWS = 1000
 # Mirrors MAX_STAGES in frontend/src/modules/gantt/stages.ts.
 MAX_STAGES = 20
 MAX_STAGE_PEOPLE = 10
@@ -19,7 +21,15 @@ MAX_COLUMN_WIDTH = 320
 MAX_FILTERS = 20
 MAX_FILTER_VALUES = 20
 
-ItemId = Annotated[str, Field(min_length=1, max_length=40)]
+
+def _not_reserved(value: str) -> str:
+    # A key a browser object cannot hold as its own entry.
+    if value == "__proto__":
+        raise ValueError("__proto__ is not an id")
+    return value
+
+
+ItemId = Annotated[str, Field(min_length=1, max_length=40), AfterValidator(_not_reserved)]
 Title = Annotated[str, Field(max_length=200)]
 FieldId = Annotated[str, Field(min_length=1, max_length=40)]
 # An empty value is not stored: the row then shows its parent's.
@@ -126,7 +136,7 @@ class GanttContent(_Strict):
     end: date
     scale: Literal["day", "week", "month", "quarter"] = "week"
     labelWidth: int = Field(default=160, ge=120, le=480)  # noqa: N815 - mirrors the frontend
-    rows: list[Row] = Field(default_factory=list, max_length=200)
+    rows: list[Row] = Field(default_factory=list, max_length=MAX_ROWS)
     milestones: list[Milestone] = Field(default_factory=list, max_length=100)
     links: list[Link] = Field(default_factory=list, max_length=400)
     # Where stage people show; absent means inline, so older content stays the same.

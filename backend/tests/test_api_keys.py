@@ -205,7 +205,10 @@ def test_the_live_socket_takes_no_key(app, admin):
 
     client = with_key(app, make_key(admin)["token"])
     board = admin.post("/api/boards", json={"name": "Plan"}).json()["id"]
-    with pytest.raises(WebSocketDisconnect), client.websocket_connect(f"/api/boards/{board}/live"):
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"/api/boards/{board}/live?shape=2"),
+    ):
         pass
 
 

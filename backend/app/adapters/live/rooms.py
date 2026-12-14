@@ -33,6 +33,7 @@ from app.domain.copies import holds, same, written
 from app.domain.errors import Conflict, NotFound, ValidationFailed, VersionConflict, VoteRunning
 from app.domain.live import (
     ACCESS_CHANGED,
+    GANTT_TRIMMED,
     GOING_AWAY,
     MAX_CONNECTIONS,
     MAX_GUESTS,
@@ -126,6 +127,9 @@ class Room:
         # Saves come from timers and other processes too; each goes to the board's workspace.
         self.workspace = workspace
         self.live = live = LiveDoc(state)
+        # A state from before spec 063, say from a backup, keeps a Gantt as one value.
+        if state is not None:
+            live.split_gantts()
         self.last = doc
         self.version = version
         self.connections: set[Connection] = set()
@@ -166,6 +170,8 @@ class Room:
         # tie the room and the document into a cycle that the collector may free on any thread.
         room = weakref.ref(self)
         self._subscription = live.doc.observe(lambda event: room()._on_update(event))
+        # Who edited since the last check: told when the check had to drop their rows.
+        self._editors: set[Connection] = set()
 
     def _on_update(self, event: TransactionEvent) -> None:
         if event.update == _EMPTY_UPDATE:
@@ -173,6 +179,8 @@ class Room:
         # Presence heard before an edit leaves before it: a drag ends with both.
         self._send_presence()
         message = create_update_message(event.update)
+        if self._sender is not None:
+            self._editors.add(self._sender)
         for connection in (*self.connections, *self.guests):
             if connection is not self._sender:
                 connection.push(message)
@@ -340,6 +348,12 @@ class Room:
             LIVE_CHECK.observe(time.perf_counter() - started)
         for note in notes:
             log.warning("live board %s repaired: %s", self.board_id, note)
+        editors, self._editors = self._editors, set()
+        dropped = notes.count("gantt_rows_dropped")
+        if dropped:
+            message = bytes([GANTT_TRIMMED]) + str(dropped).encode()
+            for connection in editors & self.connections:
+                connection.push(message)
         self._plan_save()
 
     def _plan_save(self) -> None:

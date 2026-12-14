@@ -7,9 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from app.domain.modules.gantt import MAX_DEPTH
+from app.domain.modules.gantt import MAX_DEPTH, MAX_ROWS
 
-MAX_ROWS = 200
 MAX_LINKS = 400
 Row = dict[str, Any]
 

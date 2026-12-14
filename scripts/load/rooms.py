@@ -133,7 +133,7 @@ class Stats:
 async def person(
     args, stats: Stats, cookie: str, board_id: str, index: int, role: str, until: float
 ):
-    url = args.base.replace("http", "ws", 1) + f"/api/boards/{board_id}/live"
+    url = args.base.replace("http", "ws", 1) + f"/api/boards/{board_id}/live?shape=2"
     heavy = role in ("drag", "create")
     doc = Doc() if heavy else None
     nodes = doc.get("nodes", type=Map) if heavy else None

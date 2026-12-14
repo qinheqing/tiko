@@ -247,7 +247,7 @@ def test_visitors_see_nothing_of_each_other(app):
         with (
             pytest.raises(WebSocketDisconnect) as closed,
             sockets.websocket_connect(
-                f"/api/boards/{board_id}/live", headers={"cookie": f"tiko_session={cookie}"}
+                f"/api/boards/{board_id}/live?shape=2", headers={"cookie": f"tiko_session={cookie}"}
             ) as socket,
         ):
             socket.receive_bytes()
@@ -516,7 +516,7 @@ def test_a_visitor_who_only_opened_the_board_changed_nothing(app):
     with TestClient(app) as sockets:
         cookie = idle.cookies.get("tiko_session")
         with sockets.websocket_connect(
-            f"/api/boards/{board_id}/live", headers={"cookie": f"tiko_session={cookie}"}
+            f"/api/boards/{board_id}/live?shape=2", headers={"cookie": f"tiko_session={cookie}"}
         ) as socket:
             socket.receive_bytes()
             deadline = time.time() + 5
@@ -635,7 +635,7 @@ def test_the_cleanup_closes_an_open_board(app):
     with (
         TestClient(app) as sockets,
         sockets.websocket_connect(
-            f"/api/boards/{board_id}/live", headers={"cookie": f"tiko_session={cookie}"}
+            f"/api/boards/{board_id}/live?shape=2", headers={"cookie": f"tiko_session={cookie}"}
         ) as socket,
     ):
         socket.receive_bytes()

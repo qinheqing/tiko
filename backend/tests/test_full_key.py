@@ -201,7 +201,9 @@ def test_with_the_board_open_a_copy_comes_first_and_a_restore_reaches_the_tab(ap
     sockets = TestClient(app)
     sockets.__enter__()
     try:
-        with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+        with sockets.websocket_connect(
+            f"/api/boards/{board_id}/live?shape=2", headers=headers
+        ) as socket:
             tab = Tab(socket)
             assert board_id in app.state.live._rooms
             assert remove(key, board_id, "n2", "f1").status_code == 204
@@ -262,7 +264,9 @@ def test_a_full_key_removes_a_gantt_a_tab_wrote_with_one_copy(app, admin):
     sockets = TestClient(app)
     sockets.__enter__()
     try:
-        with sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as socket:
+        with sockets.websocket_connect(
+            f"/api/boards/{board_id}/live?shape=2", headers=headers
+        ) as socket:
             tab = Tab(socket)
             tab.add(gantt, order=5)
             assert "g1" in tab.ids()

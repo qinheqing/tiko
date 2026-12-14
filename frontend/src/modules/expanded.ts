@@ -12,5 +12,8 @@ export function useZoom() {
   return useContext(ExpandedContext) ? one : getZoom
 }
 
+/** The module open over the board: its copy on the board sleeps meanwhile (spec 063). */
+export const ExpandedIdContext = createContext<string | null>(null)
+
 /** Opens a module over the dimmed board; null where the board has no such view. */
 export const ExpandModuleContext = createContext<((id: string) => void) | null>(null)

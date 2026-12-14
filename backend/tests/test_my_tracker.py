@@ -153,7 +153,7 @@ def test_no_task_data_travels_through_the_live_socket(team):
         for name in ("ann", "bob"):
             cookie = people[name].cookies.get("tiko_session")
             socket = sockets.websocket_connect(
-                f"/api/boards/{board_id}/live", headers={"cookie": f"tiko_session={cookie}"}
+                f"/api/boards/{board_id}/live?shape=2", headers={"cookie": f"tiko_session={cookie}"}
             )
             tabs[name] = Tab(open_sockets.enter_context(socket))
         for name, tab in tabs.items():

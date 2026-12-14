@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from app.domain.api_view import TaskOut, public_task
-from app.domain.errors import NotFound
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.modules.gantt import BringRule, GanttContent, Row
 from app.domain.tasks import Task, task_ref
 
@@ -328,9 +328,13 @@ def narrow(
     start: date | None = None,
     end: date | None = None,
     cap: int = CAP,
-) -> tuple[list[RowOut], str | None]:
+    after: str | None = None,
+) -> tuple[list[RowOut], str | None, int | None]:
     """Rows of one branch, or whose bars touch a window (with their ancestors); folded to the
-    top level of what remains when that is more than `cap`, with a note on how to narrow."""
+    top level of what remains when that is more than `cap`, with a note on how to narrow.
+
+    A top level of more than `cap` rows comes `cap` at a time from `after`, with the index the
+    next page starts at (spec 063)."""
     kept = rows
     if branch is not None:
         index = next((i for i, row in enumerate(kept) if row.id == branch), None)
@@ -349,8 +353,16 @@ def narrow(
                     wanted.add(at.id)
                     at = by_id.get(at.parent) if at.parent else None
         kept = [row for row in kept if row.id in wanted]
+    if after is not None:
+        # A next page of a plan that shrank since: the rest after the cursor's branch.
+        at = next((i for i, row in enumerate(kept) if row.id == after), None)
+        if at is None:
+            raise ValidationFailed("The row the cursor points at is gone; read again without it.")
+        rest = kept[_subtree_end([row.depth for row in kept], at) :]
+        if len(rest) <= cap:
+            return rest, None, None
     if len(kept) <= cap:
-        return kept, None
+        return kept, None, None
     top = min(row.depth for row in kept)
     depths = [row.depth for row in kept]
     folded = [
@@ -362,4 +374,17 @@ def narrow(
         f"{len(kept)} rows are too many for one answer; these are the top ones. Pass branch "
         "with a row id, or start and end dates, to read the rows under them."
     )
-    return folded, note
+    if len(folded) <= cap and after is None:
+        return folded, note, None
+    # The cursor is the last row read, so rows removed or added above it shift nothing.
+    at = 0
+    if after is not None:
+        at = next((i + 1 for i, row in enumerate(folded) if row.id == after), -1)
+        if at < 0:
+            raise ValidationFailed("The row the cursor points at is gone; read again without it.")
+    page = folded[at : at + cap]
+    more = page[-1].id if at + cap < len(folded) else None
+    note += f" The top level has {len(folded)} rows; this is {at + 1} to {at + len(page)}."
+    if more is not None:
+        note += " Pass cursor for the next ones."
+    return page, note, more

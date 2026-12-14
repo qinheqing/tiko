@@ -74,7 +74,7 @@ async def visitor(index: int, stop: asyncio.Event) -> None:
         errors[f"http {type(error).__name__}"] += 1
         return
 
-    url = args.base.replace("http", "ws", 1) + f"/api/boards/{board_id}/live"
+    url = args.base.replace("http", "ws", 1) + f"/api/boards/{board_id}/live?shape=2"
     doc = Doc()
     nodes = doc.get("nodes", type=Map)
     doc.get("edges", type=Map)

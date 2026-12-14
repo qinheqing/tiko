@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app.domain.api_gantt import Names, gantt_view, narrow, tracker_span
-from app.domain.errors import NotFound
+from app.domain.errors import NotFound, ValidationFailed
 from app.domain.tasks import Task
 
 D = date.fromisoformat
@@ -258,9 +258,9 @@ def tree(top: int, under: int) -> dict:
 
 def test_narrowing_by_branch_and_window():
     rows = view(tree(3, 4))
-    branch, note = narrow(rows, branch="t1")
+    branch, note, _ = narrow(rows, branch="t1")
     assert [r.id for r in branch] == ["t1", "t1-0", "t1-1", "t1-2", "t1-3"] and note is None
-    window, _ = narrow(rows, start=D("2026-11-02"), end=D("2026-11-02"))
+    window, _, _ = narrow(rows, start=D("2026-11-02"), end=D("2026-11-02"))
     # The child in the window comes with its ancestor; t2 spans October to December.
     assert [r.id for r in window] == ["t1", "t1-1", "t2"]
     with pytest.raises(NotFound):
@@ -269,13 +269,13 @@ def test_narrowing_by_branch_and_window():
 
 def test_too_many_rows_fold_to_the_top_level_also_after_narrowing():
     rows = view(tree(3, 50))
-    folded, note = narrow(rows)
+    folded, note, _ = narrow(rows)
     assert [(r.id, r.holds) for r in folded] == [("t0", 50), ("t1", 50), ("t2", 50)]
     assert note and "branch" in note
     assert all(dump(r).get("holds") is None for r in rows)
-    small, note = narrow(rows, cap=200)
+    small, note, _ = narrow(rows, cap=200)
     assert len(small) == 153 and note is None
-    one, note = narrow(rows, branch="t0", cap=10)
+    one, note, _ = narrow(rows, branch="t0", cap=10)
     assert [(r.id, r.holds) for r in one] == [("t0", 50)] and note
 
 
@@ -296,7 +296,7 @@ def test_done_leaves_and_progress_over_the_whole_branch():
     assert out["a"]["done"] is True and out["b"]["done"] is True
     assert "done" not in out["c"] and "done" not in out["d"] and "done" not in out["p"]
     assert "progress" not in out["a"]
-    folded, _ = narrow(view(content(*rows), found), cap=1)
+    folded, _, _ = narrow(view(content(*rows), found), cap=1)
     assert [dump(row)["progress"] for row in folded] == [{"done": 2, "total": 4}]
 
 
@@ -353,3 +353,22 @@ def test_a_tracker_column_shows_nothing_from_another_site():
     names = Names(fields={"q": "Quarter"}, tracker={"q": ("quarter", "old.example")})
     rows = view(content(ROW, columns=["q"]), [task(fields={"quarter": ["Q1"]})], names)
     assert rows[0].values is None or rows[0].values == []
+
+
+def test_a_top_level_over_the_cap_comes_a_page_at_a_time():
+    rows = view(content(*({**ROW, "id": f"t{i}", "key": None} for i in range(250))))
+    first, note, more = narrow(rows)
+    assert [r.id for r in first] == [f"t{i}" for i in range(100)] and more == "t99"
+    assert "1 to 100" in note and "cursor" in note
+    # Rows removed above the cursor between two reads skip nothing.
+    fewer = [r for r in rows if r.id not in {"t0", "t1"}]
+    second, note, more = narrow(fewer, after="t99")
+    assert [r.id for r in second] == [f"t{i}" for i in range(100, 200)] and more == "t199"
+    last, note, more = narrow(rows, after="t199")
+    assert [r.id for r in last] == [f"t{i}" for i in range(200, 250)] and more is None
+    with pytest.raises(ValidationFailed, match="cursor"):
+        narrow(fewer, after="t0")
+    # Shrunk to what fits one answer, the next page still starts after the cursor.
+    small = [r for r in rows if r.id in {f"t{i}" for i in range(50, 150)}]
+    tail, _, more = narrow(small, after="t99")
+    assert [r.id for r in tail] == [f"t{i}" for i in range(100, 150)] and more is None

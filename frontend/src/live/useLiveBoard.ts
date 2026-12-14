@@ -1,5 +1,6 @@
 import { useEdgesState, useNodesState, type XYPosition } from '@xyflow/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { WebsocketProvider } from 'y-websocket'
 import * as Y from 'yjs'
 import type { Board } from '@/api/boards'
@@ -30,7 +31,8 @@ import {
  * reconnecting: the connection dropped after a sync, edits go on; unsaved: it has been down for
  * a while and this tab holds changes the server has not seen; full: the board has no free place.
  */
-export type LiveStatus = 'connecting' | 'unavailable' | 'live' | 'reconnecting' | 'unsaved' | 'full'
+export type LiveStatus =
+  'connecting' | 'unavailable' | 'live' | 'reconnecting' | 'unsaved' | 'full' | 'outdated'
 
 // A burst of changes, like typing or a resize, is one undo step.
 const UNDO_CAPTURE_MS = 300
@@ -48,9 +50,14 @@ const TOO_BIG = 1009
 const SESSION_ENDED = 4401
 const ACCESS_CHANGED = 4403
 const ROOM_FULL = 4429
+const UPGRADE = 4426
+// Mirrors SHAPE in backend/app/domain/live.py: how this release keeps the board (spec 063).
+const SHAPE = '2'
 // Mirrors PLANNING_CHANGED in backend/app/domain/live.py.
 const PLANNING_CHANGED = 100
 const VOTES_CHANGED = 101
+// Mirrors GANTT_TRIMMED: the count of rows that did not fit follows as ASCII digits.
+const GANTT_TRIMMED = 102
 // A guest sends nothing on its own, and the provider drops a socket that is silent for 30 s.
 const GUEST_RESYNC_MS = 20_000
 const EDITABLE: LiveStatus[] = ['live', 'reconnecting', 'unsaved']
@@ -152,10 +159,24 @@ export function useLiveBoard(
       socketUrl(guest !== undefined),
       guest ?? `${board.id}/live`,
       doc,
-      { disableBc: true, resyncInterval: guest ? GUEST_RESYNC_MS : -1 },
+      {
+        disableBc: true,
+        resyncInterval: guest ? GUEST_RESYNC_MS : -1,
+        params: { shape: SHAPE },
+      },
     )
     provider.messageHandlers[PLANNING_CHANGED] = () =>
       window.dispatchEvent(new Event(PLANNING_CHANGED_EVENT))
+    provider.messageHandlers[GANTT_TRIMMED] = (_encoder, decoder) => {
+      const count = Number(new TextDecoder().decode(decoder.arr.subarray(decoder.pos)))
+      decoder.pos = decoder.arr.length
+      toast(
+        count === 1
+          ? '1 row did not fit the plan and was left out.'
+          : `${count} rows did not fit the plan and were left out.`,
+        { id: 'gantt-trimmed' },
+      )
+    }
     provider.messageHandlers[VOTES_CHANGED] = () =>
       window.dispatchEvent(new Event(VOTES_CHANGED_EVENT))
     const awareness = provider.awareness
@@ -265,6 +286,15 @@ export function useLiveBoard(
         // A new role remounts the board with a new connection; the same role comes back here.
         retry = setTimeout(() => provider.connect(), RECONNECT_AFTER_ACCESS_MS)
       }
+      if (code === UPGRADE) {
+        // The server takes nothing more from this tab: an edit now would be lost on reload.
+        setStatus('outdated')
+        toast('A new version of tiko is out. Reload to get it.', {
+          id: 'tiko-upgrade',
+          duration: Infinity,
+          action: { label: 'Reload', onClick: () => window.location.reload() },
+        })
+      }
       if (code === ROOM_FULL) {
         setStatus('full')
         retry = setTimeout(() => provider.connect(), RETRY_FULL_MS)
@@ -309,7 +339,8 @@ export function useLiveBoard(
   }, [nodes, edges, status])
 
   const patchData = useCallback(
-    (id: string, patch: Record<string, unknown>) => binding.current?.patchData(id, patch) ?? false,
+    (id: string, patch: Record<string, unknown>, base?: Record<string, unknown>) =>
+      binding.current?.patchData(id, patch, base) ?? false,
     [],
   )
   const undo = useCallback(() => void history.current?.undo(), [])

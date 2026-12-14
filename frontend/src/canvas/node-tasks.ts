@@ -1,6 +1,6 @@
 import type { TaskLink } from '@/canvas/tasks-context'
 import type { AppNode } from '@/canvas/types'
-import { findModule } from '@/modules/registry'
+import { findModule, parseContent } from '@/modules/registry'
 
 // A node's data object stays the same while the node is only moved, so a drag never parses
 // a module's content again.
@@ -13,7 +13,7 @@ export function nodeTasks(node: AppNode): TaskLink[] {
   const cached = cache.get(node.data)
   if (cached) return cached
   const def = findModule(node.data.kind)
-  const parsed = def?.schema.safeParse(node.data.content)
+  const parsed = def && parseContent(def, node.data.content)
   const tasks = def && parsed?.success ? def.keys(parsed.data) : []
   cache.set(node.data, tasks)
   return tasks

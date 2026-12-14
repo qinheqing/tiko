@@ -25,7 +25,7 @@ from app.adapters.releases.github import GitHubReleaseFeed
 from app.adapters.secrets.fernet import FernetSecretBox, NullSecretBox
 from app.adapters.stats.http import HttpStatsSender
 from app.adapters.stickers.lottie import LottieStickers
-from app.adapters.storage import copy_sqlite, demo_split
+from app.adapters.storage import copy_sqlite, demo_split, gantt_split
 from app.adapters.storage import postgres as storage
 from app.adapters.storage.update_backups import DumpUpdateBackups
 from app.adapters.tasks.caldav import CalDavReaders, Resolver, resolve_host
@@ -313,6 +313,8 @@ def create_app(
     copy_sqlite.copy_once(db, settings.db_path)
     if settings.tiko_demo:
         demo_split.move_once(db)
+    # Before any room opens: a tab must never meet a Gantt kept as one value.
+    gantt_split.split_once(db)
     users = storage.UserRepo(db)
     member_repo = storage.MemberRepo(db)
     app.state.boards = storage.BoardRepo(db)

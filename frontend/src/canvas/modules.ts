@@ -1,6 +1,6 @@
 import { absolute, detach } from '@/canvas/frames'
 import type { AppNode } from '@/canvas/types'
-import { findModule } from '@/modules/registry'
+import { findModule, parseContent } from '@/modules/registry'
 import type { PlanningState } from '@/planning/context'
 
 /** Height of a module's own header; module coordinates start below it. */
@@ -40,7 +40,7 @@ export function absorbCards(nodes: AppNode[], droppedIds: string[], planning: Pl
     })
     if (target?.type !== 'module') continue
     const def = findModule(target.data.kind)
-    const parsed = def?.schema.safeParse(contents.get(target.id) ?? target.data.content)
+    const parsed = def && parseContent(def, contents.get(target.id) ?? target.data.content)
     if (!def?.acceptCard || !parsed?.success) continue
     const at = { x: center.x - target.position.x, y: center.y - target.position.y - MODULE_HEADER }
     const next = def.acceptCard(parsed.data, card.data, at, size(target).width, planning)

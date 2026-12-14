@@ -11,6 +11,7 @@ import { ModuleNode } from '@/canvas/nodes/ModuleNode'
 import { TasksContext } from '@/canvas/tasks-context'
 import type { AppNode, ModuleNode as ModuleNodeType } from '@/canvas/types'
 import { ModuleHostContext } from '@/modules/host-context'
+import { MAX_ROWS } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { parseDay } from '@/modules/gantt/timeline'
 import type { ModuleHost } from '@/modules/types'
@@ -182,7 +183,7 @@ test('adds a plain row and removes a row', () => {
 })
 
 test('a full plan says why Add and the row + add nothing', () => {
-  const many = Array.from({ length: 200 }, (_, i) => ({
+  const many = Array.from({ length: MAX_ROWS }, (_, i) => ({
     id: `r${i}`,
     title: `Row ${i}`,
     start: '2026-10-05',
@@ -193,9 +194,9 @@ test('a full plan says why Add and the row + add nothing', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   expect(screen.queryByRole('tab', { name: 'Plain task' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Add a task under Row 0' }))
-  expect(rows()).toHaveLength(200)
+  expect(rows()).toHaveLength(MAX_ROWS)
   expect(toast).toHaveBeenCalledTimes(2)
-  expect(toast).toHaveBeenCalledWith(expect.stringContaining('up to 200 rows'), {
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining(`up to ${MAX_ROWS} rows`), {
     id: 'gantt-full',
   })
 })
@@ -230,7 +231,80 @@ test('the task column is resized by dragging its border, within limits', () => {
   expect(width()).toBe(260)
   fireEvent.pointerDown(grip, { clientX: 260, pointerId: 1 })
   fireEvent.pointerMove(grip, { clientX: -500, pointerId: 1 })
+  // Drawn as it goes, written on release.
+  expect(width()).toBe(260)
+  fireEvent.pointerUp(grip, { pointerId: 1 })
   expect(width()).toBe(120)
+})
+
+test('the board draws 200 rows and says how many more the expanded view shows', () => {
+  const many = Array.from({ length: 300 }, (_, i) => ({
+    id: `r${i}`,
+    title: `Row ${i}`,
+    start: '2026-10-05',
+    end: '2026-10-09',
+  }))
+  renderGantt({}, { ...content, rows: many })
+  expect(screen.getByRole('button', { name: '100 more rows · Expand' })).toBeTruthy()
+  expect(screen.getAllByText('Row 199').length).toBeGreaterThan(0)
+  expect(screen.queryByText('Row 200')).toBeNull()
+})
+
+// 92 days over 800px: about 8.7px a day, so 87px is ten days.
+const tipOf = (bar: HTMLElement) =>
+  within(bar.parentElement!).getByRole('tooltip', { hidden: true }).textContent
+const dragBar = (name: string, to: number) => {
+  const bar = screen.getByRole('slider', { name })
+  fireEvent.pointerDown(bar, { clientX: 100, pointerId: 1 })
+  fireEvent.pointerMove(bar, { clientX: 100 + to / 2, pointerId: 1 })
+  fireEvent.pointerMove(bar, { clientX: 100 + to, pointerId: 1 })
+  return bar
+}
+
+test('a bar drag is drawn as it goes and written once, on release', () => {
+  renderGantt()
+  const before = current()
+  const bar = dragBar('Design review dates', 87)
+  expect(current()).toBe(before)
+  expect(tipOf(bar)).toContain('Thu Oct 22 – Sat Oct 24')
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows()[1]).toMatchObject({ start: '2026-10-22', end: '2026-10-24' })
+})
+
+test('Esc during a drag puts the bar back and writes nothing', () => {
+  renderGantt()
+  const before = current()
+  const bar = dragBar('Design review dates', 87)
+  fireEvent.keyDown(window, { key: 'Escape' })
+  fireEvent.pointerMove(bar, { clientX: 300, pointerId: 1 })
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(current()).toBe(before)
+  expect(tipOf(bar)).toContain('Mon Oct 12 – Wed Oct 14')
+})
+
+test('a drag lands on the plan as it is on release, keeping what others changed meanwhile', () => {
+  renderGantt()
+  const bar = dragBar('Design review dates', 87)
+  const theirs = rows().map((r) => (r.id === 'a' ? { ...r, end: '2026-10-30' } : r))
+  act(() => remote('g', { ...current(), rows: theirs }))
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows().map((r) => [r.start, r.end])).toEqual([
+    ['2026-10-05', '2026-10-30'],
+    ['2026-10-22', '2026-10-24'],
+  ])
+})
+
+test('a drag of a row someone removed meanwhile ends without a write', () => {
+  renderGantt()
+  const bar = dragBar('Design review dates', 87)
+  act(() => remote('g', { ...current(), rows: rows().filter((r) => r.id !== 'b') }))
+  const theirs = current()
+  // The bar left with its row, so the release reaches the window only.
+  expect(bar.isConnected).toBe(false)
+  fireEvent.pointerUp(window, { pointerId: 1 })
+  expect(rows().map((r) => r.id)).toEqual(['a'])
+  // Nothing written: the plan is the very one the other person left.
+  expect(current()).toBe(theirs)
 })
 
 test('the module title is renamed in its header', () => {
@@ -459,6 +533,17 @@ const pushable: GanttContent = {
   ],
 }
 const starts = () => rows()[0].stages!.map((s) => parseDay(s.start))
+
+test('a stage dropped after someone renamed its row keeps the new title', () => {
+  renderGantt({}, pushable, PLANNING)
+  const bar = screen.getAllByRole('button', { name: /stage of Payment API/ })[2]
+  fireEvent.pointerDown(bar, { clientX: 500, pointerId: 1, button: 0 })
+  fireEvent.pointerMove(bar, { clientX: 600, pointerId: 1 })
+  act(() => remote('g', { ...current(), rows: [{ ...rows()[0], title: 'Payments v2' }] }))
+  fireEvent.pointerUp(bar, { clientX: 600, pointerId: 1 })
+  expect(rows()[0].title).toBe('Payments v2')
+  expect(parseDay(rows()[0].stages![2].start)).toBeGreaterThan(parseDay('2026-10-19'))
+})
 
 test('a stage dragged right with Alt pushes the later ones; without Alt it stops at the next', () => {
   renderGantt({}, pushable, PLANNING)

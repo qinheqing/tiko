@@ -89,6 +89,7 @@ import {
   HEADER_ROW,
   LABEL_WIDTH,
   makeRow,
+  BOARD_ROWS,
   MAX_ROWS,
   range,
   ROW_HEIGHT,
@@ -98,7 +99,7 @@ import {
   updateRow,
   type Row,
 } from '@/modules/gantt/rows'
-import type { GanttContent } from '@/modules/gantt/schema'
+import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { newId } from '@/lib/id'
 import { land, withRules, type Brought, type Landed } from '@/modules/gantt/bring'
 import {
@@ -111,8 +112,9 @@ import {
   type Block,
   type Rule,
 } from '@/modules/gantt/BringWindow'
-import { pushDependents, pushInGesture, type Gesture } from '@/modules/gantt/push'
-import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
+import { pushDependents } from '@/modules/gantt/push'
+import { overFull } from '@/modules/gantt/size'
+import { fitLeaves, fitStages, replayStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
 import {
@@ -145,7 +147,9 @@ import {
   type Scale,
 } from '@/modules/gantt/timeline'
 import type { ModuleControlsProps, ModuleViewProps } from '@/modules/types'
-import { useZoom } from '@/modules/expanded'
+import { ExpandedIdContext, ExpandModuleContext, useZoom } from '@/modules/expanded'
+import { useRowView } from '@/modules/gantt/useRowWindow'
+import { Windowed } from '@/modules/gantt/Windowed'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { cn } from '@/lib/utils'
 import { didOnboarding } from '@/onboarding/done'
@@ -209,6 +213,8 @@ export function GanttModule({
   host,
 }: Props) {
   const tasks = useContext(TasksContext)
+  // The board's copy of a Gantt open over the board sleeps under it.
+  const asleep = useContext(ExpandedIdContext) === id && !expanded
   const planning = usePlanning()
   const readOnly = useReadOnly()
   const taskOf = (row: Row) => {
@@ -217,19 +223,21 @@ export function GanttModule({
   }
   // Following rows show their task's dates; the board keeps them outside undo, so a guest of a
   // public link, who cannot read the tracker, sees the same bars.
-  const content = followTracker(stored, taskOf)
-  const latest = useRef(content)
+  const base = followTracker(stored, taskOf)
+  const latest = useRef(base)
   const saved = useRef(stored)
   useEffect(() => {
-    latest.current = content
+    latest.current = base
     saved.current = stored
   })
   // Written when this tab's own tracker data changes, not on every change of the board: two
   // editors whose snapshots differ for a moment would otherwise overwrite each other in turn.
   const tracked = trackedKey(stored, taskOf)
   useEffect(() => {
-    if (!readOnly && latest.current !== saved.current) host.syncContent(id, latest.current)
-  }, [tracked, readOnly, host, id])
+    // Asleep under the open view, this copy may hold an older plan: the open one syncs.
+    if (!readOnly && !asleep && latest.current !== saved.current)
+      host.syncContent(id, latest.current, saved.current)
+  }, [tracked, readOnly, asleep, host, id])
   const setFollow = (ids: string[], follow: boolean) => {
     const now = latest.current
     write({
@@ -239,22 +247,71 @@ export function GanttModule({
   }
   // Every change passes here, so no tree edit leaves a leaf apart from its stages, a bar a
   // person moved keeps the dates they gave it, and rows waiting for it make way.
-  const gesture = useRef<Gesture | null>(null)
+  const settle = (next: GanttContent) => {
+    const { content: made, pushed } = pushDependents(base, fitLeaves(syncDone(next)))
+    return { pushed, ...detachEdited(base, made) }
+  }
+  // A drag keeps its change as an edit of the plan and draws it each frame; on release it is
+  // written once, on the plan as it is then, so others' edits made meanwhile stay.
+  const [dragged, setDragged] = useState<{ edit: Edit } | null>(null)
+  const draft = useRef<Edit | null>(null)
+  // The pointer whose press holds the draft: another finger lifted elsewhere does not end it.
+  const pressed = useRef<number | null>(null)
+  const dropped = useRef(false)
+  const content = dragged ? settle(dragged.edit(base)).content : base
+  const drag = (edit: Edit) => {
+    if (pressed.current === null) return onChange(edit(latest.current))
+    if (dropped.current) return
+    draft.current = edit
+    setDragged({ edit })
+  }
+  const dropDrag = () => {
+    draft.current = null
+    setDragged(null)
+  }
   useEffect(() => {
-    const end = () => (gesture.current = null)
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
+    const release = (event: globalThis.PointerEvent) => {
+      if (pressed.current !== null && event.pointerId !== pressed.current) return
+      pressed.current = null
+      const edit = draft.current
+      dropDrag()
+      if (!edit) return
+      // A drag of a row someone removed meanwhile changes nothing, so nothing is written.
+      const next = edit(latest.current)
+      if (next !== latest.current) onChangeNow.current(next)
+    }
+    const cancel = (event: Event) => {
+      if (event instanceof globalThis.PointerEvent && event.pointerId !== pressed.current) return
+      pressed.current = null
+      dropDrag()
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
     return () => {
-      window.removeEventListener('pointerup', end)
-      window.removeEventListener('pointercancel', end)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
     }
   }, [])
-  const onChange = (next: GanttContent) => {
-    const fitted = fitLeaves(syncDone(next))
-    const { content: made, pushed } = gesture.current
-      ? pushInGesture(gesture.current, fitted)
-      : pushDependents(content, fitted)
-    const { content: kept, detached } = detachEdited(content, made)
+  // Esc drops the drag before anything else hears it; the rest of the press changes nothing.
+  const dragging = dragged !== null
+  useEffect(() => {
+    if (!dragging) return
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      dropped.current = true
+      dropDrag()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [dragging])
+  /** False when the plan is full and nothing was written. */
+  const onChange = (next: GanttContent): boolean => {
+    const { content: kept, pushed, detached } = settle(next)
+    if (overFull(base, kept)) return false
     write(kept)
     if (pushed.length > 0) {
       toast(
@@ -264,13 +321,14 @@ export function GanttModule({
         { id: 'gantt-pushed' },
       )
     }
-    if (detached.length === 0) return
+    if (detached.length === 0) return true
     toast(
       detached.length === 1
         ? 'The bar keeps your dates now, not the tracker’s'
         : `${detached.length} bars keep your dates now, not the tracker’s`,
       { action: { label: 'Undo', onClick: () => setFollow(detached, true) } },
     )
+    return true
   }
   const [fresh, setFresh] = useState<string | null>(null)
   const [store] = useState(() => new DragStore())
@@ -318,12 +376,14 @@ export function GanttModule({
   const sayFull = () =>
     toast(`A Gantt holds up to ${MAX_ROWS} rows. Remove some to add more.`, { id: 'gantt-full' })
   const visible = shownRows(content, planning, taskOf)
+  const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
+  const more = visible.length - capped.length
   const filtered = activeFilters(content, planning.enabled) !== null
   const nested = !readOnly && content.rows.some((r) => r.parent)
   const indexOf = new Map(content.rows.map((r, i) => [r.id, i]))
   const barSpan = (row: Row) => branchSpan(content.rows, indexOf.get(row.id)!)
   const bars = new Map<string, BarPlace>()
-  visible.forEach(({ row }, i) => {
+  capped.forEach(({ row }, i) => {
     const rowSpan = barSpan(row)
     const box = barBox(rowSpan, axis)
     if (!box) return
@@ -337,15 +397,15 @@ export function GanttModule({
     if (next) onChange(next)
   }
   // A parent's bar moves its whole branch, or stretches its own dates around its children.
-  const onParentSpan = (row: Row, next: Span) => {
-    const current = barSpan(row)
-    const moved = next.end - next.start === current.end - current.start
-    onChange(
-      moved
-        ? shiftBranch(content, row.id, next.start - current.start)
-        : resizeParent(content, row.id, next),
-    )
-  }
+  const onParentSpan = (row: Row, next: Span) =>
+    drag((plan) => {
+      const at = plan.rows.findIndex((r) => r.id === row.id)
+      if (at < 0) return plan
+      const current = branchSpan(plan.rows, at)
+      return next.end - next.start === current.end - current.start
+        ? shiftBranch(plan, row.id, next.start - current.start)
+        : resizeParent(plan, row.id, next)
+    })
 
   const [bring, setBring] = useState<{
     /** A new window for every bring, so a choice never carries over to another task. */
@@ -443,8 +503,9 @@ export function GanttModule({
     const before = latest.current
     const out = landOn(before, inOrder(first, second), fresh)
     if (out.deep + out.full > 0) return false
+    // A plan too big in bytes takes nothing: the window offers the choice instead.
+    if (!onChangeNow.current(out.content)) return false
     host.addTasks([...first.tasks, ...second.tasks])
-    onChangeNow.current(out.content)
     const what = told(out)
     if (!what) return true
     const keys = ruled.flatMap((b) => [...b.keys])
@@ -480,8 +541,9 @@ export function GanttModule({
   const bringAlong = (items: Brought[], tasks: Task[], remember: Record<string, Rule | null>) => {
     const before = content
     const out = landBring(items)
+    // A plan too big in bytes keeps the window open: the toast says why.
+    if (!onChange(withRules(out.content, remember))) return
     host.addTasks(tasks)
-    onChange(withRules(out.content, remember))
     setBring(null)
     const what = told(out)
     if (what) {
@@ -551,7 +613,7 @@ export function GanttModule({
     rowsEl,
     ghostEl,
     rows: content.rows,
-    visible,
+    visible: capped,
     rowHeight: height,
     expanded,
     edgeTop: stickTop + HEADER,
@@ -572,6 +634,37 @@ export function GanttModule({
     },
     onSelect: pickRows,
   })
+  // Expanded, only the rows in view are drawn. The row being pressed and the one holding focus
+  // stay drawn, or a drag would lose its pointer and a field its text.
+  const [pins, setPins] = useState<{ press?: string; focus?: string }>({})
+  const rowAt = (clientY: number) => {
+    const top = rowsEl.current?.getBoundingClientRect().top
+    if (top === undefined) return undefined
+    return capped[Math.floor((clientY - top) / (height * getZoom()))]?.row.id
+  }
+  const pin = (kind: 'press' | 'focus', id: string | undefined) => {
+    if (expanded && id !== pins[kind]) setPins((now) => ({ ...now, [kind]: id }))
+  }
+  // A press pin lasts until the button comes up: scrolled away later, the row may go.
+  const pressing = pins.press !== undefined
+  useEffect(() => {
+    if (!pressing) return
+    const up = () => setPins(({ press: _gone, ...rest }) => rest)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }, [pressing])
+  const pinned = [pins.press, pins.focus].flatMap((id) => {
+    const at = id === undefined ? -1 : capped.findIndex((t) => t.row.id === id)
+    return at < 0 ? [] : [at]
+  })
+  const view = useRowView(rowsEl, expanded, height)
+  const rowKey = (item: (typeof capped)[number]) => item.row.id
+  const cappedRows = capped.map(({ row }) => row)
+  const expandModule = useContext(ExpandModuleContext)
   // A row's own buttons act on the whole selection when the row is in it.
   const rowsFor = (id: string) => (selection.has(id) ? [...selection] : [id])
   const lassoFrom = (event: PointerEvent, id?: string) =>
@@ -586,7 +679,7 @@ export function GanttModule({
   useEffect(() => {
     keys.current = (event) => {
       if (!ownsKey(event, rootEl.current)) return
-      if (event.key === 'Escape' && !rowDrag.busy()) {
+      if (event.key === 'Escape' && !rowDrag.busy() && !draft.current) {
         event.preventDefault()
         event.stopPropagation()
         pickRows(new Set())
@@ -639,8 +732,17 @@ export function GanttModule({
     <DragStoreContext.Provider value={store}>
       <div
         ref={rootEl}
-        // A drag's pushes are measured from where it began; see pushInGesture.
-        onPointerDownCapture={() => (gesture.current = { base: content, moved: new Set() })}
+        onPointerDownCapture={(event) => {
+          if (pressed.current === null) pressed.current = event.pointerId
+          dropped.current = false
+          pin('press', rowAt(event.clientY))
+        }}
+        onFocusCapture={(event) => {
+          // A field in a popover is drawn elsewhere; its row is found by the field it came from.
+          if (!rootEl.current?.contains(event.target)) return
+          const box = event.target.getBoundingClientRect()
+          pin('focus', rowAt(box.top + box.height / 2))
+        }}
         // A popover's keys bubble through React to the board's node, whose Esc deselects the Gantt
         // and whose arrows move it; they belong to the popover.
         onKeyDown={(event) => {
@@ -695,7 +797,7 @@ export function GanttModule({
                 width={content.labelWidth}
                 min={LABEL_WIDTH.min}
                 max={Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)}
-                onWidth={(labelWidth) => onChange({ ...content, labelWidth })}
+                onWidth={(labelWidth) => drag((plan) => ({ ...plan, labelWidth }))}
               />
               <div
                 className={cn(
@@ -734,56 +836,63 @@ export function GanttModule({
                 aria-multiselectable
                 className="relative"
               >
-                {visible.map(({ row, depth, hasChildren }) => (
-                  <Shift key={row.id} id={row.id} label selected={selection.has(row.id)}>
-                    <GanttLabel
-                      row={row}
-                      depth={depth}
-                      hasChildren={hasChildren}
-                      height={height}
-                      task={taskOf(row)}
-                      url={taskOf(row)?.url}
-                      fresh={row.id === fresh}
-                      onTitle={(title) =>
-                        onChange(updateRow(content, row.id, (r) => ({ ...r, title })))
-                      }
-                      onRemove={() => {
-                        if (selection.has(row.id)) pickRows(new Set())
-                        onChange(
-                          rowsFor(row.id).reduce((next, id) => removeBranch(next, id), content),
-                        )
-                      }}
-                      onToggle={() =>
-                        onChange(
-                          updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
-                        )
-                      }
-                      onIndent={() => onChange(indentAll(content, rowsFor(row.id)))}
-                      onOutdent={() => onChange(outdentAll(content, rowsFor(row.id)))}
-                      onAddChild={() => addChildRow(row.id)}
-                      onBring={bringFor(taskOf(row))}
-                      onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
-                      onLasso={(event) => lassoFrom(event, row.id)}
-                      follow={
-                        row.key && !hasChildren && !row.stages?.length
-                          ? Boolean(row.follow)
-                          : undefined
-                      }
-                      onFollow={(follow) => setFollow([row.id], follow)}
-                      done={!hasChildren && leafDone(row, taskOf(row))}
-                      onDone={
-                        readOnly || row.key
-                          ? undefined
-                          : (done) => onChange(tickRow(content, row.id, done))
-                      }
-                      progress={
-                        hasChildren
-                          ? progress(content.rows, indexOf.get(row.id)!, taskOf)
-                          : undefined
-                      }
-                    />
-                  </Shift>
-                ))}
+                <Windowed
+                  view={view}
+                  items={capped}
+                  pinned={pinned}
+                  height={height}
+                  keyOf={rowKey}
+                  render={({ row, depth, hasChildren }) => (
+                    <Shift key={row.id} id={row.id} label selected={selection.has(row.id)}>
+                      <GanttLabel
+                        row={row}
+                        depth={depth}
+                        hasChildren={hasChildren}
+                        height={height}
+                        task={taskOf(row)}
+                        url={taskOf(row)?.url}
+                        fresh={row.id === fresh}
+                        onTitle={(title) =>
+                          onChange(updateRow(content, row.id, (r) => ({ ...r, title })))
+                        }
+                        onRemove={() => {
+                          if (selection.has(row.id)) pickRows(new Set())
+                          onChange(
+                            rowsFor(row.id).reduce((next, id) => removeBranch(next, id), content),
+                          )
+                        }}
+                        onToggle={() =>
+                          onChange(
+                            updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
+                          )
+                        }
+                        onIndent={() => onChange(indentAll(content, rowsFor(row.id)))}
+                        onOutdent={() => onChange(outdentAll(content, rowsFor(row.id)))}
+                        onAddChild={() => addChildRow(row.id)}
+                        onBring={bringFor(taskOf(row))}
+                        onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
+                        onLasso={(event) => lassoFrom(event, row.id)}
+                        follow={
+                          row.key && !hasChildren && !row.stages?.length
+                            ? Boolean(row.follow)
+                            : undefined
+                        }
+                        onFollow={(follow) => setFollow([row.id], follow)}
+                        done={!hasChildren && leafDone(row, taskOf(row))}
+                        onDone={
+                          readOnly || row.key
+                            ? undefined
+                            : (done) => onChange(tickRow(content, row.id, done))
+                        }
+                        progress={
+                          hasChildren
+                            ? progress(content.rows, indexOf.get(row.id)!, taskOf)
+                            : undefined
+                        }
+                      />
+                    </Shift>
+                  )}
+                />
                 <Placeholder />
                 <LassoBox />
                 <DragGhost
@@ -793,6 +902,16 @@ export function GanttModule({
                   width={content.labelWidth}
                 />
               </div>
+              {more > 0 && (
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground shrink-0 px-3 text-left"
+                  style={{ height }}
+                  onClick={() => expandModule?.(id)}
+                >
+                  {more === 1 ? '1 more row' : `${more} more rows`} · Expand
+                </button>
+              )}
               {expanded && (
                 // Blank rows under a long list, so a lasso has room to start below the last row;
                 // presses fall through to the column, which starts it.
@@ -847,7 +966,9 @@ export function GanttModule({
             {planning.enabled && (
               <GanttColumns
                 content={content}
-                visible={visible.map(({ row }) => row)}
+                rows={cappedRows}
+                view={view}
+                pinned={pinned}
                 selected={selection}
                 fields={planning.fields}
                 taskOf={taskOf}
@@ -855,6 +976,7 @@ export function GanttModule({
                 lane={lane}
                 stickTop={expanded ? stickTop : undefined}
                 onChange={onChange}
+                drag={drag}
                 onRow={(next) => onChange(updateRow(content, next.id, () => next))}
               />
             )}
@@ -907,84 +1029,96 @@ export function GanttModule({
                 }}
               />
             )}
-            {visible.map(({ row, hasChildren }) => {
-              const task = taskOf(row)
-              // Rows with their own dates show the tracker's beside them where the two differ.
-              const off = row.key && !follows(row, hasChildren) ? drift(task, barSpan(row)) : null
-              const ghost = off && (
-                <DriftGhost
-                  tracked={off}
-                  axis={axis}
-                  bar={bars.get(row.id)}
-                  onSpread={
-                    readOnly || hasChildren || !row.stages?.length
-                      ? undefined
-                      : () => {
-                          const next = spreadStages(row, off.span, axis)
-                          if (next) onChange(updateRow(content, row.id, () => next))
-                        }
-                  }
-                  canSpread={spreadStages(row, off.span, axis) !== null}
-                  parent={hasChildren}
-                  onFollow={
-                    readOnly || hasChildren || row.stages?.length
-                      ? undefined
-                      : () => setFollow([row.id], true)
-                  }
-                />
-              )
-              return (
-                <Shift key={row.id} id={row.id} selected={selection.has(row.id)}>
-                  <div
-                    data-gantt-row={row.id}
-                    className="group/row relative border-b border-border/60"
-                    style={{ height }}
-                  >
-                    {planning.enabled && !hasChildren ? (
-                      <GanttStages
-                        row={row}
-                        axis={axis}
-                        types={planning.types}
-                        people={planning.people}
-                        assignees={assignees}
-                        below={content.people === 'below'}
-                        label={stagesLabel(row, taskOf(row))}
-                        done={leafDone(row, task)}
-                        {...trackerNotes(row, hasChildren, task, off)}
-                        onRow={(next) => onChange(updateRow(content, row.id, () => next))}
-                      />
-                    ) : (
-                      <GanttBar
-                        span={barSpan(row)}
-                        summary={hasChildren}
-                        axis={axis}
-                        label={
-                          row.key
-                            ? `${keyOf(row, taskOf(row))} ${taskOf(row)?.summary ?? ''}`
-                            : row.title
-                        }
-                        task={task}
-                        done={!hasChildren && leafDone(row, task)}
-                        {...trackerNotes(row, hasChildren, task, off)}
-                        onSpan={(next) =>
-                          hasChildren
-                            ? onParentSpan(row, next)
-                            : onChange(updateRow(content, row.id, (r) => fitStages(r, next)))
-                        }
-                      />
-                    )}
-                    {ghost}
-                    {bars.has(row.id) && (
-                      <ConnectHandle
-                        bar={bars.get(row.id)!}
-                        onWire={setWire}
-                        onDrop={(target) => link(row.id, target)}
-                      />
-                    )}
-                  </div>
-                </Shift>
-              )
-            })}
+            <Windowed
+              view={view}
+              items={capped}
+              pinned={pinned}
+              height={height}
+              keyOf={rowKey}
+              render={({ row, hasChildren }) => {
+                const task = taskOf(row)
+                // Rows with their own dates show the tracker's beside them where the two differ.
+                const off = row.key && !follows(row, hasChildren) ? drift(task, barSpan(row)) : null
+                const ghost = off && (
+                  <DriftGhost
+                    tracked={off}
+                    axis={axis}
+                    bar={bars.get(row.id)}
+                    onSpread={
+                      readOnly || hasChildren || !row.stages?.length
+                        ? undefined
+                        : () => {
+                            const next = spreadStages(row, off.span, axis)
+                            if (next) onChange(updateRow(content, row.id, () => next))
+                          }
+                    }
+                    canSpread={spreadStages(row, off.span, axis) !== null}
+                    parent={hasChildren}
+                    onFollow={
+                      readOnly || hasChildren || row.stages?.length
+                        ? undefined
+                        : () => setFollow([row.id], true)
+                    }
+                  />
+                )
+                return (
+                  <Shift key={row.id} id={row.id} selected={selection.has(row.id)}>
+                    <div
+                      data-gantt-row={row.id}
+                      className="group/row relative border-b border-border/60"
+                      style={{ height }}
+                    >
+                      {planning.enabled && !hasChildren ? (
+                        <GanttStages
+                          row={row}
+                          axis={axis}
+                          types={planning.types}
+                          people={planning.people}
+                          assignees={assignees}
+                          below={content.people === 'below'}
+                          label={stagesLabel(row, taskOf(row))}
+                          done={leafDone(row, task)}
+                          {...trackerNotes(row, hasChildren, task, off)}
+                          onRow={(next) =>
+                            // Replayed on the row as it is then: what others changed meanwhile stays.
+                            drag((plan) =>
+                              updateRow(plan, row.id, (now) => replayStages(row, now, next)),
+                            )
+                          }
+                        />
+                      ) : (
+                        <GanttBar
+                          span={barSpan(row)}
+                          summary={hasChildren}
+                          axis={axis}
+                          label={
+                            row.key
+                              ? `${keyOf(row, taskOf(row))} ${taskOf(row)?.summary ?? ''}`
+                              : row.title
+                          }
+                          task={task}
+                          done={!hasChildren && leafDone(row, task)}
+                          {...trackerNotes(row, hasChildren, task, off)}
+                          onSpan={(next) =>
+                            hasChildren
+                              ? onParentSpan(row, next)
+                              : drag((plan) => updateRow(plan, row.id, (r) => fitStages(r, next)))
+                          }
+                        />
+                      )}
+                      {ghost}
+                      {bars.has(row.id) && (
+                        <ConnectHandle
+                          bar={bars.get(row.id)!}
+                          onWire={setWire}
+                          onDrop={(target) => link(row.id, target)}
+                        />
+                      )}
+                    </div>
+                  </Shift>
+                )
+              }}
+            />
             <FadeWhileDragging>
               <Links
                 links={content.links}
@@ -1004,7 +1138,7 @@ export function GanttModule({
                 key={milestone.id}
                 milestone={milestone}
                 axis={axis}
-                onChange={(change) => onChange(updateMilestone(content, milestone.id, change))}
+                onChange={(change) => drag((plan) => updateMilestone(plan, milestone.id, change))}
                 onRemove={() => onChange(removeMilestone(content, milestone.id))}
               />
             ))}

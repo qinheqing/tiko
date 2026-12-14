@@ -4,9 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Plan a whole program in one Gantt: it now holds 1000 rows and 768 KB instead of 200 rows and 256 KB. A full plan tells you so instead of dropping your change, and when rows added by two people at once do not all fit, the one who added them hears how many were left out. AI assistants read a long plan a hundred rows at a time.
+- A long Gantt scrolls and drags smoothly in the expanded view: only the rows in sight are drawn. On the board a Gantt shows its first 200 rows and a link to the rest.
+- Two people can work on one Gantt at once: changes to different rows, and a move and a date change of the same row, all stay, where before the later save of the whole plan won. Undo after someone else's edit takes back only your own row.
+- After this upgrade tiko cannot go back to an earlier release: the first start stores each Gantt a row at a time. Back up before upgrading, as always. Tabs left open from the earlier release reload by themselves.
+- Drag a Gantt bar, stage, milestone or column edge without wiping out what others change meanwhile: the move is saved once, when you let go, and keeps their edits to other rows. Press Esc while dragging to put it back.
+
 ### Fixed
 
-- A full Gantt now says why nothing is added: Add and the + on a row show that a Gantt holds up to 200 rows, instead of doing nothing.
+- A full Gantt now says why nothing is added: Add and the + on a row show that a Gantt holds up to 1000 rows, instead of doing nothing.
 
 ## [2026.12.0] - 2026-12-06
 

@@ -1,15 +1,15 @@
 import { useReactFlow, type NodeProps } from '@xyflow/react'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Maximize2, Puzzle } from 'lucide-react'
-import { memo, useCallback, useContext, useEffect } from 'react'
+import { memo, useCallback, useContext, useEffect, type ReactNode } from 'react'
 import { MODULE_HEADER as HEADER } from '@/canvas/modules'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Button } from '@/components/ui/button'
 import { Handles } from '@/canvas/nodes/Handles'
 import type { ModuleNode as ModuleNodeType } from '@/canvas/types'
-import { ExpandModuleContext } from '@/modules/expanded'
+import { ExpandedIdContext, ExpandModuleContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
-import { findModule } from '@/modules/registry'
+import { findModule, parseContent } from '@/modules/registry'
 import { cn } from '@/lib/utils'
 import { useReadOnly } from '@/canvas/readonly'
 import { usePlanning } from '@/planning/context'
@@ -20,8 +20,9 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
   const { updateNodeData, updateNode } = useReactFlow()
   const host = useContext(ModuleHostContext)
   const expand = useContext(ExpandModuleContext)
+  const asleep = useContext(ExpandedIdContext) === id
   const def = findModule(data.kind)
-  const parsed = def?.schema.safeParse(data.content)
+  const parsed = def && parseContent(def, data.content)
   const onChange = useCallback(
     (content: unknown) => updateNodeData(id, { content }),
     [id, updateNodeData],
@@ -100,7 +101,12 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
         )}
       >
         {view && def ? (
-          <def.View {...view} />
+          // Asleep it is also left out of style and layout: the open view covers it anyway.
+          <div className="h-full" style={asleep ? { contentVisibility: 'hidden' } : undefined}>
+            <Asleep asleep={asleep}>
+              <def.View {...view} />
+            </Asleep>
+          </div>
         ) : (
           <p className="text-muted-foreground p-3 text-[13px]">
             {def
@@ -113,5 +119,11 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
     </div>
   )
 }
+
+/** Keeps its last frame while asleep: the board's copy of an expanded module does not draw. */
+const Asleep = memo(
+  ({ children }: { asleep: boolean; children: ReactNode }) => children,
+  (_, next) => next.asleep,
+)
 
 export const ModuleNode = memo(ModuleNodeView)

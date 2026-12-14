@@ -3,12 +3,17 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, expect, test } from 'vitest'
 import { Scroller } from '@/components/Scroller'
 
+// Sizes reach the bars through the resize observer, as a browser reports them.
+const resized: (() => void)[] = []
 beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
+  globalThis.ResizeObserver = class {
+    constructor(callback: () => void) {
+      resized.push(callback)
+    }
     observe() {}
     unobserve() {}
     disconnect() {}
-  }
+  } as unknown as typeof ResizeObserver
 })
 
 test('the browser bars hide and ours show over the content while it scrolls', () => {
@@ -32,6 +37,7 @@ test('the browser bars hide and ours show over the content while it scrolls', ()
   for (const [key, value] of Object.entries({ scrollHeight: 500, clientHeight: 40 }))
     Object.defineProperty(viewport, key, { value, configurable: true })
   act(() => {
+    for (const callback of resized) callback()
     fireEvent.scroll(viewport)
   })
   const bar = viewport.nextElementSibling as HTMLElement

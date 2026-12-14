@@ -158,6 +158,14 @@ test('changed access: the role is read again and the same role connects again', 
   expect(provider.connect).toHaveBeenCalledOnce()
 })
 
+test('a tab of an older release turns view-only and asks for a reload', () => {
+  const { result, provider } = open()
+  act(() => provider.emit('sync', true))
+  act(() => provider.emit('closed', { code: 4426, reason: '' }))
+  expect(result.current.status).toBe('outdated')
+  expect(result.current.editable).toBe(false)
+})
+
 test('a full board is view-only and tries again every 30 seconds', () => {
   const { result, provider } = open()
   act(() => provider.emit('closed', { code: 4429, reason: '' }))

@@ -41,6 +41,29 @@ export function withStages(row: Row, stages: Stage[]): Row {
   return { ...row, stages: sorted, start: sorted[0].start, end: sorted[sorted.length - 1].end }
 }
 
+/**
+ * `next`, made from `base`, replayed on the row as it is `now`: the stages this change added,
+ * changed or removed take its version, the others stay as `now` has them, so an edit someone
+ * made meanwhile stays and a stage they removed is not brought back.
+ */
+export function replayStages(base: Row, now: Row, next: Row): Row {
+  if (!base.stages?.length && !next.stages?.length)
+    return { ...now, start: next.start, end: next.end }
+  const was = new Map((base.stages ?? []).map((s) => [s.id, s]))
+  const mine = new Map((next.stages ?? []).map((s) => [s.id, s]))
+  const same = (a?: Stage, b?: Stage) => JSON.stringify(a) === JSON.stringify(b)
+  const out: Stage[] = []
+  for (const stage of now.stages ?? []) {
+    if (was.has(stage.id) && !mine.has(stage.id)) continue
+    const changed = mine.get(stage.id)
+    out.push(changed && !same(changed, was.get(stage.id)) ? changed : stage)
+  }
+  for (const stage of next.stages ?? []) {
+    if (!was.has(stage.id) && !out.some((s) => s.id === stage.id)) out.push(stage)
+  }
+  return withStages(now, out)
+}
+
 // A stage made from the bare bar gets a real id the first time it changes.
 const real = (stages: Stage[]) =>
   stages.map((stage) => (stage.id === BARE ? { ...stage, id: newId() } : stage))

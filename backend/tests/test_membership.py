@@ -89,12 +89,15 @@ def test_a_removed_person_loses_the_live_board(app, admin):
     board_id = member.post("/api/boards", json={"name": "Ann's"}).json()["id"]
     headers = {"cookie": f"tiko_session={member.cookies.get('tiko_session')}"}
     sockets = TestClient(app)
-    with sockets, sockets.websocket_connect(f"/api/boards/{board_id}/live", headers=headers) as ws:
+    with (
+        sockets,
+        sockets.websocket_connect(f"/api/boards/{board_id}/live?shape=2", headers=headers) as ws,
+    ):
         tab = Tab(ws)
         tab.sync()
         remove(admin, "ann")
         assert closed_with(tab) == 4403
-        url = f"/api/boards/{board_id}/live"
+        url = f"/api/boards/{board_id}/live?shape=2"
         with (
             pytest.raises(WebSocketDisconnect) as closed,
             sockets.websocket_connect(url, headers=headers),

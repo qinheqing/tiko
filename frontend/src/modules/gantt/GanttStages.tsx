@@ -78,6 +78,11 @@ const MOVE_PX = 3
 // The `px-1.5` of the bar and the `px-0.5` of the line under it, both sides.
 const BAR_PADDING = 12
 const BELOW_PADDING = 4
+// Widths of a stage's name and people by their text, shared by every bar on the page.
+const textWidths = new Map<string, number>()
+const MAX_WIDTHS = 5000
+// A font that arrives late changes every width.
+document.fonts?.addEventListener?.('loadingdone', () => textWidths.clear())
 
 const sameDates = (a: Row, b: Row) =>
   a.start === b.start &&
@@ -251,7 +256,7 @@ function StageBar({
   const measure = useRef<HTMLSpanElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [crowded, setCrowded] = useState(false)
+  const [measured, setMeasured] = useState(0)
   const span = stageSpan(stage)
   const box = barBox(span, axis)
   const days = countDays(axis, span)
@@ -264,11 +269,22 @@ function StageBar({
   const finished = Boolean(done || stage.done)
   // Work that is over raises no time off warning.
   const away = finished ? [] : awayDuring(span, stage.people, people).map(awayLine)
-  // Names that do not fit turn into a people button; the hidden copy says how wide they are.
+  // Names that do not fit turn into a people button; the hidden copy says how wide they are,
+  // once per text, since reading a width lays out the page and rows come and go as it scrolls.
+  const textKey = `${below ? 1 : 0}|${name}|${names}`
+  const known = named.length > 0 ? textWidths.get(textKey) : 0
   useLayoutEffect(() => {
-    const needed = (measure.current?.offsetWidth ?? 0) + (below ? BELOW_PADDING : BAR_PADDING)
-    setCrowded(named.length > 0 && needed > width)
-  }, [names, name, below, width, named.length])
+    if (known !== undefined) return
+    const text = measure.current?.offsetWidth ?? 0
+    // Zero is a copy not laid out (a hidden board copy, tests): measured again next time.
+    if (text > 0) {
+      if (textWidths.size > MAX_WIDTHS) textWidths.clear()
+      textWidths.set(textKey, text)
+    }
+    setMeasured(text)
+  }, [textKey, known])
+  const crowded =
+    named.length > 0 && (known ?? measured) + (below ? BELOW_PADDING : BAR_PADDING) > width
   if (!box) return null
 
   const start = (grip: Grip) => (event: PointerEvent) => {
@@ -379,13 +395,15 @@ function StageBar({
             )}
           </div>
         </PopoverAnchor>
-        <span
-          ref={measure}
-          aria-hidden
-          className="invisible absolute top-0 left-0 text-[12px] font-semibold whitespace-nowrap"
-        >
-          {below ? <Names named={named} /> : [name, <Names key="n" named={named} lead=" · " />]}
-        </span>
+        {known === undefined && (
+          <span
+            ref={measure}
+            aria-hidden
+            className="invisible absolute top-0 left-0 text-[12px] font-semibold whitespace-nowrap"
+          >
+            {below ? <Names named={named} /> : [name, <Names key="n" named={named} lead=" · " />]}
+          </span>
+        )}
         {below && named.length > 0 && (
           <div
             data-stage-people

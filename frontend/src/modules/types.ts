@@ -14,8 +14,11 @@ export type ModuleHost = {
   ejectCard: (task: TaskLink, screen: XYPosition) => void
   /** Puts a sticky note with the text on the board at a screen point. */
   ejectNote: (text: string, screen: XYPosition) => void
-  /** Writes the module's content outside the undo history, for what nobody edited by hand. */
-  syncContent: (id: string, content: unknown) => void
+  /**
+   * Writes the module's content outside the undo history, for what nobody edited by hand; with
+   * `base`, the content it was made from, only what differs from that is written.
+   */
+  syncContent: (id: string, content: unknown, base?: unknown) => void
 }
 
 export type ModuleViewProps<C> = {

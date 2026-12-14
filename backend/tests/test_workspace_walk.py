@@ -277,7 +277,7 @@ def test_nothing_of_a_trashed_board_reaches_anyone(app):
         with (
             pytest.raises(WebSocketDisconnect),
             TestClient(app).websocket_connect(
-                f"/api/boards/{board}/live", headers={"cookie": f"tiko_session={cookie}"}
+                f"/api/boards/{board}/live?shape=2", headers={"cookie": f"tiko_session={cookie}"}
             ) as socket,
         ):
             socket.receive_bytes()
