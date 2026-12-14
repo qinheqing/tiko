@@ -646,7 +646,9 @@ class LiveDoc:
             )
             self.write(good, kept, current=(nodes, edges))
             # Rows the repair itself rewrote are read again next time.
-            for node_id in [n for n in self._row_cache if good.get(n) is not nodes.get(n)]:
+            for node_id in [
+                n for n in self._row_cache if n not in good or good.get(n) is not nodes.get(n)
+            ]:
                 del self._row_cache[node_id]
             board = self._board(good, kept, last)
             check_doc(board)

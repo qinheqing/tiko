@@ -76,7 +76,13 @@ export function joinGantt(parts: GanttParts): Item {
     }
   }
   for (const id of children.get(undefined) ?? []) walk(id)
-  for (const id of Object.keys(rows).sort(order)) if (!placed.has(id)) walk(id)
+  // A row whose parent is gone first, so the rows under it keep it as their parent; then rings.
+  const rest = Object.keys(rows).sort(order)
+  for (const id of rest) {
+    const parent = rows[id].place.parent
+    if (!placed.has(id) && parent !== undefined && !rows[parent]) walk(id)
+  }
+  for (const id of rest) if (!placed.has(id)) walk(id)
   return {
     ...parts.plan,
     rows: out,

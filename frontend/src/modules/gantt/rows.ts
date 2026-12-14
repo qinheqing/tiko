@@ -121,7 +121,9 @@ export function addRows(content: GanttContent, rows: Row[]): GanttContent {
   return { ...next, rows: next.rows.slice(0, MAX_ROWS) }
 }
 
+/** The plan with one row changed; the same plan when that row is gone. */
 export function updateRow(content: GanttContent, id: string, change: (row: Row) => Row) {
+  if (!content.rows.some((r) => r.id === id)) return content
   return { ...content, rows: content.rows.map((r) => (r.id === id ? change(r) : r)) }
 }
 

@@ -29,10 +29,15 @@ def _without_place(body: Item) -> Item:
     return {k: v for k, v in body.items() if k not in ("id", "parent")}
 
 
+def _u16(item_id: str) -> bytes:
+    """An id as the web app compares it: by UTF-16 code units, so both sides agree on ties."""
+    return item_id.encode("utf-16-be", "surrogatepass")
+
+
 def _items(value: Any) -> list[Item]:
     if not isinstance(value, dict):
         return []
-    return [{**value[i], "id": i} for i in sorted(value) if isinstance(value[i], dict)]
+    return [{**value[i], "id": i} for i in sorted(value, key=_u16) if isinstance(value[i], dict)]
 
 
 def join(parts: Item) -> Item:
@@ -45,8 +50,8 @@ def join(parts: Item) -> Item:
     source = parts.get("rows") if isinstance(parts.get("rows"), dict) else {}
     rows = {i: e for i, v in source.items() if (e := _row_entry(v)) is not None}
 
-    def order(row_id: str) -> tuple[float, str]:
-        return rows[row_id]["place"]["pos"], row_id
+    def order(row_id: str) -> tuple[float, bytes]:
+        return rows[row_id]["place"]["pos"], _u16(row_id)
 
     children: dict[str | None, list[str]] = {}
     for row_id, entry in rows.items():
@@ -79,6 +84,11 @@ def join(parts: Item) -> Item:
 
     for row_id in children.get(None, []):
         walk(row_id)
+    # A row whose parent is gone first, so the rows under it keep it as their parent; then rings.
+    for row_id in sorted(rows, key=order):
+        parent = rows[row_id]["place"].get("parent")
+        if row_id not in placed and parent is not None and parent not in rows:
+            walk(row_id)
     for row_id in sorted(rows, key=order):
         if row_id not in placed:
             walk(row_id)
@@ -132,7 +142,7 @@ def positions(ids: list[str], known: Any) -> list[float]:
 
     def less(a: int, b: int) -> bool:
         pa, pb = known(ids[a]), known(ids[b])
-        return pa < pb or (pa == pb and ids[a] < ids[b])
+        return pa < pb or (pa == pb and _u16(ids[a]) < _u16(ids[b]))
 
     # Longest rising run by patience sorting; `tails[k]` ends the best run of length k + 1.
     tails: list[int] = []
@@ -180,7 +190,7 @@ def positions(ids: list[str], known: Any) -> list[float]:
     # Equal neighbours or a gap worn down to nothing leave no room: the siblings are numbered
     # again, and every place that changed is written.
     ordered = all(
-        out[i] < out[i + 1] or (out[i] == out[i + 1] and ids[i] < ids[i + 1])
+        out[i] < out[i + 1] or (out[i] == out[i + 1] and _u16(ids[i]) < _u16(ids[i + 1]))
         for i in range(len(ids) - 1)
     )
     return out if ordered else [float(i) for i in range(len(ids))]

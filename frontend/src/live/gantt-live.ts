@@ -49,15 +49,16 @@ const byId = (items: unknown) =>
 /**
  * Writes the change from `before` to `next` into a Gantt's data map: the entries that differ
  * and the places of the rows that moved, nothing else, so edits of other rows that this tab has
- * not seen yet stay.
+ * not seen yet stay. True when `next` still holds a row someone removed: the canvas must pull.
  */
-export function writeGantt(data: Y.Map<unknown>, next: Item, before: Item | undefined) {
+export function writeGantt(data: Y.Map<unknown>, next: Item, before: Item | undefined): boolean {
   const maps = LISTS.map((name) => data.get(name))
   if (!before || !data.has('plan') || !maps.every((map) => map instanceof Y.Map)) {
     for (const key of ['content', ...PARTS]) data.delete(key)
     for (const [key, value] of Object.entries(freshParts(next))) data.set(key, value)
-    return
+    return false
   }
+  let gone = false
   const [rows, milestones, links] = maps as Y.Map<unknown>[]
   const places = byRowId<RowEntry>()
   rows.forEach((row, id) => {
@@ -79,9 +80,13 @@ export function writeGantt(data: Y.Map<unknown>, next: Item, before: Item | unde
     if (!(map instanceof Y.Map)) {
       // Seen before and gone now: someone removed it, and the pull takes it off here too.
       if (!old) rows.set(id, new Y.Map(Object.entries(plain(entry))))
+      else gone = true
       continue
     }
-    if (moved.has(id) || parts.renumbered.has(id)) map.set('place', plain(entry.place))
+    // Numbered again with its siblings: only a row still under the same parent here, so a move
+    // to another parent that this tab has not pulled yet stays.
+    const again = parts.renumbered.has(id) && places[id]?.place.parent === entry.place.parent
+    if (moved.has(id) || again) map.set('place', plain(entry.place))
     if (old !== row && (!old || canon(rowBody(old)) !== canon(entry.body)))
       map.set('body', plain(entry.body))
   }
@@ -91,11 +96,12 @@ export function writeGantt(data: Y.Map<unknown>, next: Item, before: Item | unde
   ] as const) {
     const had = byId(before[name])
     const now = parts[name]
-    for (const id of had.keys()) if (!(id in now)) map.delete(id)
+    for (const id of had.keys()) if (!Object.hasOwn(now, id)) map.delete(id)
     for (const [id, item] of Object.entries(now)) {
       const old = had.get(id)
       if (old && canon({ ...old, id: undefined }) === canon(item)) continue
       map.set(id, plain(item))
     }
   }
+  return gone
 }

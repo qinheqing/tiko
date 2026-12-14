@@ -57,8 +57,13 @@ export class LiveBinding {
 
   readonly doc: Y.Doc
 
+  private onRemote: () => void
+  // A push that kept a row someone removed: the canvas pulls after it.
+  private behind = false
+
   constructor(doc: Y.Doc, onRemote: () => void = () => {}) {
     this.doc = doc
+    this.onRemote = onRemote
     this.nodes = doc.getMap('nodes')
     this.edges = doc.getMap('edges')
     this.nodes.observeDeep((events) => {
@@ -247,6 +252,10 @@ export class LiveBinding {
     }
 
     if (ops.length) this.doc.transact(() => ops.forEach((op) => op()), LOCAL)
+    if (this.behind) {
+      this.behind = false
+      this.onRemote()
+    }
   }
 
   /**
@@ -349,7 +358,8 @@ export class LiveBinding {
       // A plan is compared row by row inside writeGantt; a whole-plan text here costs a frame.
       if (field === 'content' && value !== undefined && isGanttData(content.data)) {
         const seen = isGanttData(before.data) ? before.data.content : undefined
-        writeGantt(data, value as Record<string, unknown>, seen as Record<string, unknown>)
+        if (writeGantt(data, value as Record<string, unknown>, seen as Record<string, unknown>))
+          this.behind = true
       } else if (canon(value) === canon(before.data[field])) continue
       else if (value === undefined) data.delete(field)
       else data.set(field, plain(value))

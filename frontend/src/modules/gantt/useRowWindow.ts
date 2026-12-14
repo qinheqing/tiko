@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 
 /** Rows drawn above and below the view, so a fast scroll does not show blank rows. */
 export const OVERSCAN = 20
@@ -37,10 +37,7 @@ export function useRowView(
   height: number,
 ): RowView {
   const [view] = useState(() => new RowView())
-  const rowHeight = useRef(height)
-  useLayoutEffect(() => {
-    rowHeight.current = height
-  })
+  // A new row height (names under the stages) measures again at once.
   useLayoutEffect(() => {
     const rows = rowsEl.current
     const scroller = rows?.closest<HTMLElement>('[data-expanded-scroll]')
@@ -54,7 +51,7 @@ export function useRowView(
       const seen = scroller.clientHeight
       if (seen <= 0) return view.set(null)
       const above = scroller.getBoundingClientRect().top - rows.getBoundingClientRect().top
-      const h = rowHeight.current
+      const h = height
       const first = Math.max(0, Math.floor(above / h / STEP) * STEP)
       const size = Math.ceil(seen / h / STEP + 1) * STEP
       view.set({ first, size })
@@ -71,7 +68,7 @@ export function useRowView(
       scroller.removeEventListener('scroll', later)
       observer.disconnect()
     }
-  }, [on, rowsEl, view])
+  }, [on, rowsEl, view, height])
   return view
 }
 

@@ -94,10 +94,47 @@ def _fit_bytes(
         was = previous.get(_id(out[index].get("id")) or "")
         if was is None or was == out[index]:
             continue
-        total += _row_size(was) - _row_size(out[index])
-        out[index] = was
+        back = _placed(was, out[index])
+        total += _row_size(back) - _row_size(out[index])
+        out[index] = back
         restored += 1
     return out, dropped, restored
+
+
+def _placed(was: Item, now: Item) -> Item:
+    """The old body of a row in the place the merge gave it: a move made meanwhile stays."""
+    body = {k: v for k, v in was.items() if k != "parent"}
+    if "parent" not in now:
+        parent = None
+    elif _id(now["parent"]) is not None:
+        parent = now["parent"]
+    else:
+        parent = was.get("parent")
+    return body if parent is None else {**body, "parent": parent}
+
+
+def _orphans_last(rows: list[Item]) -> list[Item]:
+    """Depth first again, a row whose parent is gone moved to the top level after the rest
+    with the rows under it."""
+    present = {_id(row.get("id")) for row in rows} - {None}
+    children: dict[str | None, list[Item]] = {}
+    tops: list[Item] = []
+    later: list[Item] = []
+    for row in rows:
+        parent = _id(row.get("parent"))
+        if parent is None:
+            tops.append(row)
+        elif parent in present:
+            children.setdefault(parent, []).append(row)
+        else:
+            later.append({k: v for k, v in row.items() if k != "parent"})
+    out: list[Item] = []
+    stack = list(reversed(tops + later))
+    while stack:
+        row = stack.pop()
+        out.append(row)
+        stack.extend(reversed(children.get(_id(row.get("id")), [])))
+    return out
 
 
 def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
@@ -113,22 +150,23 @@ def mend(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
         for r in (previous or {}).get("rows") or []
         if isinstance(r, dict) and _id(r.get("id")) is not None
     }
-    rows, over, restored = _fit_bytes(content, rows, before)
+    # Lines and milestones over their own caps go first: they must not cost a row its bytes.
+    milestones, cut_milestones = _trim(
+        milestones, _limit("milestones"), _ids(previous, "milestones")
+    )
+    if cut_milestones:
+        notes.append("gantt_milestones_dropped")
+    capped, _ = _trim(links, _limit("links"), _ids(previous, "links"))
+    sized = {**content, "milestones": milestones, "links": capped}
+    rows, over, restored = _fit_bytes(sized, rows, before)
     notes.extend(["gantt_rows_restored"] * restored)
     cut += over
     if cut:
         # One note a row: the room tells the people who added them how many did not fit.
         notes.extend(["gantt_rows_dropped"] * cut)
-        kept = {_id(row.get("id")) for row in rows}
-        rows = [
-            {k: v for k, v in row.items() if k != "parent"}
-            if _id(row.get("parent")) not in kept
-            else row
-            for row in rows
-        ]
-    milestones, cut = _trim(milestones, _limit("milestones"), _ids(previous, "milestones"))
-    if cut:
-        notes.append("gantt_milestones_dropped")
+    present = {_id(row.get("id")) for row in rows}
+    if any(_id(row.get("parent")) not in present | {None} for row in rows):
+        rows = _orphans_last(rows)
 
     parents = {_id(row.get("parent")) for row in rows}
     seen_stages: set[str] = set()
@@ -192,7 +230,8 @@ def restore_bad(content: Item, previous: Item | None) -> tuple[Item, list[str]]:
             except (ValidationError, ValueError, TypeError):
                 item_id = _id(item.get("id")) if isinstance(item, dict) else None
                 if item_id in was:
-                    kept.append(was[item_id])
+                    old = was[item_id]
+                    kept.append(_placed(old, item) if name == "rows" else old)
                     notes.append(f"gantt_{name}_restored")
                 else:
                     notes.append(f"gantt_{name}_dropped")

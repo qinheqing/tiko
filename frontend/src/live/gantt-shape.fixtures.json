@@ -133,6 +133,40 @@
         "links": {}
       },
       "content": { "rows": [{ "id": "a", "title": "A" }], "milestones": [], "links": [] }
+    },
+    {
+      "name": "a row whose parent is gone keeps the rows under it, even placed before it",
+      "parts": {
+        "plan": {},
+        "rows": {
+          "c": { "place": { "parent": "gone", "pos": 1 }, "body": {} },
+          "g": { "place": { "parent": "c", "pos": 0 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      },
+      "content": {
+        "rows": [{ "id": "c" }, { "id": "g", "parent": "c" }],
+        "milestones": [],
+        "links": []
+      }
+    },
+    {
+      "name": "ids on one position go by UTF-16 code units on both sides",
+      "parts": {
+        "plan": {},
+        "rows": {
+          "\ue000": { "place": { "pos": 0 }, "body": {} },
+          "\ud800\udc00": { "place": { "pos": 0 }, "body": {} }
+        },
+        "milestones": {},
+        "links": {}
+      },
+      "content": {
+        "rows": [{ "id": "\ud800\udc00" }, { "id": "\ue000" }],
+        "milestones": [],
+        "links": []
+      }
     }
   ],
   "split": [

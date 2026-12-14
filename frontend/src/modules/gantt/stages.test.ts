@@ -12,6 +12,7 @@ import {
   gapAt,
   nextType,
   removeStage,
+  replayStages,
   shownStages,
   spreadStages,
   updateStage,
@@ -331,4 +332,40 @@ test('with working days only, stages share the working days and start and end on
   ])
   // A weekend alone has no working day for a stage.
   expect(spreadStages(row, { start: d('2026-11-07'), end: d('2026-11-08') }, axis)).toBeNull()
+})
+
+test('a stage change replays on the row as it is now, keeping what others changed', () => {
+  const st = (id: string, start: string, end: string, people: string[] = []) => ({
+    id,
+    type: 't',
+    start,
+    end,
+    people,
+  })
+  const base: Row = {
+    id: 'r',
+    title: 'R',
+    start: '2026-10-05',
+    end: '2026-10-16',
+    stages: [st('a', '2026-10-05', '2026-10-07'), st('b', '2026-10-12', '2026-10-16')],
+  }
+  // Someone put a person on b and renamed the row; this tab moved a two days later.
+  const now: Row = {
+    ...base,
+    title: 'R2',
+    stages: [base.stages![0], st('b', '2026-10-12', '2026-10-16', ['p1'])],
+  }
+  const next = { ...base, stages: [st('a', '2026-10-07', '2026-10-09'), base.stages![1]] }
+  const out = replayStages(base, now, next)
+  expect(out.title).toBe('R2')
+  expect(out.stages).toEqual([
+    st('a', '2026-10-07', '2026-10-09'),
+    st('b', '2026-10-12', '2026-10-16', ['p1']),
+  ])
+  // The last stage removed leaves a plain bar.
+  const one: Row = { ...base, stages: [base.stages![0]] }
+  expect(replayStages(one, one, removeStage(one, 'a')).stages).toBeUndefined()
+  // A stage someone removed meanwhile is not brought back by a drag of it.
+  const gone: Row = { ...base, stages: [base.stages![1]] }
+  expect(replayStages(base, gone, next).stages!.map((s) => s.id)).toEqual(['b'])
 })

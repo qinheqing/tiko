@@ -353,6 +353,14 @@ def narrow(
                     wanted.add(at.id)
                     at = by_id.get(at.parent) if at.parent else None
         kept = [row for row in kept if row.id in wanted]
+    if after is not None:
+        # A next page of a plan that shrank since: the rest after the cursor's branch.
+        at = next((i for i, row in enumerate(kept) if row.id == after), None)
+        if at is None:
+            raise ValidationFailed("The row the cursor points at is gone; read again without it.")
+        rest = kept[_subtree_end([row.depth for row in kept], at) :]
+        if len(rest) <= cap:
+            return rest, None, None
     if len(kept) <= cap:
         return kept, None, None
     top = min(row.depth for row in kept)
@@ -366,7 +374,7 @@ def narrow(
         f"{len(kept)} rows are too many for one answer; these are the top ones. Pass branch "
         "with a row id, or start and end dates, to read the rows under them."
     )
-    if len(folded) <= cap:
+    if len(folded) <= cap and after is None:
         return folded, note, None
     # The cursor is the last row read, so rows removed or added above it shift nothing.
     at = 0

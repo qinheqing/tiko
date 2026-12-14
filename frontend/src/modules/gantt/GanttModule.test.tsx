@@ -299,9 +299,12 @@ test('a drag of a row someone removed meanwhile ends without a write', () => {
   const bar = dragBar('Design review dates', 87)
   act(() => remote('g', { ...current(), rows: rows().filter((r) => r.id !== 'b') }))
   const theirs = current()
-  fireEvent.pointerUp(bar, { pointerId: 1 })
+  // The bar left with its row, so the release reaches the window only.
+  expect(bar.isConnected).toBe(false)
+  fireEvent.pointerUp(window, { pointerId: 1 })
   expect(rows().map((r) => r.id)).toEqual(['a'])
-  expect(current()).toEqual(theirs)
+  // Nothing written: the plan is the very one the other person left.
+  expect(current()).toBe(theirs)
 })
 
 test('the module title is renamed in its header', () => {

@@ -114,7 +114,7 @@ import {
 } from '@/modules/gantt/BringWindow'
 import { pushDependents } from '@/modules/gantt/push'
 import { overFull } from '@/modules/gantt/size'
-import { fitLeaves, fitStages, spreadStages } from '@/modules/gantt/stages'
+import { fitLeaves, fitStages, replayStages, spreadStages } from '@/modules/gantt/stages'
 import { TimeOffLane } from '@/modules/gantt/TimeOffLane'
 import { laneHeight, timeOffLane } from '@/modules/gantt/timeoff'
 import {
@@ -255,11 +255,12 @@ export function GanttModule({
   // written once, on the plan as it is then, so others' edits made meanwhile stay.
   const [dragged, setDragged] = useState<{ edit: Edit } | null>(null)
   const draft = useRef<Edit | null>(null)
-  const pressed = useRef(false)
+  // The pointer whose press holds the draft: another finger lifted elsewhere does not end it.
+  const pressed = useRef<number | null>(null)
   const dropped = useRef(false)
   const content = dragged ? settle(dragged.edit(base)).content : base
   const drag = (edit: Edit) => {
-    if (!pressed.current) return onChange(edit(latest.current))
+    if (pressed.current === null) return onChange(edit(latest.current))
     if (dropped.current) return
     draft.current = edit
     setDragged({ edit })
@@ -269,14 +270,19 @@ export function GanttModule({
     setDragged(null)
   }
   useEffect(() => {
-    const release = () => {
-      pressed.current = false
+    const release = (event: globalThis.PointerEvent) => {
+      if (pressed.current !== null && event.pointerId !== pressed.current) return
+      pressed.current = null
       const edit = draft.current
       dropDrag()
-      if (edit) onChangeNow.current(edit(latest.current))
+      if (!edit) return
+      // A drag of a row someone removed meanwhile changes nothing, so nothing is written.
+      const next = edit(latest.current)
+      if (next !== latest.current) onChangeNow.current(next)
     }
-    const cancel = () => {
-      pressed.current = false
+    const cancel = (event: Event) => {
+      if (event instanceof globalThis.PointerEvent && event.pointerId !== pressed.current) return
+      pressed.current = null
       dropDrag()
     }
     window.addEventListener('pointerup', release)
@@ -302,9 +308,10 @@ export function GanttModule({
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   }, [dragging])
-  const onChange = (next: GanttContent) => {
+  /** False when the plan is full and nothing was written. */
+  const onChange = (next: GanttContent): boolean => {
     const { content: kept, pushed, detached } = settle(next)
-    if (overFull(base, kept)) return
+    if (overFull(base, kept)) return false
     write(kept)
     if (pushed.length > 0) {
       toast(
@@ -314,13 +321,14 @@ export function GanttModule({
         { id: 'gantt-pushed' },
       )
     }
-    if (detached.length === 0) return
+    if (detached.length === 0) return true
     toast(
       detached.length === 1
         ? 'The bar keeps your dates now, not the tracker’s'
         : `${detached.length} bars keep your dates now, not the tracker’s`,
       { action: { label: 'Undo', onClick: () => setFollow(detached, true) } },
     )
+    return true
   }
   const [fresh, setFresh] = useState<string | null>(null)
   const [store] = useState(() => new DragStore())
@@ -495,8 +503,9 @@ export function GanttModule({
     const before = latest.current
     const out = landOn(before, inOrder(first, second), fresh)
     if (out.deep + out.full > 0) return false
+    // A plan too big in bytes takes nothing: the window offers the choice instead.
+    if (!onChangeNow.current(out.content)) return false
     host.addTasks([...first.tasks, ...second.tasks])
-    onChangeNow.current(out.content)
     const what = told(out)
     if (!what) return true
     const keys = ruled.flatMap((b) => [...b.keys])
@@ -532,8 +541,9 @@ export function GanttModule({
   const bringAlong = (items: Brought[], tasks: Task[], remember: Record<string, Rule | null>) => {
     const before = content
     const out = landBring(items)
+    // A plan too big in bytes keeps the window open: the toast says why.
+    if (!onChange(withRules(out.content, remember))) return
     host.addTasks(tasks)
-    onChange(withRules(out.content, remember))
     setBring(null)
     const what = told(out)
     if (what) {
@@ -723,7 +733,7 @@ export function GanttModule({
       <div
         ref={rootEl}
         onPointerDownCapture={(event) => {
-          pressed.current = true
+          if (pressed.current === null) pressed.current = event.pointerId
           dropped.current = false
           pin('press', rowAt(event.clientY))
         }}
@@ -1070,14 +1080,9 @@ export function GanttModule({
                           done={leafDone(row, task)}
                           {...trackerNotes(row, hasChildren, task, off)}
                           onRow={(next) =>
-                            // Only what a stage drag changes: a title edited meanwhile stays.
+                            // Replayed on the row as it is then: what others changed meanwhile stays.
                             drag((plan) =>
-                              updateRow(plan, row.id, (now) => ({
-                                ...now,
-                                start: next.start,
-                                end: next.end,
-                                ...(next.stages && { stages: next.stages }),
-                              })),
+                              updateRow(plan, row.id, (now) => replayStages(row, now, next)),
                             )
                           }
                         />

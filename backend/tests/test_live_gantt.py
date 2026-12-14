@@ -289,3 +289,30 @@ def test_a_gantt_kept_as_one_value_is_split_wherever_it_comes_from():
     assert "content" not in data and set(data["rows"].keys()) == {"a", "b"}
     assert content_of(live.repair(start)[0]) == content_of(start)
     assert not live.split_gantts()
+
+
+def test_rows_under_a_row_that_is_gone_go_last_at_the_top_level_and_keep_the_tree_valid():
+    from app.domain.modules.gantt_mend import mend
+
+    content = plan([row("p"), row("g", parent="gone"), row("h", parent="g"), row("d", parent="p")])
+    fixed, _ = mend(content, None)
+    assert [(r["id"], r.get("parent")) for r in fixed["rows"]] == [
+        ("p", None),
+        ("d", "p"),
+        ("g", None),
+        ("h", "g"),
+    ]
+
+
+def test_a_row_given_back_its_old_body_keeps_the_place_it_was_moved_to():
+    from app.domain.modules.gantt_mend import restore_bad
+
+    before = plan([row("a"), row("p"), row("c", parent="p")])
+    now = plan([row("a"), row("c", title="x" * 300), row("p")])
+    fixed, notes = restore_bad(now, before)
+    assert [(r["id"], r.get("parent"), r["title"]) for r in fixed["rows"]] == [
+        ("a", None, "a"),
+        ("c", None, "c"),
+        ("p", None, "p"),
+    ]
+    assert notes == ["gantt_rows_restored"]

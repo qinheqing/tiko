@@ -9,7 +9,8 @@ type Content = { rows: Row[]; milestones: unknown[]; links: unknown[]; [key: str
 class Tab {
   doc = new Y.Doc()
   nodes: AppNode[] = []
-  live = new LiveBinding(this.doc)
+  pulls = 0
+  live = new LiveBinding(this.doc, () => this.pulls++)
   history = new Y.UndoManager([this.live.nodes, this.live.edges], {
     trackedOrigins: new Set([LOCAL]),
     captureTimeout: 0,
@@ -165,6 +166,19 @@ test('a patch made from an older plan keeps an edit this tab has not pulled yet'
     ['a', '2026-10-05'],
     ['b', '2026-10-06'],
     ['New', '2026-10-05'],
+  ])
+})
+
+test('an edit made before a removal by someone else was pulled ends in a pull', () => {
+  bob.edit((c) => ({ ...c, rows: c.rows.filter((r) => r.id !== 'c') }))
+  Y.applyUpdate(ann.doc, Y.encodeStateAsUpdate(bob.doc), 'remote')
+  ann.pulls = 0
+  ann.edit(setRow('a', { title: 'Ann' }))
+  expect(ann.pulls).toBe(1)
+  ann.pull()
+  expect(ann.content().rows.map((r) => [r.id, r.title])).toEqual([
+    ['a', 'Ann'],
+    ['b', 'b'],
   ])
 })
 

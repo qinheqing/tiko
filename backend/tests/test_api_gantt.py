@@ -368,3 +368,7 @@ def test_a_top_level_over_the_cap_comes_a_page_at_a_time():
     assert [r.id for r in last] == [f"t{i}" for i in range(200, 250)] and more is None
     with pytest.raises(ValidationFailed, match="cursor"):
         narrow(fewer, after="t0")
+    # Shrunk to what fits one answer, the next page still starts after the cursor.
+    small = [r for r in rows if r.id in {f"t{i}" for i in range(50, 150)}]
+    tail, _, more = narrow(small, after="t99")
+    assert [r.id for r in tail] == [f"t{i}" for i in range(100, 150)] and more is None

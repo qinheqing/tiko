@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.sources import valid_key
 from app.domain.tasks import SOURCE_PATTERN
@@ -21,7 +21,15 @@ MAX_COLUMN_WIDTH = 320
 MAX_FILTERS = 20
 MAX_FILTER_VALUES = 20
 
-ItemId = Annotated[str, Field(min_length=1, max_length=40)]
+
+def _not_reserved(value: str) -> str:
+    # A key a browser object cannot hold as its own entry.
+    if value == "__proto__":
+        raise ValueError("__proto__ is not an id")
+    return value
+
+
+ItemId = Annotated[str, Field(min_length=1, max_length=40), AfterValidator(_not_reserved)]
 Title = Annotated[str, Field(max_length=200)]
 FieldId = Annotated[str, Field(min_length=1, max_length=40)]
 # An empty value is not stored: the row then shows its parent's.
