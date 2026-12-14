@@ -52,7 +52,7 @@ export type ModuleDef<C> = {
   /** Can open over the dimmed board to be worked on at full size. */
   expandable?: boolean
   /** Expanded: width of the columns that stay put; the sideways scroll bar starts after them. */
-  expandedInset?: (content: C, planning: PlanningState) => number
+  expandedInset?: (content: C, planning: PlanningState, width: number) => number
   defaults: () => C
   schema: z.ZodType<C>
   /** Live tasks inside the content, refreshed with the board's cards. */

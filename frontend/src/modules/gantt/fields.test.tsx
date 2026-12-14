@@ -3,8 +3,11 @@ import {
   ADD_COLUMN_WIDTH,
   cellValue,
   COLUMN_WIDTH,
+  boardColumns,
   columnsWidth,
   columnWidth,
+  MIN_TIMELINE,
+  MORE_COLUMNS_WIDTH,
   fits,
   MAX_COLUMNS,
   setColumnWidth,
@@ -15,7 +18,7 @@ import {
   trackerValues,
 } from '@/modules/gantt/fields'
 import type { Task } from '@/api/tasks'
-import type { Row } from '@/modules/gantt/rows'
+import { panelSticks, type Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactFlowProvider } from '@xyflow/react'
@@ -110,6 +113,29 @@ describe('columns', () => {
     expect(columnsWidth(two, true)).toBe(2 * COLUMN_WIDTH + ADD_COLUMN_WIDTH + 1)
   })
 
+  it('on the board show those that fit and leave the timeline its minimum', () => {
+    const six = { ...content, columns: ['a', 'b', 'c', 'd', 'e', 'f'] }
+    const fixed = 160 + ADD_COLUMN_WIDTH + 1
+    expect(boardColumns(six)).toEqual({ shown: six.columns, hidden: 0 })
+    expect(boardColumns(six, fixed + 6 * COLUMN_WIDTH + MIN_TIMELINE)).toEqual({
+      shown: six.columns,
+      hidden: 0,
+    })
+    const narrow = fixed + MORE_COLUMNS_WIDTH + 2 * COLUMN_WIDTH + MIN_TIMELINE
+    expect(boardColumns(six, narrow)).toEqual({ shown: ['a', 'b'], hidden: 4 })
+    expect(columnsWidth(six, true, narrow)).toBe(
+      2 * COLUMN_WIDTH + MORE_COLUMNS_WIDTH + ADD_COLUMN_WIDTH + 1,
+    )
+    expect(boardColumns(six, 480)).toEqual({ shown: [], hidden: 6 })
+  })
+
+  it('expanded, stay put only while the timeline keeps its minimum', () => {
+    const six = { ...content, columns: ['a', 'b', 'c', 'd', 'e', 'f'] }
+    const left = 160 + 6 * COLUMN_WIDTH + ADD_COLUMN_WIDTH + 1
+    expect(panelSticks(six, true, left + MIN_TIMELINE)).toBe(true)
+    expect(panelSticks(six, true, left + MIN_TIMELINE - 1)).toBe(false)
+  })
+
   it('keep their own widths, store none for the default and drop one when hidden', () => {
     const shown = { ...content, columns: ['priority', 'f7'] }
     const wide = setColumnWidth(shown, 'f7', 200)
@@ -132,6 +158,8 @@ describe('columns', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={shown}
+            shown={shown.columns ?? []}
+            hidden={0}
             rows={[]}
             view={new RowView()}
             pinned={[]}
@@ -212,6 +240,8 @@ describe('typed fields', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={plain}
+            shown={plain.columns ?? []}
+            hidden={0}
             rows={plain.rows}
             view={new RowView()}
             pinned={[]}
@@ -249,6 +279,35 @@ describe('tracker fields', () => {
     tracker_field: 'quarter',
   }
 
+  it('columns that do not fit are counted in a button that expands the Gantt', () => {
+    const onMore = vi.fn()
+    const wide = { ...content, columns: ['a', 'b', 'c'] }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReactFlowProvider>
+          <GanttColumns
+            content={wide}
+            shown={['a']}
+            hidden={2}
+            onMore={onMore}
+            rows={[]}
+            view={new RowView()}
+            pinned={[]}
+            fields={[]}
+            rowHeight={34}
+            lane={0}
+            onChange={() => {}}
+            drag={() => {}}
+            onRow={() => {}}
+          />
+        </ReactFlowProvider>
+      </QueryClientProvider>,
+    )
+    expect(screen.getAllByTitle('Unknown')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '2 more columns · Expand' }))
+    expect(onMore).toHaveBeenCalledOnce()
+  })
+
   it('a tracker field is found by name and becomes a column', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url === '/api/planning/field-sources')
@@ -265,6 +324,8 @@ describe('tracker fields', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={content}
+            shown={content.columns ?? []}
+            hidden={0}
             rows={[]}
             view={new RowView()}
             pinned={[]}
@@ -306,6 +367,8 @@ describe('tracker fields', () => {
         <ReactFlowProvider>
           <GanttColumns
             content={plain}
+            shown={plain.columns ?? []}
+            hidden={0}
             rows={plain.rows}
             view={new RowView()}
             pinned={[]}

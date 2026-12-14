@@ -23,6 +23,7 @@ import {
   COLUMN_WIDTHS,
   columnWidth,
   MAX_COLUMNS,
+  MORE_COLUMNS_WIDTH,
   fits,
   MAX_VALUE,
   setColumnWidth,
@@ -43,6 +44,10 @@ import { toastError } from '@/lib/toast'
 
 type Props = {
   content: GanttContent
+  /** The columns that fit; `hidden` more wait for the expanded view. */
+  shown: string[]
+  hidden: number
+  onMore?: () => void
   /** The rows shown; those in view are drawn. */
   rows: Row[]
   view: RowView
@@ -66,6 +71,9 @@ type Props = {
 /** Field columns between the titles and the timeline; an empty cell shows its parent's value. */
 export function GanttColumns({
   content,
+  shown,
+  hidden,
+  onMore,
   rows,
   view,
   pinned,
@@ -79,16 +87,16 @@ export function GanttColumns({
   drag,
   onRow,
 }: Props) {
-  const columns = content.columns ?? []
   const fieldOf = (id: string) => fields.find((f) => f.id === id)
   const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
+  const more = hidden === 1 ? '1 more column' : `${hidden} more columns`
   return (
     <div data-gantt-columns className="flex shrink-0 flex-col border-r">
       <div
         className={cn('flex shrink-0 border-b', stickTop !== undefined && 'bg-panel sticky z-20')}
         style={{ height: HEADER, top: stickTop }}
       >
-        {columns.map((id) => (
+        {shown.map((id) => (
           <div
             key={id}
             title={nameOf(id)}
@@ -106,6 +114,18 @@ export function GanttColumns({
             />
           </div>
         ))}
+        {hidden > 0 && (
+          <button
+            type="button"
+            aria-label={`${more} · Expand`}
+            title={`${more} · Expand`}
+            className="text-muted-foreground hover:text-foreground hover:bg-accent flex shrink-0 items-center justify-center border-r text-xs tabular-nums"
+            style={{ width: MORE_COLUMNS_WIDTH }}
+            onClick={onMore}
+          >
+            +{hidden}
+          </button>
+        )}
         <ColumnPicker content={content} fields={fields} onChange={onChange} />
       </div>
       {lane > 0 && <div className="bg-muted shrink-0 border-b" style={{ height: lane }} />}
@@ -118,7 +138,7 @@ export function GanttColumns({
         render={(row) => (
           <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
             <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
-              {columns.map((id) => {
+              {shown.map((id) => {
                 const field = fieldOf(id)
                 if (field?.kind === 'tracker') {
                   const items = trackerValues(field, taskOf?.(row))
@@ -144,6 +164,9 @@ export function GanttColumns({
                   />
                 )
               })}
+              {hidden > 0 && (
+                <div className="shrink-0 border-r" style={{ width: MORE_COLUMNS_WIDTH }} />
+              )}
               <div style={{ width: ADD_COLUMN_WIDTH }} />
             </div>
           </Shift>

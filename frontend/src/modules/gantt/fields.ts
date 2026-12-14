@@ -14,14 +14,37 @@ export const COLUMN_WIDTHS = { min: 48, max: 320 }
 // The "+" header that opens the column picker, kept even with no columns yet.
 export const ADD_COLUMN_WIDTH = 28
 
-/** Room the field columns take between the titles and the timeline; none with Planning off. */
+// The "+N" header that says how many columns wait in the expanded view.
+export const MORE_COLUMNS_WIDTH = 28
+// On the board the columns leave the timeline at least this much; the rest wait for expand.
+export const MIN_TIMELINE = 240
 // The block's own right border, between the last column and the timeline.
 const COLUMNS_BORDER = 1
 
-export function columnsWidth(content: GanttContent, planning: boolean) {
+/** Columns drawn in a Gantt `width` wide, in order while they fit; all of them without a width. */
+export function boardColumns(content: GanttContent, width?: number) {
+  const columns = content.columns ?? []
+  if (width === undefined) return { shown: columns, hidden: 0 }
+  const fixed = ADD_COLUMN_WIDTH + COLUMNS_BORDER
+  const room = width - content.labelWidth - MIN_TIMELINE - fixed
+  const all = columns.reduce((sum, id) => sum + columnWidth(content, id), 0)
+  if (all <= room) return { shown: columns, hidden: 0 }
+  let used = MORE_COLUMNS_WIDTH
+  const shown: string[] = []
+  for (const id of columns) {
+    used += columnWidth(content, id)
+    if (used > room) break
+    shown.push(id)
+  }
+  return { shown, hidden: columns.length - shown.length }
+}
+
+/** Room the field columns take between the titles and the timeline; none with Planning off. */
+export function columnsWidth(content: GanttContent, planning: boolean, width?: number) {
   if (!planning) return 0
-  const columns = (content.columns ?? []).reduce((sum, id) => sum + columnWidth(content, id), 0)
-  return columns + ADD_COLUMN_WIDTH + COLUMNS_BORDER
+  const { shown, hidden } = boardColumns(content, width)
+  const columns = shown.reduce((sum, id) => sum + columnWidth(content, id), 0)
+  return columns + (hidden ? MORE_COLUMNS_WIDTH : 0) + ADD_COLUMN_WIDTH + COLUMNS_BORDER
 }
 
 /** A column's own width, or the default one. */

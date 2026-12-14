@@ -1,6 +1,6 @@
 import type { XYPosition } from '@xyflow/react'
 import type { TaskLink } from '@/canvas/tasks-context'
-import { columnsWidth } from '@/modules/gantt/fields'
+import { columnsWidth, MIN_TIMELINE } from '@/modules/gantt/fields'
 import { FILTER_BAR, shownRows } from '@/modules/gantt/filters'
 import type { GanttContent } from '@/modules/gantt/schema'
 import {
@@ -36,9 +36,16 @@ export function range(content: GanttContent): Span {
   return { start: parseDay(content.start), end: parseDay(content.end) }
 }
 
-/** Where the timeline starts: after the titles and, with Planning on, the field columns. */
-export function timelineLeft(content: GanttContent, planning: boolean) {
-  return content.labelWidth + columnsWidth(content, planning)
+/** Where the timeline starts: after the titles and, with Planning on, the field columns;
+ * given the board width, only the columns that fit it. */
+export function timelineLeft(content: GanttContent, planning: boolean, width?: number) {
+  return content.labelWidth + columnsWidth(content, planning, width)
+}
+
+/** Expanded, the titles and columns stay put while the timeline scrolls, unless they would
+ * leave it less than its minimum: then they scroll away with it. */
+export function panelSticks(content: GanttContent, planning: boolean, width: number) {
+  return timelineLeft(content, planning) + MIN_TIMELINE <= width
 }
 
 // Expanded, a day column keeps at least this width so the header labels fit; the rest scrolls.
@@ -52,7 +59,8 @@ export function axisOf(
   expanded = false,
 ) {
   const working = planning.enabled && Boolean(content.workingDays)
-  const timeline = Math.max(width - timelineLeft(content, planning.enabled), 1)
+  const left = timelineLeft(content, planning.enabled, expanded ? undefined : width)
+  const timeline = Math.max(width - left, 1)
   const axis = makeAxis(range(content), timeline, working, planning.daysOff)
   const px = EXPANDED_PX[content.scale]
   if (!expanded || axis.px >= px) return axis
@@ -136,7 +144,7 @@ export function acceptCard(
   planning: PlanningState,
 ): GanttContent | null {
   if (content.rows.length >= MAX_ROWS || planned(content, task)) return null
-  const left = timelineLeft(content, planning.enabled)
+  const left = timelineLeft(content, planning.enabled, width)
   const day = at.x >= left ? dayAt(at.x - left, axisOf(content, width, planning)) : undefined
   // Between the visible rows it fell on, next to the row above it.
   const visible = shownRows(content, planning)
