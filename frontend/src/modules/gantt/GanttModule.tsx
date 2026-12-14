@@ -91,6 +91,7 @@ import {
   makeRow,
   BOARD_ROWS,
   MAX_ROWS,
+  fitLabel,
   panelSticks,
   range,
   ROW_HEIGHT,
@@ -359,7 +360,9 @@ export function GanttModule({
   // On the board the columns that do not fit wait for the expanded view.
   const fit = expanded ? undefined : width
   const left = timelineLeft(content, planning.enabled, fit)
-  const { shown: shownColumns, hidden: hiddenColumns } = boardColumns(content, fit)
+  const fitted = fitLabel(content, planning.enabled, fit)
+  const labelWidth = fitted.labelWidth
+  const { shown: shownColumns, hidden: hiddenColumns } = boardColumns(fitted, fit)
   const sticks = expanded && panelSticks(content, planning.enabled, width)
   const todayX = xOf(axis, now)
   // Expanded, the plan opens with today in the middle of the timeline, once.
@@ -755,7 +758,7 @@ export function GanttModule({
         onKeyDown={(event) => {
           if (!event.currentTarget.contains(event.target as Node)) event.stopPropagation()
         }}
-        className={cn('flex flex-col text-[13px]', !expanded && 'h-full overflow-hidden')}
+        className={cn('flex flex-col text-[13px]', !expanded && 'h-full')}
         style={
           expanded
             ? { width: Math.max(width, left + axis.width), minHeight: viewHeight }
@@ -781,7 +784,7 @@ export function GanttModule({
               // nokey: with Shift held the board would take a press here, on the rows or the band
               // under them, for its own selection box.
               className="nokey relative flex shrink-0 flex-col border-r"
-              style={{ width: content.labelWidth }}
+              style={{ width: labelWidth }}
               // The blank band under the rows starts a lasso too.
               onPointerDown={(event) => {
                 if (event.target === event.currentTarget && !readOnly) lassoFrom(event)
@@ -801,9 +804,14 @@ export function GanttModule({
             >
               <ColumnResizer
                 label="Resize the task column"
-                width={content.labelWidth}
+                width={labelWidth}
                 min={LABEL_WIDTH.min}
-                max={Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)}
+                max={
+                  expanded
+                    ? Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)
+                    : fitLabel({ ...content, labelWidth: LABEL_WIDTH.max }, planning.enabled, width)
+                        .labelWidth
+                }
                 onWidth={(labelWidth) => drag((plan) => ({ ...plan, labelWidth }))}
               />
               <div
@@ -902,12 +910,7 @@ export function GanttModule({
                 />
                 <Placeholder />
                 <LassoBox />
-                <DragGhost
-                  ref={ghostEl}
-                  labelOf={labelOf}
-                  height={height}
-                  width={content.labelWidth}
-                />
+                <DragGhost ref={ghostEl} labelOf={labelOf} height={height} width={labelWidth} />
               </div>
               {more > 0 && (
                 <button

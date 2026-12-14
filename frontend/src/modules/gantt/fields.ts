@@ -39,6 +39,13 @@ export function boardColumns(content: GanttContent, width?: number) {
   return { shown, hidden: columns.length - shown.length }
 }
 
+/** Room the column controls take on the board even when no field column fits. */
+export function columnsMinWidth(content: GanttContent, planning: boolean) {
+  if (!planning) return 0
+  const more = (content.columns ?? []).length ? MORE_COLUMNS_WIDTH : 0
+  return more + ADD_COLUMN_WIDTH + COLUMNS_BORDER
+}
+
 /** Room the field columns take between the titles and the timeline; none with Planning off. */
 export function columnsWidth(content: GanttContent, planning: boolean, width?: number) {
   if (!planning) return 0

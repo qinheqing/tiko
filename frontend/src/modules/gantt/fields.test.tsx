@@ -18,7 +18,7 @@ import {
   trackerValues,
 } from '@/modules/gantt/fields'
 import type { Task } from '@/api/tasks'
-import { panelSticks, type Row } from '@/modules/gantt/rows'
+import { fitLabel, LABEL_WIDTH, panelSticks, timelineLeft, type Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactFlowProvider } from '@xyflow/react'
@@ -127,6 +127,16 @@ describe('columns', () => {
       2 * COLUMN_WIDTH + MORE_COLUMNS_WIDTH + ADD_COLUMN_WIDTH + 1,
     )
     expect(boardColumns(six, 480)).toEqual({ shown: [], hidden: 6 })
+  })
+
+  it('on the board leave the timeline its minimum even with a wide title column', () => {
+    const wide = { ...content, labelWidth: 400, columns: ['a'] }
+    const controls = MORE_COLUMNS_WIDTH + ADD_COLUMN_WIDTH + 1
+    expect(fitLabel(wide, true, 480).labelWidth).toBe(480 - MIN_TIMELINE - controls)
+    expect(480 - timelineLeft(wide, true, 480)).toBe(MIN_TIMELINE)
+    expect(fitLabel(wide, true, 2000)).toBe(wide)
+    expect(fitLabel(wide, true)).toBe(wide)
+    expect(fitLabel(wide, true, 200).labelWidth).toBe(LABEL_WIDTH.min)
   })
 
   it('expanded, stay put only while the timeline keeps its minimum', () => {

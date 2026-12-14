@@ -119,7 +119,8 @@ export function GanttColumns({
             type="button"
             aria-label={`${more} · Expand`}
             title={`${more} · Expand`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent flex shrink-0 items-center justify-center border-r text-xs tabular-nums"
+            // Viewers expand too: the board turns their module body off, not this button.
+            className="text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto flex shrink-0 items-center justify-center border-r text-xs tabular-nums"
             style={{ width: MORE_COLUMNS_WIDTH }}
             onClick={onMore}
           >

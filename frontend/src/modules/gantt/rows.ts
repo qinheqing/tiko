@@ -1,6 +1,6 @@
 import type { XYPosition } from '@xyflow/react'
 import type { TaskLink } from '@/canvas/tasks-context'
-import { columnsWidth, MIN_TIMELINE } from '@/modules/gantt/fields'
+import { columnsMinWidth, columnsWidth, MIN_TIMELINE } from '@/modules/gantt/fields'
 import { FILTER_BAR, shownRows } from '@/modules/gantt/filters'
 import type { GanttContent } from '@/modules/gantt/schema'
 import {
@@ -36,10 +36,20 @@ export function range(content: GanttContent): Span {
   return { start: parseDay(content.start), end: parseDay(content.end) }
 }
 
+/** The plan as drawn in a board Gantt `width` wide: a wide title column gives way so the
+ * timeline keeps its minimum; the stored width comes back when there is room. */
+export function fitLabel(content: GanttContent, planning: boolean, width?: number) {
+  if (width === undefined) return content
+  const room = width - MIN_TIMELINE - columnsMinWidth(content, planning)
+  const labelWidth = Math.max(LABEL_WIDTH.min, Math.min(content.labelWidth, room))
+  return labelWidth === content.labelWidth ? content : { ...content, labelWidth }
+}
+
 /** Where the timeline starts: after the titles and, with Planning on, the field columns;
- * given the board width, only the columns that fit it. */
+ * given the board width, only what fits it. */
 export function timelineLeft(content: GanttContent, planning: boolean, width?: number) {
-  return content.labelWidth + columnsWidth(content, planning, width)
+  const fitted = fitLabel(content, planning, width)
+  return fitted.labelWidth + columnsWidth(fitted, planning, width)
 }
 
 /** Expanded, the titles and columns stay put while the timeline scrolls, unless they would
