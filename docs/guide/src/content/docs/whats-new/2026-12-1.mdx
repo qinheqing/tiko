@@ -1,0 +1,36 @@
+---
+title: '2026.12.1'
+description: Plan a whole program in one Gantt of up to 1000 rows, and work on it with others at the same time without overwriting each other.
+date: '2026-12-14'
+prev: false
+next: false
+---
+
+import Feature from '../../../components/Feature.astro'
+
+## ✨ New
+
+<Feature area="Gantt" title="1000 rows in one plan" href="/gantt/#expand">
+  A whole program now fits in one Gantt: up to 1000 rows instead of 200. A long plan opens fast and scrolls smoothly when expanded, and on the board it shows its first 200 rows with a link to the rest.
+</Feature>
+
+<Feature area="Gantt" title="Plan together" href="/gantt/#plan-tasks">
+  Two people can work on one Gantt at once and both keep their changes, even on the same row: one moves it, the other changes its dates. Undo after someone else's edit takes back only your own.
+</Feature>
+
+## 💎 Improvements
+
+- **Gantt:** Dragging a bar, a stage, a milestone or a column edge no longer wipes out what others change meanwhile: the move is saved once, when you let go. Press Esc while dragging to put it back.
+- **Gantt:** A full plan tells you so instead of dropping your change, and when rows added by two people at once do not all fit, the one who added them hears how many were left out.
+- **Gantt:** AI assistants read a long plan a hundred rows at a time.
+
+## 🐞 Fixes
+
+- **Gantt:** Fixed Add and the + on a row doing nothing on a full Gantt; now they say a Gantt holds up to 1000 rows.
+
+<details>
+<summary>🔧 Under the hood</summary>
+
+- **Server:** Each Gantt is now stored a row at a time, so this upgrade cannot be undone by going back to an earlier release. Back up before upgrading, as always. Tabs left open from the earlier release reload by themselves.
+
+</details>
