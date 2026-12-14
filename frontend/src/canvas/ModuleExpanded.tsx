@@ -50,7 +50,7 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
 
   if (!def || !parsed?.success) return null
   const Icon = def.Icon ?? Puzzle
-  const inset = def.expandedInset?.(parsed.data, planning) ?? 0
+  const inset = def.expandedInset?.(parsed.data, planning, box.width) ?? 0
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Gantt columns no longer spill past the Gantt on the board. Columns that do not fit leave the timeline in view and wait behind a +N button that opens the expanded view, where every column shows. In the expanded view, columns wider than the window now scroll sideways with the timeline instead of covering it.
+
 ## [2026.12.1] - 2026-12-14
 
 ### Changed

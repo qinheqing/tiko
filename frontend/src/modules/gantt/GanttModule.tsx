@@ -91,6 +91,8 @@ import {
   makeRow,
   BOARD_ROWS,
   MAX_ROWS,
+  fitLabel,
+  panelSticks,
   range,
   ROW_HEIGHT,
   rowHeight,
@@ -99,6 +101,7 @@ import {
   updateRow,
   type Row,
 } from '@/modules/gantt/rows'
+import { boardColumns } from '@/modules/gantt/fields'
 import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { newId } from '@/lib/id'
 import { land, withRules, type Brought, type Landed } from '@/modules/gantt/bring'
@@ -354,15 +357,22 @@ export function GanttModule({
   // Shaded like a weekend, on days the Gantt shows.
   const daysOff = [...axis.off].filter((day) => day >= start && day <= end && !isWeekend(day))
   const now = today()
-  const left = timelineLeft(content, planning.enabled)
+  // On the board the columns that do not fit wait for the expanded view.
+  const fit = expanded ? undefined : width
+  const left = timelineLeft(content, planning.enabled, fit)
+  const fitted = fitLabel(content, planning.enabled, fit)
+  const labelWidth = fitted.labelWidth
+  const { shown: shownColumns, hidden: hiddenColumns } = boardColumns(fitted, fit)
+  const sticks = expanded && panelSticks(content, planning.enabled, width)
   const todayX = xOf(axis, now)
   // Expanded, the plan opens with today in the middle of the timeline, once.
   useEffect(() => {
     if (!expanded || opened.current || width <= 0) return
     opened.current = true
     const scroller = todayLine.current?.closest('[data-expanded-scroll]')
-    if (scroller) scroller.scrollLeft = todayX - (width - left) / 2
-  }, [expanded, todayX, width, left])
+    if (scroller)
+      scroller.scrollLeft = sticks ? todayX - (width - left) / 2 : left + todayX - width / 2
+  }, [expanded, todayX, width, left, sticks])
   const before = extend(start, content.scale, 'start')
   const after = extend(end, content.scale, 'end')
   const height = rowHeight(content, planning.enabled)
@@ -769,12 +779,12 @@ export function GanttModule({
           </div>
         )}
         <div className="flex min-h-0 flex-1">
-          <div className={cn('bg-panel flex shrink-0', expanded && 'sticky left-0 z-30')}>
+          <div className={cn('bg-panel flex shrink-0', sticks && 'sticky left-0 z-30')}>
             <div
               // nokey: with Shift held the board would take a press here, on the rows or the band
               // under them, for its own selection box.
               className="nokey relative flex shrink-0 flex-col border-r"
-              style={{ width: content.labelWidth }}
+              style={{ width: labelWidth }}
               // The blank band under the rows starts a lasso too.
               onPointerDown={(event) => {
                 if (event.target === event.currentTarget && !readOnly) lassoFrom(event)
@@ -794,9 +804,14 @@ export function GanttModule({
             >
               <ColumnResizer
                 label="Resize the task column"
-                width={content.labelWidth}
+                width={labelWidth}
                 min={LABEL_WIDTH.min}
-                max={Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)}
+                max={
+                  expanded
+                    ? Math.min(LABEL_WIDTH.max, width - LABEL_WIDTH.min)
+                    : fitLabel({ ...content, labelWidth: LABEL_WIDTH.max }, planning.enabled, width)
+                        .labelWidth
+                }
                 onWidth={(labelWidth) => drag((plan) => ({ ...plan, labelWidth }))}
               />
               <div
@@ -895,12 +910,7 @@ export function GanttModule({
                 />
                 <Placeholder />
                 <LassoBox />
-                <DragGhost
-                  ref={ghostEl}
-                  labelOf={labelOf}
-                  height={height}
-                  width={content.labelWidth}
-                />
+                <DragGhost ref={ghostEl} labelOf={labelOf} height={height} width={labelWidth} />
               </div>
               {more > 0 && (
                 <button
@@ -966,6 +976,9 @@ export function GanttModule({
             {planning.enabled && (
               <GanttColumns
                 content={content}
+                shown={shownColumns}
+                hidden={hiddenColumns}
+                onMore={expandModule ? () => expandModule(id) : undefined}
                 rows={cappedRows}
                 view={view}
                 pinned={pinned}
