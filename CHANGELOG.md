@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-14
+
 ### Changed
 
 - Plan a whole program in one Gantt: it now holds 1000 rows and 768 KB instead of 200 rows and 256 KB. A full plan tells you so instead of dropping your change, and when rows added by two people at once do not all fit, the one who added them hears how many were left out. AI assistants read a long plan a hundred rows at a time.
