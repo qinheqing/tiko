@@ -36,6 +36,7 @@ from app.domain.errors import (
     ValidationFailed,
 )
 from app.domain.files import MAX_BYTES, Files, Served
+from app.domain.modules import GANTT_BYTES
 from app.domain.planning import Planning, PlanningField, PlanningPerson, StageType
 from app.domain.ports import BoardRepo, SnapshotRepo
 from app.domain.tasks import Task
@@ -346,7 +347,20 @@ def import_board(
         # Checked before Planning is touched, so a board that cannot be saved adds nothing there.
         check_doc(BoardDoc.model_validate(doc))
         _adopt_planning(doc, bundle.planning, planning, notes, sites)
-        final = BoardDoc.model_validate(doc)
+        try:
+            final = BoardDoc.model_validate(doc)
+        except ValidationError as exc:
+            reason = exc.errors()[0]["msg"].removeprefix("Value error, ")
+            # Ids given here can be longer than the file's, so a Gantt near its limit outgrows it.
+            if "content over" in reason:
+                reason = (
+                    f"A Gantt on this board grows past {GANTT_BYTES // 1024} KB once its people"
+                    " and stages are matched here. Remove some rows where it was exported and"
+                    " export it again."
+                )
+            else:
+                reason = f"A Gantt on this board does not fit the Planning lists here: {reason}"
+            raise ValidationFailed(reason) from exc
         boards.save(board_id, 1, final)
         _seed_tasks(final, bundle.tasks, snapshots, default_source)
     except BaseException:

@@ -72,6 +72,25 @@ test('values come from Jira and Enter completes a half-typed word', async () => 
   expect(field.value).toBe('status = "In Progress" ')
 })
 
+test('a function the tracker already offers as a value shows once', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.startsWith('/api/jql/vocabulary')) return Response.json(vocabulary)
+      return Response.json({
+        values: [
+          { value: 'currentUser()', label: 'currentUser()' },
+          { value: 'Curtis', label: 'Curtis' },
+        ],
+      })
+    }),
+  )
+  const field = renderField()
+  type(field, 'status = cur')
+  await screen.findByRole('option', { name: 'Curtis' })
+  expect(screen.getAllByRole('option', { name: 'currentUser()' })).toHaveLength(1)
+})
+
 test('Shift+Enter breaks the line and an IME confirmation is left alone', async () => {
   const field = renderField()
   type(field, 'status = In')

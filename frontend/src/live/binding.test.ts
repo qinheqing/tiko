@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import * as Y from 'yjs'
 import type { AppEdge, AppNode } from '@/canvas/types'
 import { LOCAL, LiveBinding } from '@/live/binding'
@@ -197,6 +197,78 @@ test('an arrow label reaches the other tab, changes, goes, and undo brings it ba
   bob.history.undo()
   sync(ann, bob)
   expect(ann.edges[0].data?.label?.text).toBe('waits for API')
+})
+
+describe('a pulled value is not written back over a newer one', () => {
+  // The document changes again between a frame's pull and the push that follows it.
+  function pullThenPush(edit: () => void) {
+    Y.applyUpdate(ann.doc, Y.encodeStateAsUpdate(bob.doc), 'remote')
+    ann.nodes = ann.live.pullNodes(ann.nodes)
+    ann.edges = ann.live.pullEdges(ann.edges)
+    edit()
+    Y.applyUpdate(ann.doc, Y.encodeStateAsUpdate(bob.doc), 'remote')
+    ann.live.push(ann.nodes, ann.edges)
+    sync(ann, bob)
+  }
+  const label = (tab: Tab, id: string) => tab.edges.find((e) => e.id === id)?.data?.label?.text
+  const x = (tab: Tab, id: string) => tab.nodes.find((n) => n.id === id)?.position.x
+
+  test('an arrow', () => {
+    const arrow = { id: 'e', source: 'a', target: 'b' }
+    ann.set(ann.nodes, [arrow])
+    sync(ann, bob)
+    bob.set(bob.nodes, [{ ...arrow, data: { label: { text: 'one' } } }])
+    pullThenPush(() => bob.set(bob.nodes, [{ ...arrow, data: { label: { text: 'two' } } }]))
+    expect([label(ann, 'e'), label(bob, 'e')]).toEqual(['two', 'two'])
+  })
+
+  test('a new arrow', () => {
+    bob.set(bob.nodes, [{ id: 'f', source: 'a', target: 'b' }])
+    pullThenPush(() =>
+      bob.set(bob.nodes, [{ id: 'f', source: 'a', target: 'b', data: { label: { text: 'two' } } }]),
+    )
+    expect([label(ann, 'f'), label(bob, 'f')]).toEqual(['two', 'two'])
+  })
+
+  test('a node', () => {
+    const move = (to: number) =>
+      bob.set(bob.nodes.map((n) => (n.id === 'a' ? { ...n, position: { x: to, y: 0 } } : n)))
+    move(10)
+    pullThenPush(() => move(20))
+    expect([x(ann, 'a'), x(bob, 'a')]).toEqual([20, 20])
+  })
+
+  test('a new node', () => {
+    bob.set([...bob.nodes, sticky('c')])
+    pullThenPush(() =>
+      bob.set(bob.nodes.map((n) => (n.id === 'c' ? { ...n, position: { x: 20, y: 0 } } : n))),
+    )
+    expect([x(ann, 'c'), x(bob, 'c')]).toEqual([20, 20])
+  })
+
+  test('a pull whose result never reached the canvas does not hide a later edit', () => {
+    const move = (tab: Tab, to: number) =>
+      tab.nodes.map((n) => (n.id === 'a' ? { ...n, position: { x: to, y: 0 } } : n))
+    bob.set(move(bob, 10))
+    Y.applyUpdate(ann.doc, Y.encodeStateAsUpdate(bob.doc), 'remote')
+    ann.live.pullNodes(ann.nodes)
+    bob.set(move(bob, 0))
+    sync(ann, bob)
+    ann.set(move(ann, 10))
+    sync(ann, bob)
+    expect([x(ann, 'a'), x(bob, 'a')]).toEqual([10, 10])
+  })
+
+  test('a local edit after the pull still goes out', () => {
+    const arrow = { id: 'e', source: 'a', target: 'b' }
+    ann.set(ann.nodes, [arrow])
+    sync(ann, bob)
+    bob.set(bob.nodes, [{ ...arrow, data: { label: { text: 'one' } } }])
+    pullThenPush(() => {
+      ann.edges = [{ ...arrow, data: { label: { text: 'mine' } } }]
+    })
+    expect([label(ann, 'e'), label(bob, 'e')]).toEqual(['mine', 'mine'])
+  })
 })
 
 test.each([{ label: { text: {} } }, { label: 'x' }, { label: { text: 'ok', at: 7 } }, null])(

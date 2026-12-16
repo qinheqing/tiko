@@ -44,6 +44,10 @@ export class LiveBinding {
   private seenNodes = new Map<string, Seen>()
   private seenOrder = new Map<string, number>()
   private seenEdges = new Map<string, string>()
+  // The document's text of what a pull put on the canvas. A pull may be thrown away, so it does
+  // not move `seen*`; a push that finds this text knows it is no local edit (#394).
+  private pulledNodes = new Map<string, string>()
+  private pulledEdges = new Map<string, string>()
   private texts = new WeakMap<AppNode, Seen>()
   // Nodes as read from the document, rebuilt only when a transaction touched them: a big Gantt
   // is not read again for every change elsewhere on the board.
@@ -133,6 +137,8 @@ export class LiveBinding {
     this.seenNodes.clear()
     this.seenOrder.clear()
     this.seenEdges.clear()
+    this.pulledNodes.clear()
+    this.pulledEdges.clear()
     for (const [id, node] of Object.entries(nodes)) {
       const content = contentOf(node)
       this.seenNodes.set(id, { text: canon(content), content })
@@ -143,8 +149,11 @@ export class LiveBinding {
     return { nodes: json.nodes as AppNode[], edges: json.edges }
   }
 
-  /** The canvas nodes with other people's changes folded in; the same array when none apply. */
-  pullNodes(local: AppNode[]): AppNode[] {
+  /**
+   * The canvas nodes with other people's changes folded in; the same array when none apply.
+   * `record` false for a look whose result is not put on the canvas.
+   */
+  pullNodes(local: AppNode[], record = true): AppNode[] {
     const remote = this.read().nodes
     const mine = new Map(local.map((node) => [node.id, node]))
     const out: AppNode[] = []
@@ -153,7 +162,10 @@ export class LiveBinding {
       const seen = this.seenNodes.get(doc.id)
       if (!node) {
         // Deleted here and not written yet: it must not come back.
-        if (!seen) out.push(doc as AppNode)
+        if (!seen) {
+          out.push(doc as AppNode)
+          if (record) this.pulledNodes.set(doc.id, this.remoteText(remote[doc.id]))
+        }
         continue
       }
       const text = this.local(node).text
@@ -164,6 +176,7 @@ export class LiveBinding {
       }
       const { width, height, parentId } = doc
       out.push({ ...node, ...doc, width, height, parentId } as AppNode)
+      if (record) this.pulledNodes.set(doc.id, this.remoteText(remote[doc.id]))
     }
     // Added here and not written yet.
     for (const node of local) if (!remote[node.id] && !this.seenNodes.has(node.id)) out.push(node)
@@ -178,7 +191,10 @@ export class LiveBinding {
       const edge = mine.get(id)
       const seen = this.seenEdges.get(id)
       if (!edge) {
-        if (seen === undefined) out.push({ id, ...remote[id] })
+        if (seen === undefined) {
+          out.push({ id, ...remote[id] })
+          this.pulledEdges.set(id, canon(remote[id]))
+        }
         continue
       }
       const text = canon(storedEdge(edge))
@@ -189,6 +205,7 @@ export class LiveBinding {
       }
       const { source, target, sourceHandle, targetHandle, data } = remote[id]
       out.push({ ...edge, source, target, sourceHandle, targetHandle, data })
+      this.pulledEdges.set(id, canon(remote[id]))
     }
     for (const edge of local) if (!remote[edge.id] && !this.seenEdges.has(edge.id)) out.push(edge)
     return same(out, local) ? local : out
@@ -207,8 +224,11 @@ export class LiveBinding {
       const { text, content } = this.local(node)
       const seen = this.seenNodes.get(node.id)
       const there = remote.nodes[node.id]
+      // Taken once by the first push after its pull, so a stale one never hides a later edit.
+      const pulled = this.pulledNodes.get(node.id) === text
+      this.pulledNodes.delete(node.id)
       if (seen?.text !== text) {
-        if (there && this.remoteText(there) === text) {
+        if (pulled || (there && this.remoteText(there) === text)) {
           this.seenNodes.set(node.id, { text, content })
         } else if (this.canWrite && !(seen && !there)) {
           // `seen && !there`: someone deleted it; the pull takes it off the canvas.
@@ -228,6 +248,7 @@ export class LiveBinding {
       if (this.canWrite && remote.nodes[id]) ops.push(() => this.nodes.delete(id))
       this.seenNodes.delete(id)
       this.seenOrder.delete(id)
+      this.pulledNodes.delete(id)
     }
 
     const edgesHere = new Set<string>()
@@ -236,9 +257,11 @@ export class LiveBinding {
       const stored = storedEdge(edge)
       const text = canon(stored)
       const seen = this.seenEdges.get(edge.id)
+      const pulled = this.pulledEdges.get(edge.id) === text
+      this.pulledEdges.delete(edge.id)
       if (seen === text) continue
       const there = remote.edges[edge.id]
-      if (there && canon(there) === text) {
+      if (pulled || (there && canon(there) === text)) {
         this.seenEdges.set(edge.id, text)
       } else if (this.canWrite && !(seen !== undefined && !there)) {
         ops.push(() => this.edges.set(edge.id, plain(stored)))
@@ -249,6 +272,7 @@ export class LiveBinding {
       if (edgesHere.has(id)) continue
       if (this.canWrite && remote.edges[id]) ops.push(() => this.edges.delete(id))
       this.seenEdges.delete(id)
+      this.pulledEdges.delete(id)
     }
 
     if (ops.length) this.doc.transact(() => ops.forEach((op) => op()), LOCAL)

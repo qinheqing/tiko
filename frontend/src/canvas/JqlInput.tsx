@@ -77,10 +77,11 @@ function suggestionsFor(
         ...(context.token ? vocabulary.functions : []),
         ...(context.operator === 'is' ? ['not'] : []),
       ]
-      const words = rank(extra, context.token, (word) => word).map((word) => ({
-        insert: word,
-        label: word,
-      }))
+      // A tracker may already offer a function among its values, as Linear does for cycles.
+      const offered = new Set(values.map((v) => v.insert.toLowerCase()))
+      const words = rank(extra, context.token, (word) => word)
+        .filter((word) => !offered.has(word.toLowerCase()))
+        .map((word) => ({ insert: word, label: word }))
       return [...values, ...words].slice(0, 8)
     }
   }

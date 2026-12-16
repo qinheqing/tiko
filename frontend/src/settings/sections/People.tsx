@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Ellipsis, UserPlus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { Me } from '@/api/auth'
 import {
@@ -48,6 +48,12 @@ export function LinkBox({ link, onDone }: { link: Link; onDone: () => void }) {
       ? `Invite link for a new ${link.invite.role}.`
       : `Password reset link for ${link.invite.username}.`
   const field = useRef<HTMLInputElement>(null)
+  // The box sits at the top of a long list: focus brings it into view. Already focused, the
+  // field gets no focus event for a new link, so it is selected here too.
+  useEffect(() => {
+    field.current?.focus()
+    field.current?.select()
+  }, [full])
   const copy = async () => {
     if (await copyLink(full, field.current)) setCopied(true)
   }

@@ -355,9 +355,6 @@
               {
                 "format": "date-time",
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "At"
@@ -366,9 +363,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Bold"
@@ -377,9 +371,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Collapsed"
@@ -400,9 +391,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Dash"
@@ -425,9 +413,6 @@
                 "maximum": 20000.0,
                 "minimum": 1.0,
                 "type": "number"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "H"
@@ -442,9 +427,6 @@
               {
                 "maxLength": 500,
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Label"
@@ -483,9 +465,6 @@
                   "yaml"
                 ],
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Language"
@@ -500,9 +479,6 @@
                 },
                 "maxItems": 500,
                 "type": "array"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Marked"
@@ -512,9 +488,6 @@
               {
                 "maxLength": 500,
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Note"
@@ -523,9 +496,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Numbered"
@@ -549,9 +519,6 @@
                 "minimum": 10.0,
                 "multipleOf": 5.0,
                 "type": "integer"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Opacity"
@@ -578,9 +545,6 @@
                 "maximum": 100000.0,
                 "minimum": -100000.0,
                 "type": "number"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Rotation"
@@ -615,9 +579,6 @@
                   "large"
                 ],
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Size"
@@ -630,9 +591,6 @@
                   1.5,
                   3
                 ]
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Stroke"
@@ -667,9 +625,6 @@
                 "maximum": 20000.0,
                 "minimum": 1.0,
                 "type": "number"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "W"
@@ -680,9 +635,6 @@
                 "maximum": 1000000.0,
                 "minimum": -1000000.0,
                 "type": "number"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "X"
@@ -693,9 +645,6 @@
                 "maximum": 1000000.0,
                 "minimum": -1000000.0,
                 "type": "number"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Y"

@@ -114,13 +114,16 @@ def test_a_huge_board_stays_small_and_quick():
         for i in range(2000)
     ]
     raw = BoardDoc.model_validate({"nodes": nodes}).model_dump_json(exclude_none=True)
-    started = time.perf_counter()
-    svg = draw(BoardDoc.model_validate_json(raw))
-    elapsed = time.perf_counter() - started
+    # CPU time, best of three: a busy CI runner stretches wall time, not the work done (#451).
+    elapsed = []
+    for _ in range(3):
+        started = time.process_time()
+        svg = draw(BoardDoc.model_validate_json(raw))
+        elapsed.append(time.process_time() - started)
     assert svg is not None
-    # SC-005: under 50 KB and 200 ms; the margin leaves room for slow CI runners.
+    # SC-005: under 50 KB and 200 ms.
     assert len(svg.encode()) < 50_000
-    assert elapsed < 0.2
+    assert min(elapsed) < 0.2, elapsed
 
 
 def test_a_heavy_board_drops_text_then_elements_to_fit():
