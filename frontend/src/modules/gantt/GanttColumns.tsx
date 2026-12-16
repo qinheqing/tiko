@@ -94,7 +94,7 @@ export function GanttColumns({
   const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
   const more = hidden === 1 ? '1 more column' : `${hidden} more columns`
   return (
-    <div data-gantt-columns className="flex shrink-0 flex-col border-r">
+    <div data-gantt-columns className="flex shrink-0 flex-col overflow-clip border-r">
       <div
         className={cn('flex shrink-0 border-b', stickTop !== undefined && 'bg-panel sticky z-20')}
         style={{ height: HEADER, top: stickTop }}
@@ -119,9 +119,14 @@ export function GanttColumns({
                 )}
                 onClick={() => onChange(toggleCollapsed(content, id))}
               >
-                <span className={cn('truncate', folded && '[writing-mode:vertical-rl]')}>
-                  {nameOf(id)}
-                </span>
+                {folded ? (
+                  // Runs down the strip's empty cells; the block clips it at its bottom edge.
+                  <span className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap [writing-mode:vertical-rl]">
+                    {nameOf(id)}
+                  </span>
+                ) : (
+                  <span className="truncate">{nameOf(id)}</span>
+                )}
               </button>
               {!folded && (
                 <ColumnResizer
