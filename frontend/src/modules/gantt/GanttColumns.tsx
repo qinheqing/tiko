@@ -94,50 +94,40 @@ export function GanttColumns({
   const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
   const more = hidden === 1 ? '1 more column' : `${hidden} more columns`
   return (
-    <div data-gantt-columns className="flex shrink-0 flex-col overflow-clip border-r">
+    <div data-gantt-columns className="relative flex shrink-0 flex-col border-r">
       <div
         className={cn('flex shrink-0 border-b', stickTop !== undefined && 'bg-panel sticky z-20')}
         style={{ height: HEADER, top: stickTop }}
       >
         {shown.map((id) => {
-          const folded = isCollapsed(content, id)
-          const hint = `${nameOf(id)} · ${folded ? 'Expand' : 'Collapse'}`
+          // A collapsed column is a spacer here; its strip is drawn over the whole block below.
+          if (isCollapsed(content, id))
+            return <div key={id} className="shrink-0" style={{ width: COLLAPSED_WIDTH }} />
+          const hint = `${nameOf(id)} · Collapse`
           return (
             <div
               key={id}
-              className={cn('relative flex shrink-0 border-r', folded && 'bg-muted/40')}
+              className="relative flex shrink-0 border-r"
               style={{ width: columnWidth(content, id) }}
             >
               <button
                 type="button"
                 title={hint}
                 aria-label={hint}
-                aria-expanded={!folded}
-                className={cn(
-                  'text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center text-center font-medium',
-                  folded ? 'py-1' : 'px-1.5',
-                )}
+                aria-expanded
+                className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center px-1.5 text-center font-medium"
                 onClick={() => onChange(toggleCollapsed(content, id))}
               >
-                {folded ? (
-                  // Runs down the strip's empty cells; the block clips it at its bottom edge.
-                  <span className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap [writing-mode:vertical-rl]">
-                    {nameOf(id)}
-                  </span>
-                ) : (
-                  <span className="truncate">{nameOf(id)}</span>
-                )}
+                <span className="truncate">{nameOf(id)}</span>
               </button>
-              {!folded && (
-                <ColumnResizer
-                  label={`Resize the ${nameOf(id)} column`}
-                  width={columnWidth(content, id)}
-                  min={COLUMN_WIDTHS.min}
-                  max={COLUMN_WIDTHS.max}
-                  onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
-                  onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
-                />
-              )}
+              <ColumnResizer
+                label={`Resize the ${nameOf(id)} column`}
+                width={columnWidth(content, id)}
+                min={COLUMN_WIDTHS.min}
+                max={COLUMN_WIDTHS.max}
+                onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
+                onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
+              />
             </div>
           )
         })}
@@ -168,13 +158,7 @@ export function GanttColumns({
             <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
               {shown.map((id) => {
                 if (isCollapsed(content, id))
-                  return (
-                    <div
-                      key={id}
-                      className="bg-muted/40 shrink-0 border-r"
-                      style={{ width: COLLAPSED_WIDTH }}
-                    />
-                  )
+                  return <div key={id} className="shrink-0" style={{ width: COLLAPSED_WIDTH }} />
                 const field = fieldOf(id)
                 if (field?.kind === 'tracker') {
                   const items = trackerValues(field, taskOf?.(row))
@@ -208,6 +192,32 @@ export function GanttColumns({
           </Shift>
         )}
       />
+      {shown.map((id, i) => {
+        if (!isCollapsed(content, id)) return null
+        const left = shown.slice(0, i).reduce((sum, c) => sum + columnWidth(content, c), 0)
+        const hint = `${nameOf(id)} · Expand`
+        return (
+          <button
+            key={id}
+            type="button"
+            title={hint}
+            aria-label={hint}
+            aria-expanded={false}
+            className="bg-panel text-muted-foreground hover:text-foreground absolute inset-y-0 z-30 border-r font-medium"
+            style={{ left, width: COLLAPSED_WIDTH }}
+            onClick={() => onChange(toggleCollapsed(content, id))}
+          >
+            <span className="bg-muted/40 hover:bg-accent flex size-full justify-center pt-2">
+              <span
+                className="sticky h-fit whitespace-nowrap [writing-mode:vertical-rl]"
+                style={{ top: (stickTop ?? 0) + 8 }}
+              >
+                {nameOf(id)}
+              </span>
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }
