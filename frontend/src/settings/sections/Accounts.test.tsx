@@ -84,12 +84,14 @@ test('disables an account', async () => {
   expect(await screen.findByText('Dan Example disabled')).toBeInTheDocument()
 })
 
-test('makes a reset link and shows it once', async () => {
+test('makes a reset link and shows it once, in focus so a long list scrolls to it', async () => {
   mockApi()
   await screen.findByText('Dan Example')
   openMenu('Dan Example')
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Reset password' }))
-  expect(await screen.findByLabelText('Link')).toHaveValue(`${window.location.origin}/?reset=tok9`)
+  const link = await screen.findByLabelText('Link')
+  expect(link).toHaveValue(`${window.location.origin}/?reset=tok9`)
+  await waitFor(() => expect(link).toHaveFocus())
 })
 
 test('the server admin cannot disable themselves', async () => {

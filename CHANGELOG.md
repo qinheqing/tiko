@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A new reset password or invite link now comes into view with the link selected, instead of appearing above a long list out of sight.
 - The REST API schema no longer marks element change fields as nullable when the server refuses `null` for them, so a client built from it sends valid requests.
 - Importing a board whose Gantt is near its size limit no longer fails with a server error: tiko says the Gantt grows too large once its people and stages are matched.
 - The query box no longer suggests the same function twice, such as `openSprints()` for a Linear cycle.
