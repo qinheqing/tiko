@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.domain.modules import GANTT_BYTES, content_bytes, validate_module
 from app.main import create_app
 from tests.conftest import signed_in
 from tests.test_files import picture, upload
@@ -480,3 +481,40 @@ def test_an_imported_own_field_never_lands_on_a_tracker_field(client):
     ]["content"]
     assert content["columns"] != [tracker.json()["id"]]
     assert list(content["rows"][0]["values"].values()) == ["High"]
+
+
+def test_a_gantt_that_outgrows_its_limit_once_matched_here_is_refused_plainly(client):
+    """Issue 390: ids from the file are shorter than the ids Planning gives here."""
+    client.patch("/api/planning", json={"enabled": True})
+    day = [f"2026-11-1{j}" for j in range(6)]
+    stage = {"type": "b", "people": ["p"]}
+    rows = [
+        {
+            "id": f"r{i}",
+            "start": day[0],
+            "end": day[-1],
+            "stages": [
+                {**stage, "id": f"s{i}-{j}", "start": d, "end": d} for j, d in enumerate(day)
+            ],
+        }
+        for i in range(1000)
+    ]
+    content = {"start": "2026-11-02", "end": "2026-12-28", "rows": rows}
+    room = GANTT_BYTES - content_bytes(validate_module("gantt", content)) - 50
+    for row in rows:
+        if room <= 0:
+            break
+        row["title"] = "x" * min(200, room)
+        room -= len(row["title"]) + len(',"title":""')
+    doc = {"nodes": [node("g", "module", {"kind": "gantt", "content": content})]}
+    planning = {
+        "types": [{"id": "b", "name": "Brand new", "hue": 75}],
+        "people": [{"id": "p", "name": "Pat", "source": "manual"}],
+    }
+    before = len(client.get("/api/boards").json()["boards"])
+    response = import_file(
+        client, pack({"manifest.json": manifest(), "board.json": doc, "planning.json": planning})
+    )
+    assert response.status_code == 422, response.text
+    assert "768 KB" in response.json()["error"]["message"]
+    assert len(client.get("/api/boards").json()["boards"]) == before
