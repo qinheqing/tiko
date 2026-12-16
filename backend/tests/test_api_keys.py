@@ -280,3 +280,15 @@ def test_a_board_added_to_a_key_elsewhere_is_reached_at_once(app, admin):
     # Another process adds the board; this one still holds the key in its cache.
     app.state.api_keys._repo.add_board(made["key"]["id"], second)
     assert client.get(f"/api/v1/boards/{second}").status_code == 200
+
+
+def test_change_fields_that_take_no_null_are_not_nullable_in_the_schema(app):
+    """Issue 393: a client built from the schema must not send a null the server refuses."""
+    change = TestClient(app).get("/api/v1/openapi.json").json()["components"]["schemas"]["Change"]
+    nullable = {
+        name
+        for name, field in change["properties"].items()
+        if {"type": "null"} in field.get("anyOf", [])
+    }
+    assert {"x", "w", "note", "at", "label", "bold", "marked"}.isdisjoint(nullable)
+    assert {"frame", "on", "repeat"} <= nullable
