@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- In the card tool on a board, the recent inputs list no longer covers the Keys and queries, Linear and CalDAV tabs: the tabs now sit under the field.
 - Import people stays on screen with a long pasted table: the table scrolls inside its box and Check stays in reach.
 - A new reset password or invite link now comes into view with the link selected, instead of appearing above a long list out of sight.
 - The REST API schema no longer marks element change fields as nullable when the server refuses `null` for them, so a client built from it sends valid requests.
