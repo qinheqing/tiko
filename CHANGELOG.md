@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The query box no longer suggests the same function twice, such as `openSprints()` for a Linear cycle.
 - On a live board, a change someone else made to an arrow or an element is no longer overwritten by the value it had a moment before.
 - Gantt columns no longer spill past the Gantt on the board. Columns that do not fit leave the timeline in view and wait behind a +N button that opens the expanded view, where every column shows. In the expanded view, columns wider than the window now scroll sideways with the timeline instead of covering it.
 
