@@ -149,8 +149,11 @@ export class LiveBinding {
     return { nodes: json.nodes as AppNode[], edges: json.edges }
   }
 
-  /** The canvas nodes with other people's changes folded in; the same array when none apply. */
-  pullNodes(local: AppNode[]): AppNode[] {
+  /**
+   * The canvas nodes with other people's changes folded in; the same array when none apply.
+   * `record` false for a look whose result is not put on the canvas.
+   */
+  pullNodes(local: AppNode[], record = true): AppNode[] {
     const remote = this.read().nodes
     const mine = new Map(local.map((node) => [node.id, node]))
     const out: AppNode[] = []
@@ -161,7 +164,7 @@ export class LiveBinding {
         // Deleted here and not written yet: it must not come back.
         if (!seen) {
           out.push(doc as AppNode)
-          this.pulledNodes.set(doc.id, this.remoteText(remote[doc.id]))
+          if (record) this.pulledNodes.set(doc.id, this.remoteText(remote[doc.id]))
         }
         continue
       }
@@ -173,7 +176,7 @@ export class LiveBinding {
       }
       const { width, height, parentId } = doc
       out.push({ ...node, ...doc, width, height, parentId } as AppNode)
-      this.pulledNodes.set(doc.id, this.remoteText(remote[doc.id]))
+      if (record) this.pulledNodes.set(doc.id, this.remoteText(remote[doc.id]))
     }
     // Added here and not written yet.
     for (const node of local) if (!remote[node.id] && !this.seenNodes.has(node.id)) out.push(node)
@@ -221,9 +224,10 @@ export class LiveBinding {
       const { text, content } = this.local(node)
       const seen = this.seenNodes.get(node.id)
       const there = remote.nodes[node.id]
+      // Taken once by the first push after its pull, so a stale one never hides a later edit.
+      const pulled = this.pulledNodes.get(node.id) === text
+      this.pulledNodes.delete(node.id)
       if (seen?.text !== text) {
-        const pulled = this.pulledNodes.get(node.id) === text
-        this.pulledNodes.delete(node.id)
         if (pulled || (there && this.remoteText(there) === text)) {
           this.seenNodes.set(node.id, { text, content })
         } else if (this.canWrite && !(seen && !there)) {
@@ -253,10 +257,10 @@ export class LiveBinding {
       const stored = storedEdge(edge)
       const text = canon(stored)
       const seen = this.seenEdges.get(edge.id)
-      if (seen === text) continue
-      const there = remote.edges[edge.id]
       const pulled = this.pulledEdges.get(edge.id) === text
       this.pulledEdges.delete(edge.id)
+      if (seen === text) continue
+      const there = remote.edges[edge.id]
       if (pulled || (there && canon(there) === text)) {
         this.seenEdges.set(edge.id, text)
       } else if (this.canWrite && !(seen !== undefined && !there)) {

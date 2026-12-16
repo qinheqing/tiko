@@ -246,6 +246,19 @@ describe('a pulled value is not written back over a newer one', () => {
     expect([x(ann, 'c'), x(bob, 'c')]).toEqual([20, 20])
   })
 
+  test('a pull whose result never reached the canvas does not hide a later edit', () => {
+    const move = (tab: Tab, to: number) =>
+      tab.nodes.map((n) => (n.id === 'a' ? { ...n, position: { x: to, y: 0 } } : n))
+    bob.set(move(bob, 10))
+    Y.applyUpdate(ann.doc, Y.encodeStateAsUpdate(bob.doc), 'remote')
+    ann.live.pullNodes(ann.nodes)
+    bob.set(move(bob, 0))
+    sync(ann, bob)
+    ann.set(move(ann, 10))
+    sync(ann, bob)
+    expect([x(ann, 'a'), x(bob, 'a')]).toEqual([10, 10])
+  })
+
   test('a local edit after the pull still goes out', () => {
     const arrow = { id: 'e', source: 'a', target: 'b' }
     ann.set(ann.nodes, [arrow])

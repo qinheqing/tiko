@@ -48,8 +48,12 @@ export function LinkBox({ link, onDone }: { link: Link; onDone: () => void }) {
       ? `Invite link for a new ${link.invite.role}.`
       : `Password reset link for ${link.invite.username}.`
   const field = useRef<HTMLInputElement>(null)
-  // The box sits at the top of a long list: focus brings it into view and selects the link.
-  useEffect(() => field.current?.focus(), [full])
+  // The box sits at the top of a long list: focus brings it into view. Already focused, the
+  // field gets no focus event for a new link, so it is selected here too.
+  useEffect(() => {
+    field.current?.focus()
+    field.current?.select()
+  }, [full])
   const copy = async () => {
     if (await copyLink(full, field.current)) setCopied(true)
   }

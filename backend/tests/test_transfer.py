@@ -518,3 +518,22 @@ def test_a_gantt_that_outgrows_its_limit_once_matched_here_is_refused_plainly(cl
     assert response.status_code == 422, response.text
     assert "768 KB" in response.json()["error"]["message"]
     assert len(client.get("/api/boards").json()["boards"]) == before
+
+
+def test_a_gantt_that_breaks_another_rule_once_matched_here_says_which(client):
+    client.patch("/api/planning", json={"enabled": True})
+    content = {"start": "2026-11-02", "end": "2026-12-28", "columns": ["f1", "f2"], "rows": []}
+    doc = {"nodes": [node("g", "module", {"kind": "gantt", "content": content})]}
+    planning = {
+        "fields": [
+            {"id": "f1", "name": "Priority", "type": "text"},
+            {"id": "f2", "name": "priority", "type": "text"},
+        ]
+    }
+    response = import_file(
+        client, pack({"manifest.json": manifest(), "board.json": doc, "planning.json": planning})
+    )
+    assert response.status_code == 422, response.text
+    message = response.json()["error"]["message"]
+    assert "does not fit the Planning lists here" in message
+    assert "KB" not in message
