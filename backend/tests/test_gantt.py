@@ -193,6 +193,12 @@ def test_the_chart_keeps_its_column_widths():
     assert "columnWidths" not in gantt().model_dump(exclude_none=True)
 
 
+def test_the_chart_keeps_its_collapsed_columns():
+    content = gantt(columns=["f7", "size"], collapsed=["size"])
+    assert content.collapsed == ["size"]
+    assert "collapsed" not in gantt().model_dump(exclude_none=True)
+
+
 @pytest.mark.parametrize(
     ("extra", "reason"),
     [
@@ -204,6 +210,8 @@ def test_the_chart_keeps_its_column_widths():
         ({"columnWidths": {"f7": 47}}, "greater than or equal to 48"),
         ({"columnWidths": {"f7": 321}}, "less than or equal to 320"),
         ({"columnWidths": {str(i): 100 for i in range(11)}}, "at most 10"),
+        ({"collapsed": ["f7", "f7"]}, "duplicate collapsed column id f7"),
+        ({"collapsed": [str(i) for i in range(11)]}, "at most 10"),
         ({"filters": {"team": []}}, "at least 1 item"),
         ({"filters": {"team": [""]}}, "at least 1 character"),
         ({"filters": {"team": [str(i) for i in range(21)]}}, "at most 20"),

@@ -14,6 +14,9 @@ export const COLUMN_WIDTHS = { min: 48, max: 320 }
 // The "+" header that opens the column picker, kept even with no columns yet.
 export const ADD_COLUMN_WIDTH = 28
 
+// A collapsed column: a strip with only its name.
+export const COLLAPSED_WIDTH = 28
+
 // The "+N" header that says how many columns wait in the expanded view.
 export const MORE_COLUMNS_WIDTH = 28
 // On the board the columns leave the timeline at least this much; the rest wait for expand.
@@ -54,8 +57,24 @@ export function columnsWidth(content: GanttContent, planning: boolean, width?: n
   return columns + (hidden ? MORE_COLUMNS_WIDTH : 0) + ADD_COLUMN_WIDTH + COLUMNS_BORDER
 }
 
-/** A column's own width, or the default one. */
+/** Whether the column is folded to a strip. */
+export function isCollapsed(content: GanttContent, field: string) {
+  return content.collapsed?.includes(field) ?? false
+}
+
+/** Folds a column to a strip or opens it again; its width stays for when it opens. */
+export function toggleCollapsed(content: GanttContent, field: string): GanttContent {
+  const collapsed = content.collapsed ?? []
+  const next = collapsed.includes(field)
+    ? collapsed.filter((id) => id !== field)
+    : [...collapsed, field]
+  const { collapsed: _collapsed, ...bare } = content
+  return next.length ? { ...bare, collapsed: next } : bare
+}
+
+/** A column's drawn width: a strip when collapsed, else its own width or the default one. */
 export function columnWidth(content: GanttContent, field: string) {
+  if (isCollapsed(content, field)) return COLLAPSED_WIDTH
   const widths = content.columnWidths
   return widths && Object.hasOwn(widths, field) ? widths[field] : COLUMN_WIDTH
 }
@@ -91,7 +110,7 @@ export function setValue(row: Row, field: string, text: string): Row {
 }
 
 /** Shows a field as the last column, or hides it; hiding keeps the values in the rows but
- * drops the column's width. */
+ * drops the column's width and fold. */
 export function toggleColumn(content: GanttContent, field: string): GanttContent {
   const columns = content.columns ?? []
   const shown = columns.includes(field)
@@ -100,9 +119,8 @@ export function toggleColumn(content: GanttContent, field: string): GanttContent
     : columns.length < MAX_COLUMNS
       ? [...columns, field]
       : columns
-  const { columns: _columns, ...rest } = shown
-    ? setColumnWidth(content, field, COLUMN_WIDTH)
-    : content
+  const open = shown && isCollapsed(content, field) ? toggleCollapsed(content, field) : content
+  const { columns: _columns, ...rest } = shown ? setColumnWidth(open, field, COLUMN_WIDTH) : open
   return next.length ? { ...rest, columns: next } : rest
 }
 

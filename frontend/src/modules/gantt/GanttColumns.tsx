@@ -19,16 +19,19 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   ADD_COLUMN_WIDTH,
   cellValue,
+  COLLAPSED_WIDTH,
   COLUMN_WIDTH,
   COLUMN_WIDTHS,
   columnWidth,
   MAX_COLUMNS,
   MORE_COLUMNS_WIDTH,
   fits,
+  isCollapsed,
   MAX_VALUE,
   setColumnWidth,
   setValue,
   splitOptions,
+  toggleCollapsed,
   toggleColumn,
   trackerLabel,
   trackerValues,
@@ -96,24 +99,43 @@ export function GanttColumns({
         className={cn('flex shrink-0 border-b', stickTop !== undefined && 'bg-panel sticky z-20')}
         style={{ height: HEADER, top: stickTop }}
       >
-        {shown.map((id) => (
-          <div
-            key={id}
-            title={nameOf(id)}
-            className="text-muted-foreground relative flex items-center justify-center border-r px-1.5 text-center font-medium"
-            style={{ width: columnWidth(content, id) }}
-          >
-            <span className="truncate">{nameOf(id)}</span>
-            <ColumnResizer
-              label={`Resize the ${nameOf(id)} column`}
-              width={columnWidth(content, id)}
-              min={COLUMN_WIDTHS.min}
-              max={COLUMN_WIDTHS.max}
-              onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
-              onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
-            />
-          </div>
-        ))}
+        {shown.map((id) => {
+          const folded = isCollapsed(content, id)
+          const hint = `${nameOf(id)} · ${folded ? 'Expand' : 'Collapse'}`
+          return (
+            <div
+              key={id}
+              className={cn('relative flex shrink-0 border-r', folded && 'bg-muted/40')}
+              style={{ width: columnWidth(content, id) }}
+            >
+              <button
+                type="button"
+                title={hint}
+                aria-label={hint}
+                aria-expanded={!folded}
+                className={cn(
+                  'text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center text-center font-medium',
+                  folded ? 'py-1' : 'px-1.5',
+                )}
+                onClick={() => onChange(toggleCollapsed(content, id))}
+              >
+                <span className={cn('truncate', folded && '[writing-mode:vertical-rl]')}>
+                  {nameOf(id)}
+                </span>
+              </button>
+              {!folded && (
+                <ColumnResizer
+                  label={`Resize the ${nameOf(id)} column`}
+                  width={columnWidth(content, id)}
+                  min={COLUMN_WIDTHS.min}
+                  max={COLUMN_WIDTHS.max}
+                  onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
+                  onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
+                />
+              )}
+            </div>
+          )
+        })}
         {hidden > 0 && (
           <button
             type="button"
@@ -140,6 +162,14 @@ export function GanttColumns({
           <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
             <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
               {shown.map((id) => {
+                if (isCollapsed(content, id))
+                  return (
+                    <div
+                      key={id}
+                      className="bg-muted/40 shrink-0 border-r"
+                      style={{ width: COLLAPSED_WIDTH }}
+                    />
+                  )
                 const field = fieldOf(id)
                 if (field?.kind === 'tracker') {
                   const items = trackerValues(field, taskOf?.(row))

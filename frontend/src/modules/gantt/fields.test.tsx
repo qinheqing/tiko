@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   ADD_COLUMN_WIDTH,
   cellValue,
+  COLLAPSED_WIDTH,
   COLUMN_WIDTH,
   boardColumns,
   columnsWidth,
@@ -13,6 +14,7 @@ import {
   setColumnWidth,
   setValue,
   splitOptions,
+  toggleCollapsed,
   toggleColumn,
   trackerLabel,
   trackerValues,
@@ -157,6 +159,50 @@ describe('columns', () => {
     const hidden = toggleColumn(wide, 'f7')
     expect(hidden).not.toHaveProperty('columnWidths')
     expect(hidden.columns).toEqual(['priority'])
+  })
+
+  it('collapse to a strip and open at the old width; hiding forgets the fold', () => {
+    const shown = setColumnWidth({ ...content, columns: ['priority', 'f7'] }, 'f7', 200)
+    const folded = toggleCollapsed(shown, 'f7')
+    expect(folded.collapsed).toEqual(['f7'])
+    expect(columnWidth(folded, 'f7')).toBe(COLLAPSED_WIDTH)
+    expect(columnsWidth(folded, true)).toBe(COLUMN_WIDTH + COLLAPSED_WIDTH + ADD_COLUMN_WIDTH + 1)
+    expect(columnWidth(toggleCollapsed(folded, 'f7'), 'f7')).toBe(200)
+    expect(toggleCollapsed(folded, 'f7')).not.toHaveProperty('collapsed')
+    expect(toggleColumn(folded, 'f7')).not.toHaveProperty('collapsed')
+  })
+
+  it('collapse by clicking the header, no grip while folded', () => {
+    const changes: GanttContent[] = []
+    const qtr = { id: 'qtr', name: 'Quarter', archived: false, type: 'text', options: [] }
+    const draw = (shown: GanttContent) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <ReactFlowProvider>
+          <GanttColumns
+            content={shown}
+            shown={shown.columns ?? []}
+            hidden={0}
+            rows={[]}
+            view={new RowView()}
+            pinned={[]}
+            fields={[{ ...qtr, kind: 'own' as const }]}
+            rowHeight={34}
+            lane={0}
+            onChange={(next) => changes.push(next)}
+            drag={() => {}}
+            onRow={() => {}}
+          />
+        </ReactFlowProvider>
+      </QueryClientProvider>
+    )
+    const open = { ...content, columns: ['qtr'] }
+    const { rerender } = render(draw(open))
+    fireEvent.click(screen.getByRole('button', { name: 'Quarter · Collapse' }))
+    expect(changes.at(-1)?.collapsed).toEqual(['qtr'])
+    rerender(draw(changes.at(-1)!))
+    expect(screen.queryByRole('separator')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Quarter · Expand' }))
+    expect(changes.at(-1)).not.toHaveProperty('collapsed')
   })
 
   it('resize by dragging the header edge and reset on a double click', () => {
@@ -313,7 +359,7 @@ describe('tracker fields', () => {
         </ReactFlowProvider>
       </QueryClientProvider>,
     )
-    expect(screen.getAllByTitle('Unknown')).toHaveLength(1)
+    expect(screen.getAllByTitle('Unknown · Collapse')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '2 more columns · Expand' }))
     expect(onMore).toHaveBeenCalledOnce()
   })
