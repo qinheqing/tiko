@@ -85,7 +85,7 @@ function PlainForm({ onAdd }: { onAdd: (title: string) => void }) {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <label htmlFor="plain-task" className="text-muted-foreground text-[13px]">
+      <label htmlFor="plain-task" className="sr-only">
         Title
       </label>
       <Input
