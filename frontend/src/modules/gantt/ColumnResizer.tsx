@@ -56,8 +56,9 @@ export function ColumnResizer({
       onPointerUp={stop}
       onPointerCancel={stop}
       onDoubleClick={onReset}
-      // A wide grip, so the edge is easy to catch; only its middle line lights up.
-      className="hover:after:bg-primary/40 active:after:bg-primary focus-visible:after:bg-primary absolute inset-y-0 -right-2 z-20 w-4 cursor-col-resize outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2"
+      // A wide grip inside its own column, so the edge is easy to catch without covering the
+      // next header; only the line on the edge lights up.
+      className="hover:after:bg-primary/40 active:after:bg-primary focus-visible:after:bg-primary absolute inset-y-0 right-0 z-20 w-3 cursor-col-resize outline-none after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-1 after:translate-x-1/2"
     />
   )
 }

@@ -201,6 +201,7 @@ describe('columns', () => {
     expect(changes.at(-1)?.collapsed).toEqual(['qtr'])
     rerender(draw(changes.at(-1)!))
     expect(screen.queryByRole('separator')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Quarter · Expand' }))
     fireEvent.click(screen.getByRole('button', { name: 'Quarter · Expand' }))
     expect(changes.at(-1)).not.toHaveProperty('collapsed')
   })

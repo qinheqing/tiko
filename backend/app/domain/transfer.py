@@ -293,7 +293,7 @@ def _remap_planning(
                 for key, values in content["filters"].items()
             }
         if content.get("collapsed"):
-            content["collapsed"] = [fields.get(f, f) for f in content["collapsed"]]
+            content["collapsed"] = _distinct(fields.get(f, f) for f in content["collapsed"])
         if content.get("columnWidths"):
             widths = content["columnWidths"]
             content["columnWidths"] = {fields.get(k, k): v for k, v in widths.items()}

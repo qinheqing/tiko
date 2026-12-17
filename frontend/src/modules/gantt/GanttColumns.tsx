@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import {
   addField,
   addTrackerField,
@@ -93,8 +93,22 @@ export function GanttColumns({
   const fieldOf = (id: string) => fields.find((f) => f.id === id)
   const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
   const more = hidden === 1 ? '1 more column' : `${hidden} more columns`
+  const root = useRef<HTMLDivElement>(null)
+  // Folding swaps the button for another one; a keyboard user keeps focus on the column.
+  const refocus = useRef<string | null>(null)
+  useEffect(() => {
+    const id = refocus.current
+    if (!id) return
+    refocus.current = null
+    root.current?.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"]`)?.focus()
+  })
+  const fold = (id: string, event: MouseEvent) => {
+    // A mouse click leaves focus to the board, which listens for its keys.
+    if (event.detail === 0) refocus.current = id
+    onChange(toggleCollapsed(content, id))
+  }
   return (
-    <div data-gantt-columns className="relative flex shrink-0 flex-col border-r">
+    <div ref={root} data-gantt-columns className="relative flex shrink-0 flex-col border-r">
       <div
         className={cn('flex shrink-0 border-b', stickTop !== undefined && 'bg-panel sticky z-20')}
         style={{ height: HEADER, top: stickTop }}
@@ -115,8 +129,9 @@ export function GanttColumns({
                 title={hint}
                 aria-label={hint}
                 aria-expanded
+                data-fold={id}
                 className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center px-1.5 text-center font-medium"
-                onClick={() => onChange(toggleCollapsed(content, id))}
+                onClick={(event) => fold(id, event)}
               >
                 <span className="truncate">{nameOf(id)}</span>
               </button>
@@ -203,9 +218,10 @@ export function GanttColumns({
             title={hint}
             aria-label={hint}
             aria-expanded={false}
+            data-fold={id}
             className="bg-panel text-muted-foreground hover:text-foreground absolute inset-y-0 z-30 border-r font-medium"
             style={{ left, width: COLLAPSED_WIDTH }}
-            onClick={() => onChange(toggleCollapsed(content, id))}
+            onClick={(event) => fold(id, event)}
           >
             <span className="bg-muted/40 hover:bg-accent flex size-full justify-center pt-2">
               <span
