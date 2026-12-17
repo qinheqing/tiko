@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import {
   addField,
   addTrackerField,
@@ -19,16 +19,19 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   ADD_COLUMN_WIDTH,
   cellValue,
+  COLLAPSED_WIDTH,
   COLUMN_WIDTH,
   COLUMN_WIDTHS,
   columnWidth,
   MAX_COLUMNS,
   MORE_COLUMNS_WIDTH,
   fits,
+  isCollapsed,
   MAX_VALUE,
   setColumnWidth,
   setValue,
   splitOptions,
+  toggleCollapsed,
   toggleColumn,
   trackerLabel,
   trackerValues,
@@ -90,30 +93,59 @@ export function GanttColumns({
   const fieldOf = (id: string) => fields.find((f) => f.id === id)
   const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
   const more = hidden === 1 ? '1 more column' : `${hidden} more columns`
+  const root = useRef<HTMLDivElement>(null)
+  // Folding swaps the button for another one; a keyboard user keeps focus on the column.
+  const refocus = useRef<string | null>(null)
+  useEffect(() => {
+    const id = refocus.current
+    if (!id) return
+    refocus.current = null
+    root.current?.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"]`)?.focus()
+  })
+  const fold = (id: string, event: MouseEvent) => {
+    // A mouse click leaves focus to the board, which listens for its keys.
+    if (event.detail === 0) refocus.current = id
+    onChange(toggleCollapsed(content, id))
+  }
   return (
-    <div data-gantt-columns className="flex shrink-0 flex-col border-r">
+    <div ref={root} data-gantt-columns className="relative flex shrink-0 flex-col border-r">
       <div
         className={cn('flex shrink-0 border-b', stickTop !== undefined && 'bg-panel sticky z-20')}
         style={{ height: HEADER, top: stickTop }}
       >
-        {shown.map((id) => (
-          <div
-            key={id}
-            title={nameOf(id)}
-            className="text-muted-foreground relative flex items-center justify-center border-r px-1.5 text-center font-medium"
-            style={{ width: columnWidth(content, id) }}
-          >
-            <span className="truncate">{nameOf(id)}</span>
-            <ColumnResizer
-              label={`Resize the ${nameOf(id)} column`}
-              width={columnWidth(content, id)}
-              min={COLUMN_WIDTHS.min}
-              max={COLUMN_WIDTHS.max}
-              onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
-              onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
-            />
-          </div>
-        ))}
+        {shown.map((id) => {
+          // A collapsed column is a spacer here; its strip is drawn over the whole block below.
+          if (isCollapsed(content, id))
+            return <div key={id} className="shrink-0" style={{ width: COLLAPSED_WIDTH }} />
+          const hint = `${nameOf(id)} · Collapse`
+          return (
+            <div
+              key={id}
+              className="relative flex shrink-0 border-r"
+              style={{ width: columnWidth(content, id) }}
+            >
+              <button
+                type="button"
+                title={hint}
+                aria-label={hint}
+                aria-expanded
+                data-fold={id}
+                className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center px-1.5 text-center font-medium"
+                onClick={(event) => fold(id, event)}
+              >
+                <span className="truncate">{nameOf(id)}</span>
+              </button>
+              <ColumnResizer
+                label={`Resize the ${nameOf(id)} column`}
+                width={columnWidth(content, id)}
+                min={COLUMN_WIDTHS.min}
+                max={COLUMN_WIDTHS.max}
+                onWidth={(width) => drag((plan) => setColumnWidth(plan, id, width))}
+                onReset={() => onChange(setColumnWidth(content, id, COLUMN_WIDTH))}
+              />
+            </div>
+          )
+        })}
         {hidden > 0 && (
           <button
             type="button"
@@ -140,6 +172,8 @@ export function GanttColumns({
           <Shift key={row.id} id={row.id} selected={selected?.has(row.id)}>
             <div className="flex shrink-0 border-b border-border/60" style={{ height: rowHeight }}>
               {shown.map((id) => {
+                if (isCollapsed(content, id))
+                  return <div key={id} className="shrink-0" style={{ width: COLLAPSED_WIDTH }} />
                 const field = fieldOf(id)
                 if (field?.kind === 'tracker') {
                   const items = trackerValues(field, taskOf?.(row))
@@ -173,6 +207,33 @@ export function GanttColumns({
           </Shift>
         )}
       />
+      {shown.map((id, i) => {
+        if (!isCollapsed(content, id)) return null
+        const left = shown.slice(0, i).reduce((sum, c) => sum + columnWidth(content, c), 0)
+        const hint = `${nameOf(id)} · Expand`
+        return (
+          <button
+            key={id}
+            type="button"
+            title={hint}
+            aria-label={hint}
+            aria-expanded={false}
+            data-fold={id}
+            className="bg-panel text-muted-foreground hover:text-foreground absolute inset-y-0 z-30 border-r font-medium"
+            style={{ left, width: COLLAPSED_WIDTH }}
+            onClick={(event) => fold(id, event)}
+          >
+            <span className="bg-muted/40 hover:bg-accent flex size-full justify-center pt-2">
+              <span
+                className="sticky h-fit whitespace-nowrap [writing-mode:vertical-rl]"
+                style={{ top: (stickTop ?? 0) + 8 }}
+              >
+                {nameOf(id)}
+              </span>
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

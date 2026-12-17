@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Fold Gantt columns you do not need right now: click a column's name to turn it into a thin strip, and click the strip to bring it back at the same width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
+
+### Changed
+
+- Column edges in a Gantt are easier to grab for resizing, both the task column and the field columns.
+
 ### Fixed
 
 - A Gantt's Add for a plain task drops the extra Title heading above its field.

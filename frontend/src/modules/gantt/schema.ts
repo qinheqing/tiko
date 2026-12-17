@@ -46,6 +46,8 @@ export const ganttSchema = z.object({
   columns: z.array(z.string()).optional(),
   // By field id; a column without one is COLUMN_WIDTH wide.
   columnWidths: z.record(z.string(), z.number()).optional(),
+  // Field ids of columns folded to a COLLAPSED_WIDTH strip with only the name.
+  collapsed: z.array(z.string()).optional(),
   filters: z.record(z.string(), z.array(z.string())).optional(),
   workingDays: z.boolean().optional(),
   // By tracker and lowercased task type, `jira:hypothesis`: what adding such a task brings

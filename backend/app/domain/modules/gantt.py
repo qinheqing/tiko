@@ -149,6 +149,8 @@ class GanttContent(_Strict):
     columnWidths: (  # noqa: N815 - mirrors the frontend
         dict[FieldId, Annotated[int, Field(ge=MIN_COLUMN_WIDTH, le=MAX_COLUMN_WIDTH)]] | None
     ) = Field(default=None, max_length=MAX_COLUMNS)
+    # Field ids of columns folded to a narrow strip; absent means none.
+    collapsed: list[FieldId] | None = Field(default=None, max_length=MAX_COLUMNS)
     # Field id or "person" to the values a row must match; a key with no values is not kept.
     filters: (
         dict[FieldId, Annotated[list[Value], Field(min_length=1, max_length=MAX_FILTER_VALUES)]]
@@ -168,6 +170,7 @@ class GanttContent(_Strict):
         _unique("stage", [stage.id for row in self.rows for stage in row.stages or []])
         _unique("link", [link.id for link in self.links])
         _unique("column", self.columns or [])
+        _unique("collapsed column", self.collapsed or [])
         _check_tree(self.rows)
         # A leaf's own dates are what links and Planning off draw, so they follow its stages.
         # A parent's stretch past its children, so its hidden stages are left as they were.
