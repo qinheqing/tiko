@@ -22,7 +22,11 @@ function task(key: string) {
   }
 }
 
-function show(linear: 'set' | 'none', found: { total: number | null; more: boolean }) {
+function show(
+  linear: 'set' | 'none',
+  found: { total: number | null; more: boolean },
+  listBelow?: boolean,
+) {
   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
     if (url === '/api/me/tracker') {
       return Response.json({
@@ -40,7 +44,7 @@ function show(linear: 'set' | 'none', found: { total: number | null; more: boole
   const onAdd = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CardSources onAdd={onAdd} onDone={vi.fn()} />
+      <CardSources onAdd={onAdd} onDone={vi.fn()} listBelow={listBelow} />
     </QueryClientProvider>,
   )
   return { fetchMock, onAdd }
@@ -87,3 +91,17 @@ test('no Linear tab without a Linear key', async () => {
   await screen.findByLabelText('Issue keys, links or JQL')
   expect(screen.queryByRole('radio', { name: 'Linear' })).toBeNull()
 })
+
+test.each([
+  [false, 'below'],
+  [true, 'above'],
+])(
+  'with the list below the field: %s, the tabs sit %s the field, out of its way',
+  async (below, where) => {
+    show('set', { total: 2, more: false }, below)
+    const tabs = await screen.findByRole('radio', { name: 'Linear' })
+    const field = screen.getByLabelText('Issue keys, links or JQL')
+    const following = tabs.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(following ? 'above' : 'below').toBe(where)
+  },
+)

@@ -2171,9 +2171,6 @@
                   "xml",
                   "yaml"
                 ]
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Language"
@@ -2182,9 +2179,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Collapsed"
@@ -2193,9 +2187,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Numbered"
@@ -2210,9 +2201,6 @@
                 },
                 "type": "array",
                 "maxItems": 500
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Marked"
@@ -2221,9 +2209,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Bold"
@@ -2237,9 +2222,6 @@
                   "medium",
                   "large"
                 ]
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Size"
@@ -2251,9 +2233,6 @@
                 "multipleOf": 5.0,
                 "maximum": 100.0,
                 "minimum": 10.0
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Opacity"
@@ -2264,9 +2243,6 @@
                 "type": "number",
                 "maximum": 100000.0,
                 "minimum": -100000.0
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Rotation"
@@ -2279,9 +2255,6 @@
                   1.5,
                   3
                 ]
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Stroke"
@@ -2290,9 +2263,6 @@
             "anyOf": [
               {
                 "type": "boolean"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Dash"
@@ -2302,9 +2272,6 @@
               {
                 "type": "string",
                 "maxLength": 500
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Note"
@@ -2314,9 +2281,6 @@
               {
                 "type": "string",
                 "format": "date-time"
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "At"
@@ -2360,9 +2324,6 @@
                 "type": "number",
                 "maximum": 1000000.0,
                 "minimum": -1000000.0
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "X"
@@ -2373,9 +2334,6 @@
                 "type": "number",
                 "maximum": 1000000.0,
                 "minimum": -1000000.0
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Y"
@@ -2386,9 +2344,6 @@
                 "type": "number",
                 "maximum": 20000.0,
                 "minimum": 1.0
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "W"
@@ -2399,9 +2354,6 @@
                 "type": "number",
                 "maximum": 20000.0,
                 "minimum": 1.0
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "H"
@@ -2480,9 +2432,6 @@
               {
                 "type": "string",
                 "maxLength": 500
-              },
-              {
-                "type": "null"
               }
             ],
             "title": "Label"

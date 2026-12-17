@@ -251,36 +251,42 @@ export function CardSources({
     ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV'] as [CardTab, string]] : []),
   ]
   if (tabs.length === 1) return <AddCardForm onAdd={onAdd} onDone={onDone} listBelow={listBelow} />
+  const picker = (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      value={tab}
+      onValueChange={(value) => value && setTab(value as CardTab)}
+      aria-label="Add cards from"
+    >
+      {tabs.map(([value, label]) => (
+        <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
+          {label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+  const form =
+    tab === 'caldav' ? (
+      <CalDavPicker onAdd={onAdd} onDone={onDone} />
+    ) : tab === 'linear' ? (
+      <AddCardForm
+        key="linear"
+        onAdd={onAdd}
+        onDone={onDone}
+        source="linear"
+        placeholder="team = ENG AND cycle in openSprints()"
+        listBelow={listBelow}
+      />
+    ) : (
+      <AddCardForm key="keys" onAdd={onAdd} onDone={onDone} listBelow={listBelow} />
+    )
   return (
     <div className="flex flex-col gap-2">
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
-        value={tab}
-        onValueChange={(value) => value && setTab(value as CardTab)}
-        aria-label="Add cards from"
-      >
-        {tabs.map(([value, label]) => (
-          <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
-            {label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      {tab === 'caldav' ? (
-        <CalDavPicker onAdd={onAdd} onDone={onDone} />
-      ) : tab === 'linear' ? (
-        <AddCardForm
-          key="linear"
-          onAdd={onAdd}
-          onDone={onDone}
-          source="linear"
-          placeholder="team = ENG AND cycle in openSprints()"
-          listBelow={listBelow}
-        />
-      ) : (
-        <AddCardForm key="keys" onAdd={onAdd} onDone={onDone} listBelow={listBelow} />
-      )}
+      {/* A list that opens above the field would cover tabs placed there (#427). */}
+      {listBelow ? picker : form}
+      {listBelow ? form : picker}
     </div>
   )
 }

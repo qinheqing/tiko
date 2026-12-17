@@ -82,7 +82,7 @@ export function ImportPeople() {
         Import…
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Import people</DialogTitle>
             <DialogDescription>
@@ -97,7 +97,7 @@ export function ImportPeople() {
             value={text}
             onChange={(event) => edit(event.target.value)}
             rows={7}
-            className="font-mono text-[12px]"
+            className="max-h-48 font-mono text-[12px]"
           />
           <div className="flex items-center justify-between gap-2">
             <label className="text-[13px] underline-offset-2 hover:underline">

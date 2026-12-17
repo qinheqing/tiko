@@ -185,8 +185,19 @@ class NewElement(_Styled):
         return self
 
 
+_NOT_NULL = ("x", "y", "w", "h", "note", "at", "label", *_STYLE_FIELDS, *_CODE)
+
+
+def _not_nullable(schema: dict[str, Any]) -> None:
+    """The schema says what `_together` accepts: these fields can be left out, never null."""
+    for name in _NOT_NULL:
+        field = schema["properties"][name]
+        field.pop("default", None)
+        field["anyOf"] = [part for part in field["anyOf"] if part != {"type": "null"}]
+
+
 class Change(_Styled):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_not_nullable)
 
     # A reminder's own fields; `repeat` null makes it go off once.
     note: str | None = Field(default=None, max_length=500)
@@ -213,7 +224,7 @@ class Change(_Styled):
     def _together(self) -> "Change":
         if (self.x is None) != (self.y is None):
             raise ValueError("give x and y together, or neither")
-        for name in ("x", "y", "w", "h", "note", "at", "label", *_STYLE_FIELDS, *_CODE):
+        for name in _NOT_NULL:
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null; leave it out to keep it")
         return self

@@ -14,6 +14,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A Gantt's Add for a plain task drops the extra Title heading above its field.
+- In the card tool on a board, the recent inputs list no longer covers the Keys and queries, Linear and CalDAV tabs: the tabs now sit under the field.
+- Import people stays on screen with a long pasted table: the table scrolls inside its box and Check stays in reach.
+- A new reset password or invite link now comes into view with the link selected, instead of appearing above a long list out of sight.
+- The REST API schema no longer marks element change fields as nullable when the server refuses `null` for them, so a client built from it sends valid requests.
+- Importing a board whose Gantt is near its size limit no longer fails with a server error: tiko says the Gantt grows too large once its people and stages are matched.
+- The query box no longer suggests the same function twice, such as `openSprints()` for a Linear cycle.
+- On a live board, a change someone else made to an arrow or an element is no longer overwritten by the value it had a moment before.
 - Gantt columns no longer spill past the Gantt on the board. Columns that do not fit leave the timeline in view and wait behind a +N button that opens the expanded view, where every column shows. In the expanded view, columns wider than the window now scroll sideways with the timeline instead of covering it.
 
 ## [2026.12.1] - 2026-12-14

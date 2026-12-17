@@ -127,7 +127,7 @@ export function useLiveBoard(
       frame = requestAnimationFrame(() => {
         frame = 0
         const before = new Map(latest.current.map((node) => [node.id, node]))
-        const moved = live.pullNodes(latest.current).filter((node) => {
+        const moved = live.pullNodes(latest.current, false).filter((node) => {
           const was = before.get(node.id)
           return (
             was !== undefined &&
