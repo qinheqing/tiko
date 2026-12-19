@@ -1,0 +1,60 @@
+---
+title: '2026.12.2'
+description: See what is stuck in a plan before the dates slip, run a sync over only what needs it, and sort and fold a big Gantt your own way.
+date: '2026-12-19'
+cover: /casts/gantt-flags.jpg
+prev: false
+next: false
+---
+
+import Feature from '../../../components/Feature.astro'
+
+## ✨ New
+
+<Feature area="Gantt" title="Risks and blockers" href="/gantt/stages/#stages" video="/casts/gantt-flags.mp4" poster="/casts/gantt-flags.jpg">
+  Mark a stage as a risk or a blocker and write why, so trouble shows on the plan before the dates slip. The stage gets an amber or red ring, the reason is a hover away, and every group above it shows the mark, so even a folded plan tells you where to look.
+</Feature>
+
+<Feature area="Gantt" title="Filter by plan status" href="/gantt/columns-and-filters/#filters-and-views" video="/casts/gantt-status.mp4" poster="/casts/gantt-status.jpg">
+  Run a sync over only what needs talking about: blockers, risks, overdue work, done or not done. It works with your other filters and saves as a view, so the team opens the same list every week.
+</Feature>
+
+<Feature area="Gantt" title="Sort by columns" href="/gantt/columns-and-filters/#columns" video="/casts/gantt-sort.mp4" poster="/casts/gantt-sort.jpg">
+  See which work lands last or what one team owns without scrolling the whole plan: sort by any column, by name or by dates, up to three keys at once. The sort is yours alone and keeps each task under its parent; clear it and the order your team arranged comes back.
+</Feature>
+
+<Feature area="Gantt" title="Fold columns" href="/gantt/columns-and-filters/#columns" video="/casts/gantt-fold.mp4" poster="/casts/gantt-fold.jpg">
+  Give the timeline more room when a column is not needed right now. A folded column turns into a thin strip and comes back at the same width.
+</Feature>
+
+<Feature area="Gantt" title="Fit to the plan" href="/gantt/#plan-tasks" video="/casts/gantt-fit.mp4" poster="/casts/gantt-fit.jpg">
+  A plan that grew past its dates comes back into view in one click: Fit to the plan picks the dates and the scale so every bar, stage and milestone fits.
+</Feature>
+
+## 💎 Improvements
+
+- **Sharing:** People who view a shared board see a Gantt bar's dates, people and notes on hover, including why a stage is at risk or blocked.
+- **Board:** Reactions sit under a card or a sticky as small tabs, so they no longer cover its key, status or text.
+- **Board:** The cursor stays a calm arrow over the board, as in other whiteboards; the hand shows only with the hand tool and while you drag.
+- **Board:** A second click on a card closes its mini-card, and its button reads **Open** for every tracker.
+- **Gantt:** Column edges are easier to grab when you resize columns.
+- **Settings:** Everyone who can add people to Planning can import them from a table; archiving the people missing from it stays with an admin.
+- **Timers:** AI assistants can tick a reminder done, or bring it back.
+
+## 🐞 Fixes
+
+- **Gantt:** Fixed viewers being unable to expand and collapse rows; their fold is their own and the board stays as its editors left it.
+- **Gantt:** Fixed columns spilling past the Gantt on the board: columns that do not fit wait behind a +N button that opens the full view.
+- **Gantt:** Fixed the extra Title heading in Add for a plain task.
+- **Board:** Fixed a change someone else made to an arrow or an element being overwritten a moment later on a live board.
+- **Board:** Fixed the recent inputs list covering the Keys and queries, Linear and CalDAV tabs in the card tool.
+- **Board:** Fixed a server error when importing a board whose Gantt is near its size limit; tiko now says the Gantt would grow too large.
+- **Trackers:** Fixed the query box suggesting the same function twice, such as `openSprints()` for a Linear cycle.
+- **Settings:** Fixed Import people running off the screen with a long table, and a new reset or invite link appearing out of sight.
+
+<details>
+<summary>🔧 Under the hood</summary>
+
+- **Server:** The API v1 schema no longer marks change fields as nullable when the server refuses `null`, so clients built from it send valid requests.
+
+</details>
