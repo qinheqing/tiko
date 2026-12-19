@@ -273,7 +273,13 @@ export function GanttModule({
       : edited
   const fold = (next: GanttContent) => {
     if (!readOnly) return onChange(next)
-    setOwnFold(Object.fromEntries(next.rows.map((r) => [r.id, Boolean(r.collapsed)])))
+    // Only the rows they changed: an editor's later fold of any other row still reaches them.
+    const shown = new Map(content.rows.map((r) => [r.id, Boolean(r.collapsed)]))
+    const changed = next.rows.filter((r) => shown.get(r.id) !== Boolean(r.collapsed))
+    setOwnFold((prev) => ({
+      ...prev,
+      ...Object.fromEntries(changed.map((r) => [r.id, Boolean(r.collapsed)])),
+    }))
     return true
   }
   const drag = (edit: Edit) => {

@@ -93,11 +93,12 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
           </Button>
         )}
       </div>
-      {/* A viewer sees the module but cannot click into it to change it. */}
+      {/* A viewer sees the module but cannot click into it to change it. Their own fold may open
+          rows the block was not sized for, and they cannot resize it: the block clips them. */}
       <div
         className={cn(
           'nodrag nopan relative min-h-0 flex-1 cursor-default',
-          readOnly && 'pointer-events-none',
+          readOnly && 'pointer-events-none overflow-hidden',
         )}
       >
         {view && def ? (
