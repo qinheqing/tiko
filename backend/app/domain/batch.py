@@ -185,7 +185,7 @@ class NewElement(_Styled):
         return self
 
 
-_NOT_NULL = ("x", "y", "w", "h", "note", "at", "label", *_STYLE_FIELDS, *_CODE)
+_NOT_NULL = ("x", "y", "w", "h", "note", "at", "done", "label", *_STYLE_FIELDS, *_CODE)
 
 
 def _not_nullable(schema: dict[str, Any]) -> None:
@@ -203,6 +203,8 @@ class Change(_Styled):
     note: str | None = Field(default=None, max_length=500)
     at: AwareDatetime | None = None
     repeat: Repeat | None = None
+    # Ticks a reminder done, or brings a done one back.
+    done: bool | None = None
     # A reminder: the element it moves to sit on; null frees it where it stands.
     on: str | None = Field(default=None, max_length=100)
 
@@ -606,7 +608,7 @@ class _Plan:
         return {**node, "data": data}
 
     def _retime(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
-        wanted = given & {"note", "at", "repeat"}
+        wanted = given & {"note", "at", "repeat", "done"}
         if not wanted:
             return node
         if node["type"] != "timer":
@@ -625,6 +627,17 @@ class _Plan:
                 raise ValidationFailed(f"{change.id}: a status reminder does not repeat")
             data.pop("repeat", None)
             data |= {"repeat": change.repeat} if change.repeat else {}
+        if change.done is not None:
+            # A repeating one moves on to its next time in the person's own calendar, which
+            # only their browser knows.
+            if change.done and data.get("repeat") and not data.get("watch"):
+                raise ValidationFailed(
+                    f"{change.id}: a repeating reminder is not ticked done; give it a new `at`, "
+                    "or `repeat: null` first"
+                )
+            data.pop("snoozedUntil", None)
+            data.pop("done", None)
+            data |= {"done": True} if change.done else {}
         return {**node, "data": data}
 
     def _resize(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
