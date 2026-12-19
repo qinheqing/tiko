@@ -9,10 +9,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - AI agents tick reminders done, or bring one back, through MCP and API v1. See [Reminders](https://docs.tiko.run/api/#reminders).
 - **Fit to the plan** under a Gantt's **Dates** sets its dates and scale so every bar, stage and milestone is in view.
 - Fold Gantt columns you do not need right now: click a column's name to turn it into a thin strip, and click the strip to bring it back at the same width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
+- See what is stuck before the dates slip: mark a Gantt stage as a risk or a blocker and write why. The stage gets a coloured ring, the reason is a hover away, and its row and every group above it show the mark, so a folded plan still tells. AI agents set and clear flags too. See [Stages](https://docs.tiko.run/gantt/stages/#stages).
+- Run a sync over only what needs it: filter a Gantt by plan status, such as blockers, risks or overdue tasks, together with any other filter, and save it as a view. See [Filters and views](https://docs.tiko.run/gantt/columns-and-filters/#filters-and-views).
 - Sort a Gantt by its columns: by a field, by name or by dates, with up to three keys. The sort is yours alone and keeps each task under its parent; clear it and the rows come back in the order your team arranged. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
 
 ### Changed
 
+- People who view a shared board see a Gantt bar's dates, people and notes on hover, as editors do, a stage's risk or blocker reason included.
 - Reactions hang under a card or a sticky as small tabs joined to its edge, so they no longer cover the key, the status or the text. Your own reaction is tinted, not see-through.
 - The cursor stays an arrow over the board and its elements, as in other whiteboards, instead of flickering between a pointing hand, an open hand and the arrow. The hand shows with the hand tool and while you drag.
 - A second click on a card closes its mini-card, and the mini-card's button reads **Open**, so it fits next to **Collapse card** for every tracker.

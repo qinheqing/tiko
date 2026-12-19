@@ -70,6 +70,8 @@ export type ModuleDef<C> = {
     at: XYPosition,
     width: number,
     planning: PlanningState,
+    /** The board's tasks by `taskRef`, so filters that read them place the card as drawn. */
+    tasks?: Record<string, Task>,
   ) => C | null
   /** Texts inside the content that board search finds; a jump goes to the module. */
   searchable?: (content: C) => ModuleText[]

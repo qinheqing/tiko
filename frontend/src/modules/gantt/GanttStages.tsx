@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2, Users } from 'lucide-react'
+import { OctagonAlert, Plus, TriangleAlert, Trash2, Users } from 'lucide-react'
 import {
   Fragment,
   useEffect,
@@ -17,6 +17,9 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DatesTip } from '@/modules/gantt/GanttBar'
 import { tickStage } from '@/modules/gantt/done'
+import { MAX_REASON } from '@/modules/gantt/schema'
+import { FLAG_RING, flagOf, flagStage, openFlag, type FlagKind } from '@/modules/gantt/flags'
+import { useReadOnly } from '@/canvas/readonly'
 import { GUESS_EDGE, GUESS_FADE, type Guess } from '@/modules/gantt/follow'
 import type { Row } from '@/modules/gantt/rows'
 import { StagePeople, stagePeople, type Named } from '@/modules/gantt/StagePeople'
@@ -69,6 +72,8 @@ type Props = {
   /** A done leaf: its bars are hatched and struck through. */
   done?: boolean
   onRow: (row: Row) => void
+  /** A change that is not a drag: kept at once, never held as a drag's draft. */
+  onCommit: (row: Row) => void
 }
 
 // A click without a drag adds one week: 7 days, or 5 with working days only.
@@ -102,6 +107,7 @@ export function GanttStages({
   notes,
   done,
   onRow,
+  onCommit,
 }: Props) {
   const getZoom = useZoom()
   const [open, setOpen] = useState<string | null>(null)
@@ -185,6 +191,7 @@ export function GanttStages({
           open={open === stage.id}
           onOpen={(next) => setOpen(next ? stage.id : null)}
           onRow={onRow}
+          onCommit={onCommit}
           onReopen={setOpen}
         />
       ))}
@@ -220,6 +227,7 @@ type BarProps = {
   open: boolean
   onOpen: (open: boolean) => void
   onRow: (row: Row) => void
+  onCommit: (row: Row) => void
   /** Keeps the popover on a stage whose id changed, as the bare bar's does on its first type. */
   onReopen: (id: string) => void
 }
@@ -239,9 +247,11 @@ function StageBar({
   open,
   onOpen,
   onRow,
+  onCommit,
   onReopen,
 }: BarProps) {
   const getZoom = useZoom()
+  const readOnly = useReadOnly()
   const drag = useRef<{
     x: number
     zoom: number
@@ -269,6 +279,7 @@ function StageBar({
   const finished = Boolean(done || stage.done)
   // Work that is over raises no time off warning.
   const away = finished ? [] : awayDuring(span, stage.people, people).map(awayLine)
+  const flag = openFlag(stage, Boolean(done))
   // Names that do not fit turn into a people button; the hidden copy says how wide they are,
   // once per text, since reading a width lays out the page and rows come and go as it scrolls.
   const textKey = `${below ? 1 : 0}|${name}|${names}`
@@ -288,7 +299,8 @@ function StageBar({
   if (!box) return null
 
   const start = (grip: Grip) => (event: PointerEvent) => {
-    if (event.button !== 0) return
+    // A viewer only hovers for the tooltip.
+    if (readOnly || event.button !== 0) return
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = {
@@ -326,6 +338,7 @@ function StageBar({
   const handlers = { onPointerMove: move, onPointerUp: stop, onPointerCancel: stop }
   // Only the bar itself: the people button inside keeps its own keys.
   const key = (event: KeyboardEvent) => {
+    if (readOnly) return
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
     // Space would scroll or pan the canvas, Enter would select the node.
     event.preventDefault()
@@ -344,10 +357,16 @@ function StageBar({
             ref={bar}
             role="button"
             tabIndex={0}
-            aria-haspopup="dialog"
-            aria-expanded={open}
+            aria-haspopup={readOnly ? undefined : 'dialog'}
+            aria-expanded={readOnly ? undefined : open}
             aria-label={`${name} stage of ${row.title || row.key || 'row'}`}
-            aria-description={formatSpan(span, days)}
+            aria-description={[
+              formatSpan(span, days),
+              flag &&
+                `${flag.kind === 'blocker' ? 'Blocker' : 'Risk'}${flag.reason ? `: ${flag.reason}` : ''}`,
+            ]
+              .filter(Boolean)
+              .join('. ')}
             onPointerDown={start('move')}
             onKeyDown={key}
             {...handlers}
@@ -358,6 +377,8 @@ function StageBar({
               finished && 'done-hatch',
               box.clippedStart && 'rounded-l-none',
               box.clippedEnd && 'rounded-r-none',
+              // The module is closed to a viewer's pointer; the bar opens for its tooltip only.
+              readOnly && 'pointer-events-auto cursor-default active:cursor-default',
             )}
             data-guess={guess}
             data-done={finished || undefined}
@@ -366,9 +387,17 @@ function StageBar({
               width: Math.max(box.width, 4),
               ...(guess && GUESS_FADE[guess]),
               ...(type && stageColors(type.hue)),
-              // Over the type's own inset ring, so the warning wins.
-              ...(away.length > 0 && { boxShadow: 'inset 0 0 0 2px var(--destructive)' }),
+              boxShadow: [
+                // Over the type's own inset ring, so the warning wins.
+                away.length > 0
+                  ? 'inset 0 0 0 2px var(--destructive)'
+                  : type && stageColors(type.hue).boxShadow,
+                flag && FLAG_RING[flag.kind],
+              ]
+                .filter(Boolean)
+                .join(', '),
             }}
+            data-flag={flag?.kind}
           >
             {away.length > 0 && <AwayMark />}
             <span className="truncate">
@@ -377,16 +406,22 @@ function StageBar({
             </span>
             {/* Inside the bar's button: pointer only, the stage popover lists the same people. */}
             {!below && crowded && (
-              <PeopleButton named={named} stage={name} className="ml-auto" inBar />
+              <PeopleButton
+                named={named}
+                stage={name}
+                // A viewer's bar opens for its tooltip only, not for clicks.
+                className={cn('ml-auto', readOnly && 'pointer-events-none')}
+                inBar
+              />
             )}
-            {!box.clippedStart && (
+            {!readOnly && !box.clippedStart && (
               <span
                 aria-hidden
                 onPointerDown={start('start')}
                 className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize"
               />
             )}
-            {!box.clippedEnd && (
+            {!readOnly && !box.clippedEnd && (
               <span
                 aria-hidden
                 onPointerDown={start('end')}
@@ -423,7 +458,15 @@ function StageBar({
           span={span}
           axis={axis}
           note={`${names ? `${name} · ${names}` : name} · ${label}`}
-          warnings={[...away, ...(notes ?? [])]}
+          warnings={[
+            ...(flag
+              ? [
+                  `${flag.kind === 'blocker' ? 'Blocker' : 'Risk'}${flag.reason ? `: ${flag.reason}` : ''}`,
+                ]
+              : []),
+            ...away,
+            ...(notes ?? []),
+          ]}
           shown={dragging}
           left={box.left}
           right={box.left + box.width}
@@ -456,6 +499,11 @@ function StageBar({
             assignees={assignees}
             away={away}
             onDone={stage.id === BARE ? undefined : (next) => onRow(tickStage(row, stage.id, next))}
+            onFlag={
+              stage.id === BARE || readOnly
+                ? undefined
+                : (kind, reason) => onCommit(flagStage(row, stage.id, flagOf(kind, reason)))
+            }
             onRow={onRow}
             onReopen={onReopen}
             onClose={() => onOpen(false)}
@@ -549,6 +597,7 @@ function StageForm({
   dates,
   away,
   onDone,
+  onFlag,
   onRow,
   onReopen,
   onClose,
@@ -564,6 +613,8 @@ function StageForm({
   away: string[]
   /** Ticks this stage; undefined for the bar of a row without stages. */
   onDone?: (done: boolean) => void
+  /** Sets this stage's risk or blocker; undefined for the bar of a row without stages. */
+  onFlag?: (kind: FlagKind | null, reason: string) => void
   onRow: (row: Row) => void
   onReopen: (id: string) => void
   onClose: () => void
@@ -688,6 +739,7 @@ function StageForm({
           </label>
         )}
       </div>
+      {onFlag && <FlagField flag={stage.flag} onFlag={onFlag} />}
       {away.map((line) => (
         <p key={line} className="text-destructive text-[12px]">
           {line}
@@ -718,6 +770,93 @@ function StageForm({
             Delete stage
           </Button>
         </div>
+      )}
+    </div>
+  )
+}
+
+const KINDS: { kind: FlagKind | null; label: string }[] = [
+  { kind: null, label: 'None' },
+  { kind: 'risk', label: 'Risk' },
+  { kind: 'blocker', label: 'Blocker' },
+]
+
+/** Risk or blocker and why; the reason is kept on blur, Enter or when the popover closes. */
+function FlagField({
+  flag,
+  onFlag,
+}: {
+  flag: Stage['flag']
+  onFlag: (kind: FlagKind | null, reason: string) => void
+}) {
+  const kind = flag?.kind ?? null
+  const [draft, setDraft] = useState(flag?.reason ?? '')
+  const saved = (flag?.reason ?? '').trim()
+  const pending = useRef<(() => void) | null>(null)
+  // A reason changed elsewhere shows here unless this person is typing one.
+  useEffect(() => {
+    if (!pending.current) setDraft(flag?.reason ?? '')
+  }, [flag?.reason])
+  const commit = () => {
+    pending.current = null
+    if (kind && draft.trim() !== saved) onFlag(kind, draft)
+  }
+  // Cleared, here or by someone else: nothing typed is left to keep or to bring back.
+  useEffect(() => {
+    if (kind) return
+    pending.current = null
+    setDraft('')
+  }, [kind])
+  useLayoutEffect(() => {
+    if (pending.current) pending.current = commit
+  })
+  useEffect(() => () => pending.current?.(), [])
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div role="group" aria-label="Stage status" className="flex items-center gap-1">
+        <span className="text-muted-foreground mr-1 text-[12px]">Status</span>
+        {KINDS.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={kind === option.kind}
+            onClick={() => {
+              pending.current = null
+              const reason = option.kind ? draft : ''
+              if (option.kind === kind && reason.trim() === saved) return
+              onFlag(option.kind, reason)
+            }}
+            // Keeps the field's focus, so its blur does not write the old kind first.
+            onPointerDown={(event) => event.preventDefault()}
+            className={cn(
+              'hover:bg-accent flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[12px]',
+              kind === option.kind && 'border-primary bg-accent font-medium',
+            )}
+          >
+            {option.kind === 'risk' && <TriangleAlert className="text-warning size-3" />}
+            {option.kind === 'blocker' && <OctagonAlert className="text-destructive size-3" />}
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {kind && (
+        <Input
+          aria-label={kind === 'blocker' ? 'Why is it blocked' : 'What is the risk'}
+          placeholder={kind === 'blocker' ? 'Why is it blocked?' : 'What is the risk?'}
+          value={draft}
+          onChange={(event) => {
+            // Counted in code points, as the schema and the backend count, not UTF-16 units.
+            setDraft([...event.target.value].slice(0, MAX_REASON).join(''))
+            pending.current = commit
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            commit()
+          }}
+          className="h-8"
+        />
       )}
     </div>
   )

@@ -287,7 +287,8 @@ def _remap_planning(
             content["columns"] = [fields.get(f, f) for f in content["columns"]]
         if content.get("filters"):
             content["filters"] = {
-                ("person" if key == "person" else fields.get(key, key)): (
+                # `person` and the plan status `status` are not fields: never remapped.
+                (key if key in ("person", "status") else fields.get(key, key)): (
                     _distinct(people.get(p, p) for p in values) if key == "person" else values
                 )
                 for key, values in content["filters"].items()

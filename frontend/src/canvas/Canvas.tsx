@@ -1012,7 +1012,7 @@ export function BoardCanvas({
   // Cards dropped on a module that takes them join it; the rest may change frames.
   // The store has the final drag position; this render's nodes may not yet.
   const dropNodes = (ids: string[], current = boardNodes(), arrows?: AppEdge[]) => {
-    const result = absorbCards(current, ids, planning)
+    const result = absorbCards(current, ids, planning, tasks)
     let kept = result?.nodes ?? current
     if (result?.absorbed.size) didOnboarding('gantt_task')
     if (arrows && !result) setEdges(arrows)

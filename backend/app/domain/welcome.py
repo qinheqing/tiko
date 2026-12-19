@@ -208,13 +208,14 @@ def _planned_gantt(today: date) -> dict[str, Any]:
     def wd(n: int) -> str:
         return sample.workday(today, n).isoformat()
 
-    def stage(type_id: str, start: int, end: int, *who: str) -> dict[str, Any]:
+    def stage(type_id: str, start: int, end: int, *who: str, **extra: Any) -> dict[str, Any]:
         return {
             "id": _id(),
             "type": type_id,
             "start": wd(start),
             "end": wd(end),
             "people": list(who),
+            **extra,
         }
 
     def row(stages: list[dict[str, Any]], **fields: Any) -> dict[str, Any]:
@@ -228,12 +229,22 @@ def _planned_gantt(today: date) -> dict[str, Any]:
 
     epic = _id()
     kickoff = row(
-        [stage(sample.DISCOVERY, -5, -5, sample.ANNA)], title="Kickoff", parent=epic, done=True
+        [stage(sample.DISCOVERY, -5, -5, sample.ANNA, done=True)],
+        title="Kickoff",
+        parent=epic,
+        done=True,
     )
     crash = row(
         [
             stage(sample.DISCOVERY, -4, -1, sample.ANNA),
-            stage(sample.BUILD, 0, 4, sample.ANNA, sample.BEN),
+            stage(
+                sample.BUILD,
+                0,
+                4,
+                sample.ANNA,
+                sample.BEN,
+                flag={"kind": "risk", "reason": "Crash only on one device model"},
+            ),
         ],
         key="DEMO-7",
         source="demo",
@@ -243,7 +254,13 @@ def _planned_gantt(today: date) -> dict[str, Any]:
     # Chloe's Build overlaps her time off in the sample, so this stage gets the red outline.
     story = row(
         [
-            stage(sample.DESIGN, 5, 8, sample.CHLOE),
+            stage(
+                sample.DESIGN,
+                5,
+                8,
+                sample.CHLOE,
+                flag={"kind": "blocker", "reason": "Waiting for the new brand colours"},
+            ),
             stage(sample.BUILD, 9, 14, sample.CHLOE, sample.BEN),
         ],
         key="DEMO-1",

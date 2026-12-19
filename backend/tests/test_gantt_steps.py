@@ -485,3 +485,43 @@ def test_a_tracker_field_takes_no_value():
     content = PLAN | {"columns": ["q"]}
     step = {"op": "update_row", "id": "a", "values": {"q": "Q1"}}
     assert "what the tracker says" in fails(content, step, fields={"q": FieldRule(tracker=True)})
+
+
+def test_a_stage_is_flagged_and_cleared():
+    content = run(
+        PLAN,
+        {
+            "op": "add_stage",
+            "id": "s1",
+            "row": "a",
+            "type": "design",
+            "start": "2026-10-12",
+            "end": "2026-10-16",
+        },
+        **PLANNED,
+    ).content
+    flagged = run(
+        content,
+        {"op": "update_stage", "id": "s1", "flag": {"kind": "risk", "reason": "  Vendor late  "}},
+        **PLANNED,
+    ).content
+    assert flagged["rows"][1]["stages"][0]["flag"] == {"kind": "risk", "reason": "Vendor late"}
+    blank = run(
+        flagged,
+        {"op": "update_stage", "id": "s1", "flag": {"kind": "blocker", "reason": " "}},
+        **PLANNED,
+    ).content
+    assert blank["rows"][1]["stages"][0]["flag"] == {"kind": "blocker"}
+    kept = run(blank, {"op": "update_stage", "id": "s1", "done": True}, **PLANNED).content
+    assert kept["rows"][1]["stages"][0]["flag"] == {"kind": "blocker"}
+    cleared = run(kept, {"op": "update_stage", "id": "s1", "flag": None}, **PLANNED).content
+    assert "flag" not in cleared["rows"][1]["stages"][0]
+
+
+def test_a_flag_step_is_checked():
+    with pytest.raises(ValueError, match="over 200"):
+        Step(op="update_stage", id="s1", flag={"kind": "risk", "reason": "x" * 201})
+    with pytest.raises(ValueError):
+        Step(op="update_stage", id="s1", flag={"kind": "late"})
+    with pytest.raises(ValueError, match="add_stage takes no flag"):
+        Step(op="add_stage", row="a", type="design", flag={"kind": "risk"})

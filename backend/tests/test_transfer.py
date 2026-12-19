@@ -69,7 +69,7 @@ def gantt(stages_type: str, person: str, field: str) -> dict:
                 "columns": [field],
                 "columnWidths": {field: 140},
                 "collapsed": [field],
-                "filters": {"person": [person]},
+                "filters": {"person": [person], "status": ["blocker"]},
                 "rows": [
                     {
                         "id": "r1",
@@ -244,7 +244,7 @@ def test_gantt_planning_is_matched_by_name_and_the_rest_is_added(client):
     assert content["columns"] == [risk["id"]]
     assert content["columnWidths"] == {risk["id"]: 140}
     assert content["collapsed"] == [risk["id"]]
-    assert content["filters"] == {"person": [sam["id"]]}
+    assert content["filters"] == {"person": [sam["id"]], "status": ["blocker"]}
 
 
 def test_planning_off_here_is_said_and_the_board_still_comes(client):

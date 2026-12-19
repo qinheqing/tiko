@@ -1,8 +1,12 @@
 import type { Field, Filters } from '@/api/planning'
 import type { Task } from '@/api/tasks'
+import { leafDone } from '@/modules/gantt/done'
 import { trackerLabel, trackerValues } from '@/modules/gantt/fields'
+import { rowFlags } from '@/modules/gantt/flags'
+import { follows, trackerSpan } from '@/modules/gantt/follow'
 import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { parseDay, today, type Day } from '@/modules/gantt/timeline'
 import { visibleRows, type TreeRow } from '@/modules/gantt/tree'
 import type { PlanningState } from '@/planning/context'
 
@@ -11,6 +15,15 @@ export const MAX_FILTERS = 20
 export const MAX_FILTER_VALUES = 20
 export const PERSON = 'person'
 export const TEAM = 'team'
+// The plan status filter (spec 065): not a field, so it never clashes with a tracker's Status.
+export const STATUS = 'status'
+export const STATUSES = [
+  { value: 'blocker', label: 'Blocker' },
+  { value: 'risk', label: 'Risk' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'done', label: 'Done' },
+  { value: 'not_done', label: 'Not done' },
+]
 // The strip of views and filter chips above the Gantt, shown with Planning on.
 export const FILTER_BAR = 36
 
@@ -78,17 +91,42 @@ function keyVerdict(
   return own.length || teams.size ? 'miss' : 'blank'
 }
 
+/** Whether a leaf has one of the plan statuses; a task not loaded yet counts as not done. */
+function statusMatch(row: Row, wanted: string[], now: Day, taskOf: TaskOf) {
+  const task = taskOf(row)
+  const done = leafDone(row, task)
+  return wanted.some((value) => {
+    if (value === 'blocker' || value === 'risk') return rowFlags(row, task)[value] > 0
+    if (value === 'done') return done
+    if (value === 'not_done') return !done
+    if (value !== 'overdue' || done) return false
+    // A row that follows its task ends where the tracker says; without a due date there, the
+    // end is tiko's guess and was never promised.
+    const tracked = follows(row, false) ? trackerSpan(task) : null
+    const promised = !follows(row, false) || (tracked !== null && tracked.guess !== 'end')
+    if (promised && parseDay(row.end) < now) return true
+    return (row.stages ?? []).some((s) => !s.done && parseDay(s.end) < now)
+  })
+}
+
 /** Rows to draw: the open ones that match the filters, with the parents of every match. A row
  * under a match that leaves a filtered field blank shows too: an epic of a hypothesis rarely
- * repeats the hypothesis's teams. */
+ * repeats the hypothesis's teams. A plan status picks leaves only; their parents show above. */
 export function shownRows(
   content: GanttContent,
   planning: PlanningState,
   taskOf?: TaskOf,
+  now: Day = today(),
 ): TreeRow[] {
   const all = visibleRows(content.rows)
-  const filters = activeFilters(content, planning.enabled)
-  if (!filters) return all
+  const active = activeFilters(content, planning.enabled)
+  if (!active) return all
+  const { [STATUS]: chosen, ...filters } = active
+  // Without the tasks at hand (sizing the module, placing a drop) task rows count as not done,
+  // as they do while loading, so a drop lands among the rows on screen. Unknown values are ignored.
+  const known = chosen?.filter((value) => STATUSES.some((s) => s.value === value))
+  const status = known?.length ? known : undefined
+  const tasksOf: TaskOf = taskOf ?? (() => undefined)
   const byId = new Map(content.rows.map((r) => [r.id, r]))
   const keep = new Set<string>()
   // Matches and the blank rows under them; a blank row shows only under one of these, so a row
@@ -102,11 +140,16 @@ export function shownRows(
     const blankUnder = !verdicts.includes('miss') && row.parent && shown.has(row.parent)
     if (!verdicts.every((v) => v === 'match') && !blankUnder) return
     shown.add(row.id)
+  })
+  const parents = new Set(content.rows.map((r) => r.parent))
+  for (const row of content.rows) {
+    if (!shown.has(row.id)) continue
+    if (status && (parents.has(row.id) || !statusMatch(row, status, now, tasksOf))) continue
     for (let at: Row | undefined = row; at && !keep.has(at.id);) {
       keep.add(at.id)
       at = at.parent ? byId.get(at.parent) : undefined
     }
-  })
+  }
   return all.filter(({ row }) => keep.has(row.id))
 }
 
@@ -117,6 +160,7 @@ export function filterOptions(
   key: string,
   taskOf?: TaskOf,
 ): { value: string; label: string }[] {
+  if (key === STATUS) return STATUSES
   const chosen = content.filters?.[key] ?? []
   const field = planning.fields.find((f) => f.id === key)
   if (field?.kind === 'tracker') {

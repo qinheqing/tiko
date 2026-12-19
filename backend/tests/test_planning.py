@@ -306,7 +306,7 @@ def test_field_rules(client: TestClient, monkeypatch) -> None:
 def test_a_member_saves_and_removes_a_view(client: TestClient) -> None:
     client.patch("/api/planning", json={"enabled": True})
     ann = member(client)
-    filters = {"team": ["Web"], "f7": ["Q4"]}
+    filters = {"team": ["Web"], "f7": ["Q4"], "status": ["blocker", "overdue"]}
     view = ann.post("/api/planning/views", json={"name": " Web in Q4 ", "filters": filters}).json()
     assert view == {"id": view["id"], "name": "Web in Q4", "filters": filters}
     assert client.get("/api/planning").json()["views"] == [view]

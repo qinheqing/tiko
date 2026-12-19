@@ -10,6 +10,8 @@ import {
   FILTER_BAR,
   PERSON,
   sameFilters,
+  STATUS,
+  STATUSES,
   TEAM,
   toggleFilter,
   withFilters,
@@ -35,9 +37,17 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
   const keys = Object.keys(filters)
   const current = planning.views.find((view) => sameFilters(view.filters, filters))
   const nameOf = (key: string) =>
-    key === PERSON ? 'Person' : (planning.fields.find((f) => f.id === key)?.name ?? 'Unknown')
+    key === PERSON
+      ? 'Person'
+      : key === STATUS
+        ? 'Plan status'
+        : (planning.fields.find((f) => f.id === key)?.name ?? 'Unknown')
   const labelOf = (key: string, value: string) =>
-    key === PERSON ? (planning.people.find((p) => p.id === value)?.name ?? 'Unknown') : value
+    key === PERSON
+      ? (planning.people.find((p) => p.id === value)?.name ?? 'Unknown')
+      : key === STATUS
+        ? (STATUSES.find((s) => s.value === value)?.label ?? value)
+        : value
   return (
     <Scroller
       data-gantt-filters
@@ -125,6 +135,7 @@ function FilterPicker({
   const choices = [
     ...planning.fields.filter((f) => !f.archived).map((f) => ({ id: f.id, name: f.name })),
     { id: PERSON, name: 'Person' },
+    { id: STATUS, name: 'Plan status' },
   ]
   const chosen = content.filters?.[key ?? ''] ?? []
   const options = key ? filterOptions(content, planning, key, taskOf) : []
@@ -183,6 +194,12 @@ function FilterPicker({
                 </label>
               ))}
             </Scroller>
+            {key === STATUS && (
+              <p className="text-muted-foreground px-2 text-[12px]">
+                Shows the tasks that match, with the groups above them. Overdue means a task is not
+                done and it, or one of its open stages, ended before today.
+              </p>
+            )}
             {key === TEAM && (
               <p className="text-muted-foreground px-2 text-[12px]">
                 Also shows rows where a person of the team has a stage.

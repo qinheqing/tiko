@@ -12,6 +12,7 @@ import {
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -58,7 +59,7 @@ import {
 } from '@/modules/gantt/drag-store'
 import { useRowDrag } from '@/modules/gantt/useRowDrag'
 import { select } from '@/modules/gantt/drag'
-import { activeFilters, FILTER_BAR, shownRows } from '@/modules/gantt/filters'
+import { activeFilters, FILTER_BAR, shownRows, withFilters } from '@/modules/gantt/filters'
 import { ConnectHandle, Links, type BarPlace, type Point } from '@/modules/gantt/Links'
 import { Milestone } from '@/modules/gantt/Milestone'
 import {
@@ -73,6 +74,7 @@ import {
   type Tracked,
 } from '@/modules/gantt/follow'
 import { leafDone, progress, syncDone, tickRow } from '@/modules/gantt/done'
+import { branchFlags, rowFlags } from '@/modules/gantt/flags'
 import {
   addLink,
   addMilestone,
@@ -232,7 +234,9 @@ export function GanttModule({
   const base = followTracker(stored, taskOf)
   const latest = useRef(base)
   const saved = useRef(stored)
-  useEffect(() => {
+  // Before any passive cleanup: a stage field that unmounts with a reason still to keep writes
+  // onto the plan as it is now, so a stage someone removed meanwhile stays removed.
+  useLayoutEffect(() => {
     latest.current = base
     saved.current = stored
   })
@@ -261,6 +265,7 @@ export function GanttModule({
   // written once, on the plan as it is then, so others' edits made meanwhile stay.
   const [dragged, setDragged] = useState<{ edit: Edit } | null>(null)
   const draft = useRef<Edit | null>(null)
+  const held = useRef<Set<string> | null>(null)
   // The pointer whose press holds the draft: another finger lifted elsewhere does not end it.
   const pressed = useRef<number | null>(null)
   const dropped = useRef(false)
@@ -288,6 +293,10 @@ export function GanttModule({
   const drag = (edit: Edit) => {
     if (pressed.current === null) return onChange(edit(latest.current))
     if (dropped.current) return
+    // Filters pick rows as the plan was at the press, until the drop: a bar dragged past today
+    // under Overdue, or a task the tracker closes meanwhile, keeps its row on screen.
+    if (!draft.current)
+      held.current = new Set(shownRows(latest.current, planning, taskOf).map(({ row }) => row.id))
     draft.current = edit
     setDragged({ edit })
   }
@@ -454,11 +463,14 @@ export function GanttModule({
     }
     return text
   }
-  const visible = shownRows(
-    sorted ? { ...content, rows: sortTree(content.rows, sort, sortValue) } : content,
-    planning,
-    taskOf,
-  )
+  const ordered = (plan: GanttContent) =>
+    sorted ? { ...plan, rows: sortTree(plan.rows, sort, sortValue) } : plan
+  const heldIds = dragged ? held.current : null
+  const visible = heldIds
+    ? shownRows(withFilters(ordered(content), {}), planning, taskOf).filter(({ row }) =>
+        heldIds.has(row.id),
+      )
+    : shownRows(ordered(content), planning, taskOf)
   const sayNoMove = () => toast('Clear the sort to move rows', { id: 'gantt-sorted' })
   const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
   const more = visible.length - capped.length
@@ -985,6 +997,13 @@ export function GanttModule({
                             ? progress(content.rows, indexOf.get(row.id)!, taskOf)
                             : undefined
                         }
+                        flags={
+                          !planning.enabled
+                            ? undefined
+                            : hasChildren
+                              ? branchFlags(content.rows, indexOf.get(row.id)!, taskOf)
+                              : rowFlags(row, taskOf(row))
+                        }
                       />
                     </Shift>
                   )}
@@ -1174,6 +1193,13 @@ export function GanttModule({
                           below={content.people === 'below'}
                           label={stagesLabel(row, taskOf(row))}
                           done={leafDone(row, task)}
+                          onCommit={(next) =>
+                            onChange(
+                              updateRow(latest.current, row.id, (now) =>
+                                replayStages(row, now, next),
+                              ),
+                            )
+                          }
                           {...trackerNotes(row, hasChildren, task, off)}
                           onRow={(next) =>
                             // Replayed on the row as it is then: what others changed meanwhile stays.

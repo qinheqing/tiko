@@ -372,3 +372,27 @@ def test_a_top_level_over_the_cap_comes_a_page_at_a_time():
     small = [r for r in rows if r.id in {f"t{i}" for i in range(50, 150)}]
     tail, _, more = narrow(small, after="t99")
     assert [r.id for r in tail] == [f"t{i}" for i in range(100, 150)] and more is None
+
+
+def test_a_stage_shows_its_flag_without_nulls():
+    stages = [
+        {
+            "id": "s1",
+            "type": "t1",
+            "start": "2026-10-05",
+            "end": "2026-10-06",
+            "done": True,
+            "flag": {"kind": "blocker", "reason": "No access"},
+        },
+        {
+            "id": "s2",
+            "type": "t1",
+            "start": "2026-10-07",
+            "end": "2026-10-09",
+            "flag": {"kind": "risk"},
+        },
+    ]
+    row = {"id": "a", "title": "Rollout", "start": "2026-10-05", "end": "2026-10-09"}
+    out = dump(view(content(row | {"stages": stages}), names=Names())[0])
+    assert out["stages"][0]["flag"] == {"kind": "blocker", "reason": "No access"}
+    assert out["stages"][1]["flag"] == {"kind": "risk"}

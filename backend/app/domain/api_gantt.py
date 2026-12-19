@@ -47,6 +47,15 @@ class Tracked(BaseModel):
         return _without_none(handler(self))
 
 
+class FlagOut(BaseModel):
+    kind: Literal["risk", "blocker"]
+    reason: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _absent(self, handler):
+        return _without_none(handler(self))
+
+
 class StageOut(BaseModel):
     id: str
     type: Named
@@ -54,6 +63,8 @@ class StageOut(BaseModel):
     end: date
     people: list[Named]
     done: bool | None = None
+    # As stored, on a done stage too, so an agent can clear it.
+    flag: FlagOut | None = None
 
     @model_serializer(mode="wrap")
     def _absent(self, handler):
@@ -257,6 +268,7 @@ def gantt_view(
                         end=stage.end,
                         people=[named(names.people, person) for person in stage.people],
                         done=stage.done or None,
+                        flag=FlagOut(**stage.flag.model_dump()) if stage.flag else None,
                     )
                     for stage in row.stages or []
                 ]

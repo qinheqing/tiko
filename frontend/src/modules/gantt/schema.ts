@@ -3,6 +3,13 @@ import { currentQuarter, formatDay, today } from '@/modules/gantt/timeline'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
+// Mirrors MAX_REASON in backend/app/domain/modules/gantt.py, counted in code points as Python does.
+export const MAX_REASON = 200
+const reason = z
+  .string()
+  .min(1)
+  .refine((text) => [...text].length <= MAX_REASON)
+
 // Mirrors backend/app/domain/modules/gantt.py; the backend enforces the cross-field rules.
 export const ganttSchema = z.object({
   start: isoDate,
@@ -33,6 +40,10 @@ export const ganttSchema = z.object({
               end: isoDate,
               people: z.array(z.string()).default([]),
               done: z.boolean().optional(),
+              // Risk or blocker (spec 065); absent when the stage has none.
+              flag: z
+                .object({ kind: z.enum(['risk', 'blocker']), reason: reason.optional() })
+                .optional(),
             }),
           )
           .optional(),

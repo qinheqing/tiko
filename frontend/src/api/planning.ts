@@ -48,7 +48,7 @@ const fieldSchema = z.object({
 })
 export type Field = z.infer<typeof fieldSchema>
 
-// Field id or "person" to the values a row must match, as a Gantt's `filters` keeps them.
+// Field id, "person" or the plan status "status" to the values a row must match, as a Gantt's `filters` keeps them.
 const filtersSchema = z.record(z.string(), z.array(z.string()))
 export type Filters = z.infer<typeof filtersSchema>
 

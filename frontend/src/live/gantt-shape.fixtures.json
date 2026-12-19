@@ -1,6 +1,63 @@
 {
   "join": [
     {
+      "name": "a stage flag travels in its row body",
+      "parts": {
+        "plan": {
+          "start": "2026-10-01",
+          "end": "2026-12-31",
+          "scale": "week"
+        },
+        "rows": {
+          "a": {
+            "place": { "pos": 0 },
+            "body": {
+              "title": "A",
+              "start": "2026-10-05",
+              "end": "2026-10-06",
+              "stages": [
+                {
+                  "id": "s1",
+                  "type": "t1",
+                  "start": "2026-10-05",
+                  "end": "2026-10-06",
+                  "people": [],
+                  "flag": { "kind": "blocker", "reason": "No access" }
+                }
+              ]
+            }
+          }
+        },
+        "milestones": {},
+        "links": {}
+      },
+      "content": {
+        "start": "2026-10-01",
+        "end": "2026-12-31",
+        "scale": "week",
+        "rows": [
+          {
+            "id": "a",
+            "title": "A",
+            "start": "2026-10-05",
+            "end": "2026-10-06",
+            "stages": [
+              {
+                "id": "s1",
+                "type": "t1",
+                "start": "2026-10-05",
+                "end": "2026-10-06",
+                "people": [],
+                "flag": { "kind": "blocker", "reason": "No access" }
+              }
+            ]
+          }
+        ],
+        "milestones": [],
+        "links": []
+      }
+    },
+    {
       "name": "rows depth first, siblings by position then id",
       "parts": {
         "plan": { "start": "2026-10-01", "end": "2026-12-31", "scale": "week" },

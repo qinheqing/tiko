@@ -3045,6 +3045,64 @@
         ],
         "title": "FieldOut"
       },
+      "FlagIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "blocker"
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "FlagIn",
+        "description": "A stage's risk or blocker; the reason is trimmed, an empty one means none."
+      },
+      "FlagOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "blocker"
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "FlagOut"
+      },
       "FoundTask": {
         "properties": {
           "source": {
@@ -4718,6 +4776,16 @@
               }
             ],
             "title": "Done"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4870,6 +4938,16 @@
               }
             ],
             "title": "Done"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "values": {
             "anyOf": [

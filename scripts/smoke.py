@@ -325,7 +325,10 @@ try:
     check(status == 422, "row under a missing parent rejected")
     milestone = {"id": "m", "date": "2026-11-01", "title": "Beta"}
     link = {"id": "l", "from": "r", "to": "c"}
-    planned = gantt | {"rows": [row, child], "milestones": [milestone], "links": [link]}
+    flag = {"kind": "blocker", "reason": "Waiting for access"}
+    stage = {"id": "s", "type": "build", "start": child["start"], "end": child["end"]}
+    staged = child | {"stages": [stage | {"people": [], "flag": flag}]}
+    planned = gantt | {"rows": [row, staged], "milestones": [milestone], "links": [link]}
     module_doc["nodes"][0]["data"]["content"] = planned
     status, _ = call("PUT", f"{API}/api/boards/{other['id']}", {"version": 4, "doc": module_doc})
     check(status == 200, "save gantt milestones and links")
@@ -335,6 +338,7 @@ try:
         content["milestones"] == [milestone] and content["links"] == [link],
         "gantt milestones and links reopen",
     )
+    check(content["rows"][1]["stages"][0]["flag"] == flag, "a stage flag reopens")
     module_doc["nodes"][0]["data"]["content"] = planned | {"links": [link | {"to": "r"}]}
     status, _ = call("PUT", f"{API}/api/boards/{other['id']}", {"version": 5, "doc": module_doc})
     check(status == 422, "link from a row to itself rejected")

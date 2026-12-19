@@ -2227,3 +2227,120 @@ test('Fit to the plan takes the dates the view draws, a following row its tracke
     'week',
   ])
 })
+
+const flagged = (flag: { kind: 'risk' | 'blocker'; reason?: string }, extra = {}) => {
+  const plan = staged([], extra)
+  plan.rows[0].stages![0].flag = flag
+  return plan
+}
+
+test('a stage is marked blocked in its popover; the reason is kept when the field is left', () => {
+  renderGantt({}, staged([]), PEOPLE)
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Build stage of Payment API' }), {
+    key: 'Enter',
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Blocker' }))
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker' })
+  const reason = screen.getByLabelText('Why is it blocked')
+  fireEvent.change(reason, { target: { value: '  Waiting for access ' } })
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker' })
+  fireEvent.blur(reason)
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker', reason: 'Waiting for access' })
+  fireEvent.click(screen.getByRole('button', { name: 'None' }))
+  expect('flag' in rows()[0].stages![0]).toBe(false)
+})
+
+test('a flagged stage has a ring, its reason in the tooltip and a mark in its row', () => {
+  renderGantt({}, flagged({ kind: 'risk', reason: 'Vendor late' }), PEOPLE)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  expect(bar.dataset.flag).toBe('risk')
+  expect(bar.style.boxShadow).toContain('var(--warning)')
+  expect(within(bar.parentElement!).getByRole('tooltip').textContent).toContain('Risk: Vendor late')
+  expect(screen.getByRole('img', { name: '1 risk' })).toBeTruthy()
+})
+
+test('a done stage shows no flag', () => {
+  const done = flagged({ kind: 'blocker', reason: 'No access' })
+  done.rows[0].stages![0].done = true
+  renderGantt({}, done, PEOPLE)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  expect(bar.dataset.flag).toBeUndefined()
+  expect(screen.queryByRole('img', { name: /blocker/ })).toBeNull()
+})
+
+const openBuild = () =>
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Build stage of Payment API' }), {
+    key: 'Enter',
+  })
+
+test('Enter keeps the reason once; the blur after it writes nothing more', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE)
+  openBuild()
+  const reason = screen.getByLabelText('What is the risk')
+  fireEvent.change(reason, { target: { value: 'Vendor late' } })
+  fireEvent.keyDown(reason, { key: 'Enter' })
+  const kept = current()
+  expect(kept.rows[0].stages![0].flag).toEqual({ kind: 'risk', reason: 'Vendor late' })
+  fireEvent.blur(reason)
+  expect(current()).toBe(kept)
+})
+
+test('closing the popover keeps the reason being typed', () => {
+  renderGantt({}, flagged({ kind: 'blocker' }), PEOPLE)
+  openBuild()
+  fireEvent.change(screen.getByLabelText('Why is it blocked'), { target: { value: 'No access' } })
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker', reason: 'No access' })
+})
+
+test('switching the kind while typing writes once, with the new kind and the text', () => {
+  renderGantt({}, flagged({ kind: 'blocker' }), PEOPLE)
+  openBuild()
+  fireEvent.change(screen.getByLabelText('Why is it blocked'), { target: { value: 'Maybe late' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Risk' }))
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'risk', reason: 'Maybe late' })
+  const kept = current()
+  fireEvent.click(screen.getByRole('button', { name: 'Risk' }))
+  expect(current()).toBe(kept)
+})
+
+test('a viewer hovers a stage for its tooltip but cannot open or move it', () => {
+  renderGantt({}, flagged({ kind: 'risk', reason: 'Vendor late' }), PEOPLE, undefined, true)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  // The module is closed to a viewer's pointer; the bar alone opens for hover.
+  expect(bar.className).toContain('pointer-events-auto')
+  const before = rows()
+  press(bar, 500, 600)
+  openBuild()
+  expect(rows()).toBe(before)
+  expect(screen.queryByRole('group', { name: 'Stage status' })).toBeNull()
+  expect(within(bar.parentElement!).getByRole('tooltip').textContent).toContain('Risk: Vendor late')
+})
+
+test('a flagged bar keeps its type colours', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  expect(bar.style.background).toContain('oklch')
+  expect(bar.style.boxShadow).toContain('inset')
+})
+
+test('a viewer hovers a plain bar for its dates but cannot drag it', () => {
+  renderGantt({}, content, OFF, undefined, true)
+  const bar = screen.getAllByRole('slider')[0]
+  expect(bar.className).toContain('pointer-events-auto')
+  const before = rows()
+  fireEvent.pointerDown(bar, { clientX: 100, pointerId: 1 })
+  fireEvent.pointerMove(bar, { clientX: 200, pointerId: 1 })
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows()).toBe(before)
+})
+
+test('a reason is cut at 200 characters as the backend counts them, emoji included', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE)
+  openBuild()
+  const reason = screen.getByLabelText('What is the risk') as HTMLInputElement
+  fireEvent.change(reason, { target: { value: '🙂'.repeat(201) } })
+  expect([...reason.value]).toHaveLength(200)
+  fireEvent.blur(reason)
+  expect([...rows()[0].stages![0].flag!.reason!]).toHaveLength(200)
+})

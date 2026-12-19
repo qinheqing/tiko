@@ -1,7 +1,9 @@
 import type { XYPosition } from '@xyflow/react'
-import type { TaskLink } from '@/canvas/tasks-context'
+import type { Task } from '@/api/tasks'
+import { taskRef, type TaskLink } from '@/canvas/tasks-context'
 import { columnsMinWidth, columnsWidth, MIN_TIMELINE } from '@/modules/gantt/fields'
 import { FILTER_BAR, shownRows } from '@/modules/gantt/filters'
+import { followTracker } from '@/modules/gantt/follow'
 import type { GanttContent } from '@/modules/gantt/schema'
 import {
   dayAt,
@@ -153,12 +155,20 @@ export function acceptCard(
   at: XYPosition,
   width: number,
   planning: PlanningState,
+  tasks?: Record<string, Task>,
 ): GanttContent | null {
   if (content.rows.length >= MAX_ROWS || planned(content, task)) return null
   const left = timelineLeft(content, planning.enabled, width)
   const day = at.x >= left ? dayAt(at.x - left, axisOf(content, width, planning)) : undefined
-  // Between the visible rows it fell on, next to the row above it.
-  const visible = shownRows(content, planning)
+  // Between the visible rows it fell on, next to the row above it; filters read the tasks as
+  // the Gantt does, so the rows here are the rows on screen.
+  const taskOf = (row: Row) => {
+    const link = rowTask(row)
+    return link && tasks?.[taskRef(link)]
+  }
+  // Following rows are judged on their tracker dates, as drawn; the card goes into the stored plan.
+  const drawn = tasks ? followTracker(content, taskOf) : content
+  const visible = shownRows(drawn, planning, tasks && taskOf)
   const slot = Math.min(
     Math.max(
       Math.round((at.y - rowsTop(content, planning)) / rowHeight(content, planning.enabled)),
