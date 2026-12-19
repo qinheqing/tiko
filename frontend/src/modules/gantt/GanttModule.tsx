@@ -1182,7 +1182,6 @@ export function GanttModule({
                           below={content.people === 'below'}
                           label={stagesLabel(row, taskOf(row))}
                           done={leafDone(row, task)}
-                          reasons={content.flagReasons !== false}
                           onCommit={(next) =>
                             onChange(
                               updateRow(latest.current, row.id, (now) =>
@@ -1580,15 +1579,6 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
                   }}
                 >
                   Working days only
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={content.flagReasons !== false}
-                  onCheckedChange={(on) => {
-                    const { flagReasons: _reasons, ...rest } = content
-                    onChange(on ? rest : { ...content, flagReasons: false })
-                  }}
-                >
-                  Show risk and blocker reasons
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings('planning')}>

@@ -154,8 +154,6 @@ class GanttContent(_Strict):
     links: list[Link] = Field(default_factory=list, max_length=400)
     # Where stage people show; absent means inline, so older content stays the same.
     people: Literal["inline", "below"] | None = None
-    # Stage flags' reasons drawn next to their bars; only `false` is stored, absent means shown.
-    flagReasons: bool | None = None  # noqa: N815 - mirrors the frontend
     # Weekends hidden and days off not counted; absent means every day, as before.
     workingDays: bool | None = None  # noqa: N815 - mirrors the frontend
     # Field ids shown as columns, in order.

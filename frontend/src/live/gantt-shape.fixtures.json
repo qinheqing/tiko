@@ -1,13 +1,12 @@
 {
   "join": [
     {
-      "name": "a stage flag travels in its row body, the reasons switch in the plan",
+      "name": "a stage flag travels in its row body",
       "parts": {
         "plan": {
           "start": "2026-10-01",
           "end": "2026-12-31",
-          "scale": "week",
-          "flagReasons": false
+          "scale": "week"
         },
         "rows": {
           "a": {
@@ -36,7 +35,6 @@
         "start": "2026-10-01",
         "end": "2026-12-31",
         "scale": "week",
-        "flagReasons": false,
         "rows": [
           {
             "id": "a",

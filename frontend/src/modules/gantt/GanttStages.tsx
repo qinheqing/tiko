@@ -71,8 +71,6 @@ type Props = {
   notes?: string[]
   /** A done leaf: its bars are hatched and struck through. */
   done?: boolean
-  /** Flag reasons drawn right of their bars. */
-  reasons: boolean
   onRow: (row: Row) => void
   /** A change that is not a drag: kept at once, never held as a drag's draft. */
   onCommit: (row: Row) => void
@@ -82,11 +80,6 @@ type Props = {
 const CLICK_WEEK = 7
 const CLICK_WORK_WEEK = 5
 const MOVE_PX = 3
-// Less free room than this after a bar and its reason is left to the tooltip: a few letters
-// and an ellipsis say nothing.
-const REASON_ROOM = 64
-// Past the connect handle at the bar's end.
-const REASON_GAP = 14
 // The `px-1.5` of the bar and the `px-0.5` of the line under it, both sides.
 const BAR_PADDING = 12
 const BELOW_PADDING = 4
@@ -113,7 +106,6 @@ export function GanttStages({
   guess,
   notes,
   done,
-  reasons,
   onRow,
   onCommit,
 }: Props) {
@@ -181,7 +173,7 @@ export function GanttStages({
         setGhost(null)
       }}
     >
-      {stages.map((stage, i) => (
+      {stages.map((stage) => (
         <StageBar
           key={stage.id}
           row={row}
@@ -196,13 +188,6 @@ export function GanttStages({
           guess={stage.id === BARE ? guess : undefined}
           notes={stage.id === BARE ? notes : undefined}
           done={done}
-          reasons={reasons}
-          // A reason runs up to the next stage, or to the end of the timeline.
-          until={
-            stages[i + 1]
-              ? (barBox(stageSpan(stages[i + 1]), axis)?.left ?? axis.width)
-              : axis.width
-          }
           open={open === stage.id}
           onOpen={(next) => setOpen(next ? stage.id : null)}
           onRow={onRow}
@@ -239,9 +224,6 @@ type BarProps = {
   guess?: Guess
   notes?: string[]
   done?: boolean
-  reasons: boolean
-  /** Where the room for this stage's reason ends. */
-  until: number
   open: boolean
   onOpen: (open: boolean) => void
   onRow: (row: Row) => void
@@ -262,8 +244,6 @@ function StageBar({
   guess,
   notes,
   done,
-  reasons,
-  until,
   open,
   onOpen,
   onRow,
@@ -434,26 +414,6 @@ function StageBar({
             )}
           </div>
         </PopoverAnchor>
-        {flag?.reason &&
-          reasons &&
-          !box.clippedEnd &&
-          until - (box.left + width) >= REASON_ROOM && (
-            <span
-              data-flag-reason
-              title={flag.reason}
-              className={cn(
-                'text-muted-foreground absolute top-1.5 truncate text-[12px] leading-[22px]',
-                // Over the free days a drag draws a stage on; viewers hover it for the whole text.
-                readOnly ? 'pointer-events-auto' : 'pointer-events-none',
-              )}
-              style={{
-                left: box.left + width + REASON_GAP,
-                maxWidth: until - (box.left + width) - REASON_GAP - 4,
-              }}
-            >
-              {flag.reason}
-            </span>
-          )}
         {known === undefined && (
           <span
             ref={measure}

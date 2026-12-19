@@ -12,9 +12,9 @@
 | Principle | How the feature passes it |
 |---|---|
 | Truth | A mark is what a person said about tiko's own plan; tiko never invents a risk. Overdue is computed from dates and today, not typed. |
-| Clarity | Red is blocked, amber is at risk; the reason is next to the bar, not behind a click. |
+| Clarity | Red is blocked, amber is at risk; the reason is one hover away, in the bar's tooltip. |
 | Room to arrange | A mark changes no dates and moves no rows. |
-| Calm | Marks are quiet until set; reasons can be hidden; no alerts. |
+| Calm | Marks are quiet until set; reasons stay in the tooltip, not on the plan; no alerts. |
 | Trust | Undo takes a mark back; viewers see marks and cannot change them. |
 
 ## Decisions
@@ -27,9 +27,9 @@
 
 ### How it looks
 
-4. **On the bar:** a ring outside the bar, `--destructive` for blocker, `--warning` for risk. The inset red ring and "!" of a person away stay as they are, so the two do not read as one. The reason is muted text right of the bar, cut with an ellipsis where the next stage starts, left out when there is no room; the tooltip shows the whole reason, wrapped. Viewers, who get no bar tooltips, get the reason's text as a `title`.
+4. **On the bar:** a ring outside the bar, `--destructive` for blocker, `--warning` for risk. The inset red ring and "!" of a person away stay as they are, so the two do not read as one. The reason shows in the bar's tooltip, whole and wrapped, not on the plan: text beside the bars crowded it and was cut where stages sit close (owner, 2026-12-19). Viewers get no bar tooltips, so they see the mark but not the reason.
 5. **In the row:** a small icon in the label column, the worst kind of the row's open stages (blocker over risk). A parent shows the worst kind over its branch's leaves with the count of open flagged stages, titled "1 blocker, 1 risk", so a folded group still tells. A parent's own stages are hidden leftovers and do not count.
-6. **Reasons can be hidden.** "Show risk and blocker reasons" in the Gantt's view menu, on by default, stored on the Gantt as `flagReasons: false` when off (shared, as `people` is). Ring and icon stay.
+6. **No reason text on the plan, no switch for it.** Dropped after the first stand: the tooltip already shows the reason.
 
 ### Filters
 
@@ -44,11 +44,11 @@
 ## Requirements
 
 - **FR-001**: An editor MUST set, change and clear a risk or blocker with a reason on a stage.
-- **FR-002**: A flagged open stage MUST show a coloured outline and, unless hidden, its reason next to the bar.
+- **FR-002**: A flagged open stage MUST show a coloured outline and its reason in the bar's tooltip.
 - **FR-003**: A row and a parent MUST show the worst open flag in their branch, a parent with a count.
 - **FR-004**: The Plan status filter MUST narrow rows by Blocker, Risk, Overdue, Done, Not done and MUST save into views.
 - **FR-005**: The API read MUST return `flag`, and `update_stage` MUST set and clear it.
-- **FR-006**: Viewers MUST see flags and reasons and MUST NOT change them.
+- **FR-006**: Viewers MUST see flags and MUST NOT change them.
 
 ## Success criteria
 
@@ -59,7 +59,7 @@
 
 - Domain: `flag` stored and absent; reason length; `update_stage` sets and clears; old content validates unchanged.
 - Frontend unit: worst flag and count over a branch; done stages left out; Plan status filter for each value under a three-level tree, overdue against a fixed today, a guessed end never overdue; a view with `status` round-trips.
-- Component: popover sets, Enter, blur and closing keep the reason once; outline and reason drawn; "Show risk and blocker reasons" off hides text; viewer cannot edit.
+- Component: popover sets, Enter, blur and closing keep the reason once; outline drawn and the reason in the tooltip; a done stage shows no flag; viewer cannot edit.
 - `make check`, `make smoke` (API read shape changes).
 
 ## Slices
