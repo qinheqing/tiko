@@ -421,8 +421,19 @@ export function GanttModule({
   const spanAt = sort.some(({ key }) => key === START || key === END)
     ? new Map(content.rows.map((r, i) => [r.id, i]))
     : null
+  const byId = sorted ? new Map(content.rows.map((r) => [r.id, r])) : null
+  // As the cell shows it: an empty own value takes the nearest ancestor's (tracker ones never do).
+  const ownValue = (row: Row, key: string) => {
+    for (let at: Row | undefined = row; at; at = at.parent ? byId!.get(at.parent) : undefined) {
+      const value = at.values?.[key]
+      if (value) return value
+    }
+    return ''
+  }
   const sortValue = (row: Row, key: string): SortValue => {
-    if (key === NAME) return row.title || taskOf(row)?.summary || row.key || null
+    // The name the task column shows: a task's summary, else the row's own title.
+    if (key === NAME)
+      return (row.key ? taskOf(row)?.summary : row.title) || row.key || row.title || null
     if (key === START || key === END) {
       const span = branchSpan(content.rows, spanAt!.get(row.id)!)
       return key === START ? span.start : span.end
@@ -430,9 +441,7 @@ export function GanttModule({
     const field = planning.fields.find((f) => f.id === key)
     if (!field) return null
     const text =
-      field.kind === 'tracker'
-        ? trackerValues(field, taskOf(row)).join(', ')
-        : (row.values?.[key] ?? '')
+      field.kind === 'tracker' ? trackerValues(field, taskOf(row)).join(', ') : ownValue(row, key)
     if (!text) return null
     if (field.type === 'number') {
       const n = Number(text)

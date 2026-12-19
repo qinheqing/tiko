@@ -2189,3 +2189,27 @@ test('a viewer sorts too', () => {
   expect(order()).toEqual(['Gamma', 'Alpha', 'Alpha one', 'Beta'])
   writeSort('g', [])
 })
+
+test('an empty cell sorts by the value it shows from its parent', () => {
+  writeSort('g', [])
+  const start: GanttContent = {
+    ...content,
+    rows: [
+      { id: 'p', title: 'Parent', start: '2026-10-05', end: '2026-10-09', values: { f7: '10' } },
+      {
+        id: 'b',
+        title: 'Own',
+        start: '2026-10-05',
+        end: '2026-10-09',
+        parent: 'p',
+        values: { f7: '20' },
+      },
+      { id: 'a', title: 'Inherits', start: '2026-10-05', end: '2026-10-09', parent: 'p' },
+    ],
+    columns: ['f7'],
+  }
+  renderGantt({}, start, FIELDS)
+  fireEvent.click(screen.getByRole('button', { name: 'Sort by Quarter' }))
+  expect(order()).toEqual(['Parent', 'Inherits', 'Own'])
+  writeSort('g', [])
+})
