@@ -6,7 +6,7 @@
 
 ## Why
 
-- Which fog does this clear: "what is stuck, and why?" A blocked stage is red on the plan with its reason next to it, and one filter shows only the trouble.
+- Which fog does this clear: "what is stuck, and why?" A blocked stage is red on the plan with its reason one hover away, and one filter shows only the trouble.
 - What this spec does not give: a "needs attention" list with a counter (Д66.4), comments on a stage (Д66.3), status from the tracker, notifications.
 
 | Principle | How the feature passes it |
@@ -34,7 +34,7 @@
 ### Filters
 
 7. **A "Plan status" filter in the existing filter bar**, next to fields and Person: Blocker, Risk, Overdue, Done, Not done. Stored in `filters` under the key `status` (values `blocker`, `risk`, `overdue`, `done`, `not_done`), so it shows as a chip and saves into views. Values within it match any; across keys all must match, as today. The label is not "Status", so it does not clash with a tracker's Status column.
-8. **What matches.** Only leaves match a plan status; their parents show above them. Blocker or Risk: an open stage has that flag. Done and Not done: the leaf's done state from spec 050, a task whose tracker answer is not at hand counting as not done. Overdue: the leaf is not done and it, or an open stage, ended before today in the browser's date; ending today is not overdue, weekends count. A row that follows a tracker task without a due date, whose end tiko guessed, is never overdue by that end.
+8. **What matches.** Only leaves match a plan status; their parents show above them. Blocker or Risk: an open stage has that flag. Done and Not done: the leaf's done state from spec 050, a task not loaded yet counting as not done. Where tasks are not at hand at all (sizing the module, placing a dropped card) the plan status is left out. Unknown values are ignored. While a bar or stage is dragged, rows keep their place in the filter until the drop. Overdue: the leaf is not done and it, or an open stage, ended before today in the browser's date; ending today is not overdue, weekends count. A row that follows a tracker task without a due date, whose end tiko guessed or set itself, is never overdue by that end.
 
 ### Where else
 

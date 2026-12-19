@@ -91,21 +91,20 @@ function keyVerdict(
   return own.length || teams.size ? 'miss' : 'blank'
 }
 
-/** Whether a leaf has one of the plan statuses. Without the tasks at hand a task row passes Done,
- * Not done and Overdue, as tracker field filters let every row through. */
-function statusMatch(row: Row, wanted: string[], now: Day, taskOf?: TaskOf) {
-  const task = taskOf?.(row)
-  const unknown = Boolean(row.key) && !taskOf
+/** Whether a leaf has one of the plan statuses; a task not loaded yet counts as not done. */
+function statusMatch(row: Row, wanted: string[], now: Day, taskOf: TaskOf) {
+  const task = taskOf(row)
   const done = leafDone(row, task)
   return wanted.some((value) => {
     if (value === 'blocker' || value === 'risk') return rowFlags(row, task)[value] > 0
-    if (unknown) return true
     if (value === 'done') return done
     if (value === 'not_done') return !done
     if (value !== 'overdue' || done) return false
-    // An end tiko guessed for a task without a due date was never promised.
-    const guessed = follows(row, false) && trackerSpan(task)?.guess === 'end'
-    if (!guessed && parseDay(row.end) < now) return true
+    // A row that follows its task ends where the tracker says; without a due date there, the
+    // end is tiko's guess and was never promised.
+    const tracked = follows(row, false) ? trackerSpan(task) : null
+    const promised = !follows(row, false) || (tracked !== null && tracked.guess !== 'end')
+    if (promised && parseDay(row.end) < now) return true
     return (row.stages ?? []).some((s) => !s.done && parseDay(s.end) < now)
   })
 }
@@ -122,7 +121,11 @@ export function shownRows(
   const all = visibleRows(content.rows)
   const active = activeFilters(content, planning.enabled)
   if (!active) return all
-  const { [STATUS]: status, ...filters } = active
+  const { [STATUS]: chosen, ...filters } = active
+  // Without the tasks at hand (sizing the module, placing a drop) the plan status is left out:
+  // it would answer for task rows without their status. Unknown values are ignored.
+  const known = taskOf && chosen?.filter((value) => STATUSES.some((s) => s.value === value))
+  const status = known?.length ? known : undefined
   const byId = new Map(content.rows.map((r) => [r.id, r]))
   const keep = new Set<string>()
   // Matches and the blank rows under them; a blank row shows only under one of these, so a row
@@ -140,7 +143,7 @@ export function shownRows(
   const parents = new Set(content.rows.map((r) => r.parent))
   for (const row of content.rows) {
     if (!shown.has(row.id)) continue
-    if (status && (parents.has(row.id) || !statusMatch(row, status, now, taskOf))) continue
+    if (status && (parents.has(row.id) || !statusMatch(row, status, now, taskOf!))) continue
     for (let at: Row | undefined = row; at && !keep.has(at.id);) {
       keep.add(at.id)
       at = at.parent ? byId.get(at.parent) : undefined

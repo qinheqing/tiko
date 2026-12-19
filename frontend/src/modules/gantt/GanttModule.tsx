@@ -58,7 +58,7 @@ import {
 } from '@/modules/gantt/drag-store'
 import { useRowDrag } from '@/modules/gantt/useRowDrag'
 import { select } from '@/modules/gantt/drag'
-import { activeFilters, FILTER_BAR, shownRows } from '@/modules/gantt/filters'
+import { activeFilters, FILTER_BAR, shownRows, withFilters } from '@/modules/gantt/filters'
 import { ConnectHandle, Links, type BarPlace, type Point } from '@/modules/gantt/Links'
 import { Milestone } from '@/modules/gantt/Milestone'
 import {
@@ -455,11 +455,16 @@ export function GanttModule({
     }
     return text
   }
-  const visible = shownRows(
-    sorted ? { ...content, rows: sortTree(content.rows, sort, sortValue) } : content,
-    planning,
-    taskOf,
-  )
+  const ordered = (plan: GanttContent) =>
+    sorted ? { ...plan, rows: sortTree(plan.rows, sort, sortValue) } : plan
+  // Filters pick rows as the plan was at the press: a bar dragged past today under Overdue keeps
+  // its row until the drop, or it would vanish mid-drag and drop the wrong date.
+  const held = dragged && new Set(shownRows(base, planning, taskOf).map(({ row }) => row.id))
+  const visible = held
+    ? shownRows(withFilters(ordered(content), {}), planning, taskOf).filter(({ row }) =>
+        held.has(row.id),
+      )
+    : shownRows(ordered(content), planning, taskOf)
   const sayNoMove = () => toast('Clear the sort to move rows', { id: 'gantt-sorted' })
   const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
   const more = visible.length - capped.length

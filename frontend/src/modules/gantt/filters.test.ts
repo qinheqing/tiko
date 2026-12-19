@@ -280,8 +280,9 @@ describe('plan status', () => {
       stages: [flagged('blocker', { done: true })],
     }),
   ]
+  const none = () => undefined
   const ids = (filters: GanttContent['filters']) =>
-    shownRows(gantt(filters, { rows: tree }), planning, undefined, now).map(({ row }) => row.id)
+    shownRows(gantt(filters, { rows: tree }), planning, none, now).map(({ row }) => row.id)
 
   it('picks leaves by their open flags and shows their parents', () => {
     expect(ids({ status: ['blocker'] })).toEqual(['hyp', 'epic', 'blocked'])
@@ -323,11 +324,50 @@ describe('plan status', () => {
     expect(shown).toEqual([])
   })
 
-  it('lets task rows through when their tasks are not at hand', () => {
+  it('leaves the plan status out without the tasks at hand, and ignores unknown values', () => {
     const tasks = [row('t', { key: 'DEV-1', start: '2026-10-01', end: '2026-10-07' })]
     expect(
       shownRows(gantt({ status: ['done'] }, { rows: tasks }), planning, undefined, now),
     ).toHaveLength(1)
+    expect(ids({ status: ['someday'] })).toHaveLength(tree.length)
+  })
+
+  it('a task without dates in its tracker is never overdue by the end tiko gave it', () => {
+    const task = { state: 'ok', status_category: 'new' } as Task
+    const undated = [
+      row('t', { key: 'DEV-2', follow: true, start: '2026-10-01', end: '2026-10-07' }),
+    ]
+    const plan = gantt({ status: ['overdue'] }, { rows: undated })
+    expect(shownRows(plan, planning, () => task, now)).toEqual([])
+    expect(shownRows(plan, planning, none, now)).toEqual([])
+  })
+
+  it('an open stage past today makes a leaf overdue; a done one does not', () => {
+    const stage = (id: string, start: string, end: string, done?: boolean) => ({
+      id,
+      type: 't1',
+      start,
+      end,
+      people: [],
+      ...(done && { done }),
+    })
+    const plan = [
+      row('open', {
+        start: '2026-10-05',
+        end: '2026-10-30',
+        stages: [stage('a', '2026-10-05', '2026-10-09'), stage('b', '2026-10-21', '2026-10-30')],
+      }),
+      row('ticked', {
+        start: '2026-10-05',
+        end: '2026-10-30',
+        stages: [
+          stage('c', '2026-10-05', '2026-10-09', true),
+          stage('d', '2026-10-21', '2026-10-30'),
+        ],
+      }),
+    ]
+    const shown = shownRows(gantt({ status: ['overdue'] }, { rows: plan }), planning, none, now)
+    expect(shown.map(({ row }) => row.id)).toEqual(['open'])
   })
 
   it('offers the five statuses', () => {

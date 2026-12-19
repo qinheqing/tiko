@@ -357,8 +357,8 @@ function StageBar({
             ref={bar}
             role="button"
             tabIndex={0}
-            aria-haspopup="dialog"
-            aria-expanded={open}
+            aria-haspopup={readOnly ? undefined : 'dialog'}
+            aria-expanded={readOnly ? undefined : open}
             aria-label={`${name} stage of ${row.title || row.key || 'row'}`}
             aria-description={formatSpan(span, days)}
             onPointerDown={start('move')}
@@ -400,7 +400,13 @@ function StageBar({
             </span>
             {/* Inside the bar's button: pointer only, the stage popover lists the same people. */}
             {!below && crowded && (
-              <PeopleButton named={named} stage={name} className="ml-auto" inBar />
+              <PeopleButton
+                named={named}
+                stage={name}
+                // A viewer's bar opens for its tooltip only, not for clicks.
+                className={cn('ml-auto', readOnly && 'pointer-events-none')}
+                inBar
+              />
             )}
             {!readOnly && !box.clippedStart && (
               <span
