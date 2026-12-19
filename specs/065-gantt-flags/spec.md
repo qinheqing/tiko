@@ -27,9 +27,9 @@
 
 ### How it looks
 
-4. **On the bar:** a ring outside the bar, `--destructive` for blocker, `--warning` for risk. The inset red ring and "!" of a person away stay as they are, so the two do not read as one. The reason shows in the bar's tooltip, whole and wrapped, not on the plan: text beside the bars crowded it and was cut where stages sit close (owner, 2026-12-19). Viewers get bar tooltips too: the bar alone opens to their pointer for hover, without clicks or drags (owner, 2026-12-19).
+4. **On the bar:** a ring outside the bar, `--destructive` for blocker, `--warning` for risk. The inset red ring and "!" of a person away stay as they are, so the two do not read as one. The reason shows in the bar's tooltip, whole and wrapped, not on the plan: text beside the bars crowded it and was cut where stages sit close. Viewers get bar tooltips too: the bar alone opens to their pointer for hover, without clicks or drags.
 5. **In the row:** a small icon in the label column, the worst kind of the row's open stages (blocker over risk). A parent shows the worst kind over its branch's leaves with the count of open flagged stages, titled "1 blocker, 1 risk", so a folded group still tells. A parent's own stages are hidden leftovers and do not count.
-6. **No reason text on the plan, no switch for it.** Dropped after the first stand: the tooltip already shows the reason.
+6. **No reason text on the plan, no switch for it.** The tooltip already shows the reason.
 
 ### Filters
 
