@@ -8,7 +8,9 @@ import {
   ListIndentIncrease,
   ListPlus,
   ListTree,
+  OctagonAlert,
   PinOff,
+  TriangleAlert,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,6 +26,7 @@ import { credentialName, shortKey, sourceName } from '@/sources/registry'
 import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 import { useReadOnly } from '@/canvas/readonly'
+import { flagsText, worst, type Flags } from '@/modules/gantt/flags'
 
 type Props = {
   row: Row
@@ -56,6 +59,8 @@ type Props = {
   onDone?: (done: boolean) => void
   /** A parent's done leaves over all leaves of its branch. */
   progress?: { done: number; total: number }
+  /** Open risks and blockers on the row's stages, or over a parent's branch; Planning on. */
+  flags?: Flags
 }
 
 /** The row's label: drag it to reorder, or out of the module to put it back on the board. */
@@ -81,6 +86,7 @@ export function GanttLabel({
   done: leafDone = false,
   onDone,
   progress,
+  flags,
 }: Props) {
   const readOnly = useReadOnly()
   const linkProps = useTaskLinkProps()
@@ -243,6 +249,7 @@ export function GanttLabel({
           {progress.done}/{progress.total}
         </span>
       )}
+      {flags && <FlagMark flags={flags} count={hasChildren} />}
       <span
         data-row-actions
         // Out of sight but in the tab order: hover or keyboard focus shows them.
@@ -294,5 +301,28 @@ function RowAction({
     <button type="button" aria-label={label} title={label} onClick={onClick} className={className}>
       <Icon className="size-3.5" />
     </button>
+  )
+}
+
+/** The worst open flag of a row, with a count on a parent so a folded group still tells. */
+function FlagMark({ flags, count }: { flags: Flags; count: boolean }) {
+  const kind = worst(flags)
+  if (!kind) return null
+  const Icon = kind === 'blocker' ? OctagonAlert : TriangleAlert
+  const text = flagsText(flags)
+  return (
+    <span
+      role="img"
+      aria-label={text}
+      title={text}
+      data-flag={kind}
+      className={cn(
+        'flex shrink-0 items-center gap-0.5 pl-1 text-[12px] font-medium tabular-nums',
+        kind === 'blocker' ? 'text-destructive' : 'text-warning',
+      )}
+    >
+      <Icon className="size-3.5" strokeWidth={2} />
+      {count && flags.blocker + flags.risk}
+    </span>
   )
 }

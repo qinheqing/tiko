@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type Node } from '@xyflow/react'
 import { useLayoutEffect } from 'react'
 import { beforeAll, expect, test, vi } from 'vitest'
@@ -2226,4 +2226,55 @@ test('Fit to the plan takes the dates the view draws, a following row its tracke
     '2026-11-27',
     'week',
   ])
+})
+
+const flagged = (flag: { kind: 'risk' | 'blocker'; reason?: string }, extra = {}) => {
+  const plan = staged([], extra)
+  plan.rows[0].stages![0].flag = flag
+  return plan
+}
+
+test('a stage is marked blocked in its popover; the reason is kept when the field is left', () => {
+  renderGantt({}, staged([]), PEOPLE)
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Build stage of Payment API' }), {
+    key: 'Enter',
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Blocker' }))
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker' })
+  const reason = screen.getByLabelText('Why is it blocked')
+  fireEvent.change(reason, { target: { value: '  Waiting for access ' } })
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker' })
+  fireEvent.blur(reason)
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker', reason: 'Waiting for access' })
+  fireEvent.click(screen.getByRole('button', { name: 'None' }))
+  expect('flag' in rows()[0].stages![0]).toBe(false)
+})
+
+test('a flagged stage has a ring, its reason beside it and a mark in its row', () => {
+  renderGantt({}, flagged({ kind: 'risk', reason: 'Vendor late' }), PEOPLE)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  expect(bar.dataset.flag).toBe('risk')
+  expect(bar.style.boxShadow).toContain('var(--warning)')
+  expect(document.querySelector('[data-flag-reason]')?.textContent).toBe('Vendor late')
+  expect(screen.getByRole('img', { name: '1 risk' })).toBeTruthy()
+})
+
+test('reasons can be hidden, and a done stage shows no flag', () => {
+  renderGantt({}, flagged({ kind: 'blocker', reason: 'No access' }, { flagReasons: false }), PEOPLE)
+  expect(document.querySelector('[data-flag-reason]')).toBeNull()
+  expect(screen.getByRole('img', { name: '1 blocker' })).toBeTruthy()
+  cleanup()
+  const done = flagged({ kind: 'blocker', reason: 'No access' })
+  done.rows[0].stages![0].done = true
+  renderGantt({}, done, PEOPLE)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  expect(bar.dataset.flag).toBeUndefined()
+  expect(screen.queryByRole('img', { name: /blocker/ })).toBeNull()
+})
+
+test('a viewer reads the whole reason on hover', () => {
+  renderGantt({}, flagged({ kind: 'risk', reason: 'Vendor late' }), PEOPLE, undefined, true)
+  const reason = document.querySelector<HTMLElement>('[data-flag-reason]')!
+  expect(reason.title).toBe('Vendor late')
+  expect(reason.className).toContain('pointer-events-auto')
 })

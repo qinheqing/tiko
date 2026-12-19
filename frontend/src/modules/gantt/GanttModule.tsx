@@ -73,6 +73,7 @@ import {
   type Tracked,
 } from '@/modules/gantt/follow'
 import { leafDone, progress, syncDone, tickRow } from '@/modules/gantt/done'
+import { branchFlags, rowFlags } from '@/modules/gantt/flags'
 import {
   addLink,
   addMilestone,
@@ -985,6 +986,13 @@ export function GanttModule({
                             ? progress(content.rows, indexOf.get(row.id)!, taskOf)
                             : undefined
                         }
+                        flags={
+                          !planning.enabled
+                            ? undefined
+                            : hasChildren
+                              ? branchFlags(content.rows, indexOf.get(row.id)!, taskOf)
+                              : rowFlags(row, taskOf(row))
+                        }
                       />
                     </Shift>
                   )}
@@ -1174,6 +1182,7 @@ export function GanttModule({
                           below={content.people === 'below'}
                           label={stagesLabel(row, taskOf(row))}
                           done={leafDone(row, task)}
+                          reasons={content.flagReasons !== false}
                           {...trackerNotes(row, hasChildren, task, off)}
                           onRow={(next) =>
                             // Replayed on the row as it is then: what others changed meanwhile stays.
@@ -1564,6 +1573,15 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
                   }}
                 >
                   Working days only
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={content.flagReasons !== false}
+                  onCheckedChange={(on) => {
+                    const { flagReasons: _reasons, ...rest } = content
+                    onChange(on ? rest : { ...content, flagReasons: false })
+                  }}
+                >
+                  Show risk and blocker reasons
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings('planning')}>

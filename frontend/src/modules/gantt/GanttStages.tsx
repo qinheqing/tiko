@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2, Users } from 'lucide-react'
+import { OctagonAlert, Plus, TriangleAlert, Trash2, Users } from 'lucide-react'
 import {
   Fragment,
   useEffect,
@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DatesTip } from '@/modules/gantt/GanttBar'
 import { tickStage } from '@/modules/gantt/done'
+import { FLAG_RING, flagOf, flagStage, openFlag, type FlagKind } from '@/modules/gantt/flags'
+import { useReadOnly } from '@/canvas/readonly'
 import { GUESS_EDGE, GUESS_FADE, type Guess } from '@/modules/gantt/follow'
 import type { Row } from '@/modules/gantt/rows'
 import { StagePeople, stagePeople, type Named } from '@/modules/gantt/StagePeople'
@@ -68,6 +70,8 @@ type Props = {
   notes?: string[]
   /** A done leaf: its bars are hatched and struck through. */
   done?: boolean
+  /** Flag reasons drawn right of their bars. */
+  reasons: boolean
   onRow: (row: Row) => void
 }
 
@@ -75,6 +79,8 @@ type Props = {
 const CLICK_WEEK = 7
 const CLICK_WORK_WEEK = 5
 const MOVE_PX = 3
+// Less free room than this after a bar and its reason is left to the tooltip.
+const REASON_ROOM = 24
 // The `px-1.5` of the bar and the `px-0.5` of the line under it, both sides.
 const BAR_PADDING = 12
 const BELOW_PADDING = 4
@@ -101,6 +107,7 @@ export function GanttStages({
   guess,
   notes,
   done,
+  reasons,
   onRow,
 }: Props) {
   const getZoom = useZoom()
@@ -167,7 +174,7 @@ export function GanttStages({
         setGhost(null)
       }}
     >
-      {stages.map((stage) => (
+      {stages.map((stage, i) => (
         <StageBar
           key={stage.id}
           row={row}
@@ -182,6 +189,13 @@ export function GanttStages({
           guess={stage.id === BARE ? guess : undefined}
           notes={stage.id === BARE ? notes : undefined}
           done={done}
+          reasons={reasons}
+          // A reason runs up to the next stage, or to the end of the timeline.
+          until={
+            stages[i + 1]
+              ? (barBox(stageSpan(stages[i + 1]), axis)?.left ?? axis.width)
+              : axis.width
+          }
           open={open === stage.id}
           onOpen={(next) => setOpen(next ? stage.id : null)}
           onRow={onRow}
@@ -217,6 +231,9 @@ type BarProps = {
   guess?: Guess
   notes?: string[]
   done?: boolean
+  reasons: boolean
+  /** Where the room for this stage's reason ends. */
+  until: number
   open: boolean
   onOpen: (open: boolean) => void
   onRow: (row: Row) => void
@@ -236,12 +253,15 @@ function StageBar({
   guess,
   notes,
   done,
+  reasons,
+  until,
   open,
   onOpen,
   onRow,
   onReopen,
 }: BarProps) {
   const getZoom = useZoom()
+  const readOnly = useReadOnly()
   const drag = useRef<{
     x: number
     zoom: number
@@ -269,6 +289,7 @@ function StageBar({
   const finished = Boolean(done || stage.done)
   // Work that is over raises no time off warning.
   const away = finished ? [] : awayDuring(span, stage.people, people).map(awayLine)
+  const flag = openFlag(stage, Boolean(done))
   // Names that do not fit turn into a people button; the hidden copy says how wide they are,
   // once per text, since reading a width lays out the page and rows come and go as it scrolls.
   const textKey = `${below ? 1 : 0}|${name}|${names}`
@@ -365,10 +386,17 @@ function StageBar({
               left: box.left,
               width: Math.max(box.width, 4),
               ...(guess && GUESS_FADE[guess]),
-              ...(type && stageColors(type.hue)),
-              // Over the type's own inset ring, so the warning wins.
-              ...(away.length > 0 && { boxShadow: 'inset 0 0 0 2px var(--destructive)' }),
+              boxShadow: [
+                // Over the type's own inset ring, so the warning wins.
+                away.length > 0
+                  ? 'inset 0 0 0 2px var(--destructive)'
+                  : type && stageColors(type.hue).boxShadow,
+                flag && FLAG_RING[flag.kind],
+              ]
+                .filter(Boolean)
+                .join(', '),
             }}
+            data-flag={flag?.kind}
           >
             {away.length > 0 && <AwayMark />}
             <span className="truncate">
@@ -395,6 +423,23 @@ function StageBar({
             )}
           </div>
         </PopoverAnchor>
+        {flag?.reason &&
+          reasons &&
+          !box.clippedEnd &&
+          until - (box.left + width) >= REASON_ROOM && (
+            <span
+              data-flag-reason
+              title={flag.reason}
+              className={cn(
+                'text-muted-foreground absolute top-1.5 truncate text-[12px] leading-[22px]',
+                // Over the free days a drag draws a stage on; viewers hover it for the whole text.
+                readOnly ? 'pointer-events-auto' : 'pointer-events-none',
+              )}
+              style={{ left: box.left + width + 6, maxWidth: until - (box.left + width) - 10 }}
+            >
+              {flag.reason}
+            </span>
+          )}
         {known === undefined && (
           <span
             ref={measure}
@@ -423,7 +468,15 @@ function StageBar({
           span={span}
           axis={axis}
           note={`${names ? `${name} · ${names}` : name} · ${label}`}
-          warnings={[...away, ...(notes ?? [])]}
+          warnings={[
+            ...(flag
+              ? [
+                  `${flag.kind === 'blocker' ? 'Blocker' : 'Risk'}${flag.reason ? `: ${flag.reason}` : ''}`,
+                ]
+              : []),
+            ...away,
+            ...(notes ?? []),
+          ]}
           shown={dragging}
           left={box.left}
           right={box.left + box.width}
@@ -456,6 +509,11 @@ function StageBar({
             assignees={assignees}
             away={away}
             onDone={stage.id === BARE ? undefined : (next) => onRow(tickStage(row, stage.id, next))}
+            onFlag={
+              stage.id === BARE
+                ? undefined
+                : (kind, reason) => onRow(flagStage(row, stage.id, flagOf(kind, reason)))
+            }
             onRow={onRow}
             onReopen={onReopen}
             onClose={() => onOpen(false)}
@@ -549,6 +607,7 @@ function StageForm({
   dates,
   away,
   onDone,
+  onFlag,
   onRow,
   onReopen,
   onClose,
@@ -564,6 +623,8 @@ function StageForm({
   away: string[]
   /** Ticks this stage; undefined for the bar of a row without stages. */
   onDone?: (done: boolean) => void
+  /** Sets this stage's risk or blocker; undefined for the bar of a row without stages. */
+  onFlag?: (kind: FlagKind | null, reason: string) => void
   onRow: (row: Row) => void
   onReopen: (id: string) => void
   onClose: () => void
@@ -688,6 +749,7 @@ function StageForm({
           </label>
         )}
       </div>
+      {onFlag && <FlagField flag={stage.flag} onFlag={onFlag} />}
       {away.map((line) => (
         <p key={line} className="text-destructive text-[12px]">
           {line}
@@ -718,6 +780,83 @@ function StageForm({
             Delete stage
           </Button>
         </div>
+      )}
+    </div>
+  )
+}
+
+const KINDS: { kind: FlagKind | null; label: string }[] = [
+  { kind: null, label: 'None' },
+  { kind: 'risk', label: 'Risk' },
+  { kind: 'blocker', label: 'Blocker' },
+]
+
+/** Risk or blocker and why; the reason is kept on blur, Enter or when the popover closes. */
+function FlagField({
+  flag,
+  onFlag,
+}: {
+  flag: Stage['flag']
+  onFlag: (kind: FlagKind | null, reason: string) => void
+}) {
+  const kind = flag?.kind ?? null
+  const [draft, setDraft] = useState(flag?.reason ?? '')
+  const saved = (flag?.reason ?? '').trim()
+  const pending = useRef<(() => void) | null>(null)
+  // A reason changed elsewhere shows here unless this person is typing one.
+  useEffect(() => {
+    if (!pending.current) setDraft(flag?.reason ?? '')
+  }, [flag?.reason])
+  const commit = () => {
+    pending.current = null
+    if (kind && draft.trim() !== saved) onFlag(kind, draft)
+  }
+  useLayoutEffect(() => {
+    if (pending.current) pending.current = commit
+  })
+  useEffect(() => () => pending.current?.(), [])
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div role="group" aria-label="Stage status" className="flex items-center gap-1">
+        <span className="text-muted-foreground mr-1 text-[12px]">Status</span>
+        {KINDS.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={kind === option.kind}
+            onClick={() => {
+              pending.current = null
+              onFlag(option.kind, option.kind ? draft : '')
+            }}
+            className={cn(
+              'hover:bg-accent flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[12px]',
+              kind === option.kind && 'border-primary bg-accent font-medium',
+            )}
+          >
+            {option.kind === 'risk' && <TriangleAlert className="text-warning size-3" />}
+            {option.kind === 'blocker' && <OctagonAlert className="text-destructive size-3" />}
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {kind && (
+        <Input
+          aria-label={kind === 'blocker' ? 'Why is it blocked' : 'What is the risk'}
+          placeholder={kind === 'blocker' ? 'Why is it blocked?' : 'What is the risk?'}
+          maxLength={200}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            pending.current = commit
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            commit()
+          }}
+          className="h-8"
+        />
       )}
     </div>
   )

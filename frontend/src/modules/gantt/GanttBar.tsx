@@ -252,7 +252,12 @@ export function DatesTip({
     >
       <span className="font-semibold tabular-nums">{formatSpan(span, countDays(axis, span))}</span>
       {!shown && <span className="truncate opacity-70">{note}</span>}
-      {!shown && warnings.map((line) => <span key={line}>{line}</span>)}
+      {!shown &&
+        warnings.map((line) => (
+          <span key={line} className="whitespace-normal">
+            {line}
+          </span>
+        ))}
     </span>
   )
 }
