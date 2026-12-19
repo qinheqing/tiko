@@ -261,7 +261,21 @@ export function GanttModule({
   // The pointer whose press holds the draft: another finger lifted elsewhere does not end it.
   const pressed = useRef<number | null>(null)
   const dropped = useRef(false)
-  const content = dragged ? settle(dragged.edit(base)).content : base
+  const edited = dragged ? settle(dragged.edit(base)).content : base
+  // A viewer folds rows for themselves only: the board keeps the editors' fold.
+  const [ownFold, setOwnFold] = useState<Record<string, boolean>>({})
+  const content =
+    readOnly && Object.keys(ownFold).length > 0
+      ? {
+          ...edited,
+          rows: edited.rows.map((r) => (r.id in ownFold ? { ...r, collapsed: ownFold[r.id] } : r)),
+        }
+      : edited
+  const fold = (next: GanttContent) => {
+    if (!readOnly) return onChange(next)
+    setOwnFold(Object.fromEntries(next.rows.map((r) => [r.id, Boolean(r.collapsed)])))
+    return true
+  }
   const drag = (edit: Edit) => {
     if (pressed.current === null) return onChange(edit(latest.current))
     if (dropped.current) return
@@ -389,7 +403,7 @@ export function GanttModule({
   const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
   const more = visible.length - capped.length
   const filtered = activeFilters(content, planning.enabled) !== null
-  const nested = !readOnly && content.rows.some((r) => r.parent)
+  const nested = content.rows.some((r) => r.parent)
   const indexOf = new Map(content.rows.map((r, i) => [r.id, i]))
   const barSpan = (row: Row) => branchSpan(content.rows, indexOf.get(row.id)!)
   const bars = new Map<string, BarPlace>()
@@ -826,10 +840,10 @@ export function GanttModule({
                 </span>
                 {nested && (
                   <>
-                    <FoldAll label="Expand all" onClick={() => onChange(foldAll(content, false))}>
+                    <FoldAll label="Expand all" onClick={() => fold(foldAll(content, false))}>
                       <ChevronsUpDown className="size-3.5" />
                     </FoldAll>
-                    <FoldAll label="Collapse all" onClick={() => onChange(foldAll(content, true))}>
+                    <FoldAll label="Collapse all" onClick={() => fold(foldAll(content, true))}>
                       <ChevronsDownUp className="size-3.5" />
                     </FoldAll>
                   </>
@@ -877,7 +891,7 @@ export function GanttModule({
                           )
                         }}
                         onToggle={() =>
-                          onChange(
+                          fold(
                             updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
                           )
                         }
@@ -1379,7 +1393,7 @@ function FoldAll({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="nodrag text-muted-foreground size-6 shrink-0"
+      className="nodrag text-muted-foreground pointer-events-auto size-6 shrink-0"
     >
       {children}
     </Button>
