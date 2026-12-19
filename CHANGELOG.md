@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- People who view a shared board see a Gantt bar's dates, people and notes on hover, as editors do, a stage's risk or blocker reason included.
 - Reactions hang under a card or a sticky as small tabs joined to its edge, so they no longer cover the key, the status or the text. Your own reaction is tinted, not see-through.
 - The cursor stays an arrow over the board and its elements, as in other whiteboards, instead of flickering between a pointing hand, an open hand and the arrow. The hand shows with the hand tool and while you drag.
 - A second click on a card closes its mini-card, and the mini-card's button reads **Open**, so it fits next to **Collapse card** for every tracker.

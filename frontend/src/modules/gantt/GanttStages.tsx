@@ -299,7 +299,8 @@ function StageBar({
   if (!box) return null
 
   const start = (grip: Grip) => (event: PointerEvent) => {
-    if (event.button !== 0) return
+    // A viewer only hovers for the tooltip.
+    if (readOnly || event.button !== 0) return
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = {
@@ -337,6 +338,7 @@ function StageBar({
   const handlers = { onPointerMove: move, onPointerUp: stop, onPointerCancel: stop }
   // Only the bar itself: the people button inside keeps its own keys.
   const key = (event: KeyboardEvent) => {
+    if (readOnly) return
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
     // Space would scroll or pan the canvas, Enter would select the node.
     event.preventDefault()
@@ -369,6 +371,8 @@ function StageBar({
               finished && 'done-hatch',
               box.clippedStart && 'rounded-l-none',
               box.clippedEnd && 'rounded-r-none',
+              // The module is closed to a viewer's pointer; the bar opens for its tooltip only.
+              readOnly && 'pointer-events-auto cursor-default active:cursor-default',
             )}
             data-guess={guess}
             data-done={finished || undefined}
@@ -398,14 +402,14 @@ function StageBar({
             {!below && crowded && (
               <PeopleButton named={named} stage={name} className="ml-auto" inBar />
             )}
-            {!box.clippedStart && (
+            {!readOnly && !box.clippedStart && (
               <span
                 aria-hidden
                 onPointerDown={start('start')}
                 className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize"
               />
             )}
-            {!box.clippedEnd && (
+            {!readOnly && !box.clippedEnd && (
               <span
                 aria-hidden
                 onPointerDown={start('end')}

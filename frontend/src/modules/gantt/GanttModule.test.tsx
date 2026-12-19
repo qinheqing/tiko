@@ -2304,10 +2304,17 @@ test('switching the kind while typing writes once, with the new kind and the tex
   expect(current()).toBe(kept)
 })
 
-test('a viewer sees a flag but has no status to change', () => {
-  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE, undefined, true)
+test('a viewer hovers a stage for its tooltip but cannot open or move it', () => {
+  renderGantt({}, flagged({ kind: 'risk', reason: 'Vendor late' }), PEOPLE, undefined, true)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  // The module is closed to a viewer's pointer; the bar alone opens for hover.
+  expect(bar.className).toContain('pointer-events-auto')
+  const before = rows()
+  press(bar, 500, 600)
   openBuild()
+  expect(rows()).toBe(before)
   expect(screen.queryByRole('group', { name: 'Stage status' })).toBeNull()
+  expect(within(bar.parentElement!).getByRole('tooltip').textContent).toContain('Risk: Vendor late')
 })
 
 test('a flagged bar keeps its type colours', () => {
@@ -2315,4 +2322,15 @@ test('a flagged bar keeps its type colours', () => {
   const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
   expect(bar.style.background).toContain('oklch')
   expect(bar.style.boxShadow).toContain('inset')
+})
+
+test('a viewer hovers a plain bar for its dates but cannot drag it', () => {
+  renderGantt({}, content, OFF, undefined, true)
+  const bar = screen.getAllByRole('slider')[0]
+  expect(bar.className).toContain('pointer-events-auto')
+  const before = rows()
+  fireEvent.pointerDown(bar, { clientX: 100, pointerId: 1 })
+  fireEvent.pointerMove(bar, { clientX: 200, pointerId: 1 })
+  fireEvent.pointerUp(bar, { pointerId: 1 })
+  expect(rows()).toBe(before)
 })

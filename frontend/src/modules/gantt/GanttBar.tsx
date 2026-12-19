@@ -16,6 +16,7 @@ import {
 import { useZoom } from '@/modules/expanded'
 import { GUESS_EDGE, GUESS_FADE, type Guess } from '@/modules/gantt/follow'
 import { cn } from '@/lib/utils'
+import { useReadOnly } from '@/canvas/readonly'
 
 const BAR_COLOR = {
   new: 'bg-status-new text-status-new-foreground',
@@ -43,6 +44,7 @@ type Props = {
 /** A row's bar: drag the body to move it, an end to change that date, in whole days. */
 export function GanttBar({ span, axis, label, task, summary, guess, notes, done, onSpan }: Props) {
   const getZoom = useZoom()
+  const readOnly = useReadOnly()
   const drag = useRef<{ x: number; zoom: number; grip: Grip; span: Span } | null>(null)
   const [dragging, setDragging] = useState(false)
   const box = barBox(span, axis)
@@ -61,6 +63,8 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
   }
 
   const start = (grip: Grip) => (event: PointerEvent) => {
+    // A viewer only hovers for the tooltip.
+    if (readOnly) return
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { x: event.clientX, zoom: getZoom(), grip, span }
@@ -132,18 +136,20 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
             task?.status_category === 'done' && 'line-through',
             box.clippedStart && 'rounded-l-none',
             box.clippedEnd && 'rounded-r-none',
+            // The module is closed to a viewer's pointer; the bar opens for its tooltip only.
+            readOnly && 'pointer-events-auto cursor-default active:cursor-default',
           )}
           style={{ left: box.left, width: Math.max(box.width, 4) }}
         >
           <span className="flex h-full items-center overflow-hidden px-1.5">{content}</span>
-          {!box.clippedStart && (
+          {!readOnly && !box.clippedStart && (
             <span
               aria-hidden
               onPointerDown={start('start')}
               className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize"
             />
           )}
-          {!box.clippedEnd && (
+          {!readOnly && !box.clippedEnd && (
             <span
               aria-hidden
               onPointerDown={start('end')}
@@ -185,6 +191,7 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
           done && !task && 'text-muted-foreground',
           box.clippedStart && 'rounded-l-none',
           box.clippedEnd && 'rounded-r-none',
+          readOnly && 'pointer-events-auto cursor-default active:cursor-default',
         )}
         data-guess={guess}
         data-done={done || undefined}
@@ -195,14 +202,14 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
         }}
       >
         {content}
-        {!box.clippedStart && (
+        {!readOnly && !box.clippedStart && (
           <span
             aria-hidden
             onPointerDown={start('start')}
             className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize"
           />
         )}
-        {!box.clippedEnd && (
+        {!readOnly && !box.clippedEnd && (
           <span
             aria-hidden
             onPointerDown={start('end')}
