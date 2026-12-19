@@ -2,6 +2,7 @@ import { absolute, detach } from '@/canvas/frames'
 import type { AppNode } from '@/canvas/types'
 import { findModule, parseContent } from '@/modules/registry'
 import type { PlanningState } from '@/planning/context'
+import type { Task } from '@/api/tasks'
 
 /** Height of a module's own header; module coordinates start below it. */
 export const MODULE_HEADER = 36
@@ -17,7 +18,12 @@ function size(node: AppNode) {
  * Dropped cards whose center lands on a module that takes cards become part of that module.
  * Returns the absorbed card ids, or null when nothing changed.
  */
-export function absorbCards(nodes: AppNode[], droppedIds: string[], planning: PlanningState) {
+export function absorbCards(
+  nodes: AppNode[],
+  droppedIds: string[],
+  planning: PlanningState,
+  tasks?: Record<string, Task>,
+) {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const dropped = new Set(droppedIds)
   const absorbed = new Set<string>()
@@ -43,7 +49,7 @@ export function absorbCards(nodes: AppNode[], droppedIds: string[], planning: Pl
     const parsed = def && parseContent(def, contents.get(target.id) ?? target.data.content)
     if (!def?.acceptCard || !parsed?.success) continue
     const at = { x: center.x - target.position.x, y: center.y - target.position.y - MODULE_HEADER }
-    const next = def.acceptCard(parsed.data, card.data, at, size(target).width, planning)
+    const next = def.acceptCard(parsed.data, card.data, at, size(target).width, planning, tasks)
     if (next === null) continue
     contents.set(target.id, next)
     absorbed.add(card.id)
