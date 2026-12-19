@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Reactions hang under a card or a sticky as small tabs joined to its edge, so they no longer cover the key, the status or the text. Your own reaction is tinted, not see-through.
+- A second click on a card closes its mini-card, and the mini-card's button reads **Open**, so it fits next to **Collapse card** for every tracker.
 - Everyone who can add a person to Planning can now import people from a table. Archiving the people who are not in the table stays with an admin.
 - Column edges in a Gantt are easier to grab for resizing, both the task column and the field columns.
 
