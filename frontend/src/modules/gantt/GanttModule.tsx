@@ -1660,7 +1660,15 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
   const [draft, setDraft] = useState({ start: content.start, end: content.end })
   const valid =
     Boolean(draft.start && draft.end) && fitsRange(parseDay(draft.start), parseDay(draft.end))
-  const fitted = fitToPlan(content)
+  const tasks = useContext(TasksContext)
+  // From the dates the view draws: a row that follows its tracker shows the tracker's.
+  const drawn = fitToPlan(
+    followTracker(content, (row) => {
+      const task = rowTask(row)
+      return task && tasks[taskRef(task)]
+    }),
+  )
+  const fitted = drawn && { ...content, start: drawn.start, end: drawn.end, scale: drawn.scale }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

@@ -441,9 +441,13 @@ class _Plan:
             self.mine.add(element_id)
         for frame_id, ids in unplaced.items():
             self._place(frame_id, ids)
-        timers = [n for n in self.nodes.values() if n["type"] == "timer"]
         made = any(self.nodes.get(i, {}).get("type") == "timer" for i in self.applied.created)
-        if made and sum(not n["data"].get("done") for n in timers) > MAX_TIMERS:
+        if made:
+            self._timer_limit()
+
+    def _timer_limit(self) -> None:
+        timers = [n for n in self.nodes.values() if n["type"] == "timer"]
+        if sum(not n["data"].get("done") for n in timers) > MAX_TIMERS:
             raise TimerLimit(f"A board holds at most {MAX_TIMERS} waiting reminders.")
 
     def _add_arrow(self, element: NewElement) -> None:
@@ -540,6 +544,8 @@ class _Plan:
             self._put(element_id, {**node, "place": {**node["place"], "x": x, "y": y}})
 
     def change(self) -> None:
+        # A done reminder brought back, or given a new moment, waits again and counts.
+        reopened = False
         for change in self.batch.changes:
             given = change.model_fields_set
             if change.id in self.edges:
@@ -551,11 +557,15 @@ class _Plan:
             if "label" in given:
                 raise ValidationFailed(f"{change.id}: only an arrow takes label")
             node = self._restyle(change, node, given)
+            was_done = node["type"] == "timer" and bool(node["data"].get("done"))
             node = self._retime(change, node, given)
+            reopened |= was_done and not node["data"].get("done")
             node = self._resize(change, node, given)
             node = self._reattach(change, node, given)
             self._put(change.id, self._move(change, node, given))
             self.applied.ids.append(change.id)
+        if reopened:
+            self._timer_limit()
 
     def _relabel(self, change: Change, given: set[str]) -> None:
         if given != {"id", "label"}:

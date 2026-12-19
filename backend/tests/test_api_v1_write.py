@@ -526,6 +526,11 @@ def test_a_board_holds_fifty_waiting_reminders(admin, setup):
     saved = admin.put(f"/api/boards/{board_id}", json={"version": current["version"], "doc": doc})
     assert saved.status_code == 200
     assert add(key, board_id, {"kind": "timer", "at": soon()}).status_code == 200
+    url = f"/api/v1/boards/{board_id}/elements"
+    back = key.patch(url, json={"changes": [{"id": "agent-r0", "done": False}]})
+    assert (back.status_code, code(back)) == (409, "timer_limit")
+    again = key.patch(url, json={"changes": [{"id": "agent-r0", "at": soon(30)}]})
+    assert (again.status_code, code(again)) == (409, "timer_limit")
 
 
 def test_only_the_apis_reminders_change_and_go_with_their_card(admin, setup):
