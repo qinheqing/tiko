@@ -129,7 +129,7 @@ export function GanttLabel({
           aria-label={`${row.collapsed ? 'Expand' : 'Collapse'} ${name}`}
           aria-expanded={!row.collapsed}
           onClick={onToggle}
-          className="text-muted-foreground hover:text-foreground -mx-0.5 shrink-0 rounded-sm"
+          className="text-muted-foreground hover:text-foreground pointer-events-auto -mx-0.5 shrink-0 rounded-sm"
         >
           {row.collapsed ? (
             <ChevronRight className="size-3.5" />

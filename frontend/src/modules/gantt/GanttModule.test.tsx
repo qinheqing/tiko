@@ -562,7 +562,7 @@ test('a stage dragged right with Alt pushes the later ones; without Alt it stops
   expect([s2.start, s3.start].map(parseDay)).toEqual([before[1] + days, before[2] + days])
 })
 
-test('Collapse all and Expand all fold every parent in one change, hidden for viewers', () => {
+test('Collapse all and Expand all fold every parent in one change', () => {
   const nested: GanttContent = {
     ...content,
     rows: [
@@ -580,17 +580,23 @@ test('Collapse all and Expand all fold every parent in one change, hidden for vi
   expect(screen.getByRole('slider', { name: 'Copy dates' })).toBeTruthy()
 })
 
-test('a viewer gets no fold-all buttons', () => {
-  renderGantt(
-    {},
-    { ...content, rows: [content.rows[0], { ...content.rows[1], parent: 'a' }] },
-    OFF,
-    {
-      'DEMO-1': task,
-    },
-    true,
+test('a viewer folds rows for themselves, the board stays as it was', () => {
+  const before = { ...content, rows: [content.rows[0], { ...content.rows[1], parent: 'a' }] }
+  renderGantt({}, before, OFF, { 'DEMO-1': task }, true)
+  // The module body ignores a viewer's pointer; the fold buttons must not.
+  expect(screen.getByRole('button', { name: 'Collapse DEMO-1' }).className).toContain(
+    'pointer-events-auto',
   )
-  expect(screen.queryByRole('button', { name: 'Collapse all' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Collapse all' }).className).toContain(
+    'pointer-events-auto',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse DEMO-1' }))
+  expect(screen.queryByRole('slider', { name: 'Design review dates' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+  expect(screen.getByRole('slider', { name: 'Design review dates' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+  expect(screen.queryByRole('slider', { name: 'Design review dates' })).toBeNull()
+  expect(rows()).toEqual(before.rows)
 })
 
 test('each stage has a tooltip of its own', () => {

@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Importing a board whose Gantt is near its size limit no longer fails with a server error: tiko says the Gantt grows too large once its people and stages are matched.
 - The query box no longer suggests the same function twice, such as `openSprints()` for a Linear cycle.
 - On a live board, a change someone else made to an arrow or an element is no longer overwritten by the value it had a moment before.
+- Viewers of a board can now expand and collapse Gantt rows, one by one or all at once. The fold is theirs alone: the board stays as its editors left it.
 - Gantt columns no longer spill past the Gantt on the board. Columns that do not fit leave the timeline in view and wait behind a +N button that opens the expanded view, where every column shows. In the expanded view, columns wider than the window now scroll sideways with the timeline instead of covering it.
 
 ## [2026.12.1] - 2026-12-14
