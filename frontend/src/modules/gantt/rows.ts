@@ -3,6 +3,7 @@ import type { Task } from '@/api/tasks'
 import { taskRef, type TaskLink } from '@/canvas/tasks-context'
 import { columnsMinWidth, columnsWidth, MIN_TIMELINE } from '@/modules/gantt/fields'
 import { FILTER_BAR, shownRows } from '@/modules/gantt/filters'
+import { followTracker } from '@/modules/gantt/follow'
 import type { GanttContent } from '@/modules/gantt/schema'
 import {
   dayAt,
@@ -165,7 +166,9 @@ export function acceptCard(
     const link = rowTask(row)
     return link && tasks?.[taskRef(link)]
   }
-  const visible = shownRows(content, planning, tasks && taskOf)
+  // Following rows are judged on their tracker dates, as drawn; the card goes into the stored plan.
+  const drawn = tasks ? followTracker(content, taskOf) : content
+  const visible = shownRows(drawn, planning, tasks && taskOf)
   const slot = Math.min(
     Math.max(
       Math.round((at.y - rowsTop(content, planning)) / rowHeight(content, planning.enabled)),

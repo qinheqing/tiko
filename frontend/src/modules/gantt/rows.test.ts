@@ -104,6 +104,32 @@ describe('card drop', () => {
     expect(next.rows.map((r) => r.key ?? r.id)).toEqual(['x', 'DEMO-5', 'DEMO-7', 'y'])
   })
 
+  it('judges a following row on its tracker dates, as the Gantt draws it', () => {
+    const ON = { ...OFF, enabled: true }
+    const plan: GanttContent = {
+      ...base,
+      filters: { status: ['overdue'] },
+      rows: [
+        { id: 'x', title: 'x', start: '2099-01-05', end: '2099-01-09' },
+        // Stored as ahead; the tracker moved its due date into the past.
+        { id: 'f', key: 'DEMO-5', title: '', follow: true, start: '2099-01-05', end: '2099-01-09' },
+        { id: 'y', title: 'y', start: '2026-10-05', end: '2026-10-09' },
+      ],
+    }
+    const tasks = {
+      'DEMO-5': {
+        state: 'ok',
+        status_category: 'new',
+        start: '2026-10-01',
+        due: '2026-10-02',
+      } as Task,
+    }
+    const at = { x: 300, y: rowsTop(plan, ON) + rowHeight(plan, true) }
+    const next = acceptCard(plan, { key: 'DEMO-7' }, at, WIDTH, ON, tasks)!
+    expect(next.rows.map((r) => r.key ?? r.id)).toEqual(['x', 'DEMO-5', 'DEMO-7', 'y'])
+    expect(next.rows[1]).toMatchObject({ start: '2099-01-05', end: '2099-01-09' })
+  })
+
   it('is refused for a task already on the chart', () => {
     expect(acceptCard(base, { key: 'DEMO-1' }, { x: 300, y: 60 }, WIDTH, OFF)).toBeNull()
   })
