@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Fold Gantt columns you do not need right now: click a column's name to turn it into a thin strip, and click the strip to bring it back at the same width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
+- Sort a Gantt by its columns: by a field, by name or by dates, with up to three keys. The sort is yours alone and keeps each task under its parent; clear it and the rows come back in the order your team arranged. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
 
 ### Changed
 

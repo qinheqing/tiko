@@ -37,6 +37,8 @@ import {
   trackerValues,
 } from '@/modules/gantt/fields'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
+import { SortArrow } from '@/modules/gantt/GanttSort'
+import type { SortKey } from '@/modules/gantt/sort'
 import { HEADER, type Row } from '@/modules/gantt/rows'
 import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { Shift } from '@/modules/gantt/drag-store'
@@ -69,6 +71,9 @@ type Props = {
   /** A width drag: drawn as it goes, written on release. */
   drag: (edit: Edit) => void
   onRow: (row: Row) => void
+  /** This person's sort, kept in their browser (spec 064). */
+  sort?: SortKey[]
+  onSort?: (key: string, add: boolean) => void
 }
 
 /** Field columns between the titles and the timeline; an empty cell shows its parent's value. */
@@ -89,6 +94,8 @@ export function GanttColumns({
   onChange,
   drag,
   onRow,
+  sort = [],
+  onSort,
 }: Props) {
   const fieldOf = (id: string) => fields.find((f) => f.id === id)
   const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
@@ -121,7 +128,7 @@ export function GanttColumns({
           return (
             <div
               key={id}
-              className="relative flex shrink-0 border-r"
+              className="group/column relative flex shrink-0 border-r"
               style={{ width: columnWidth(content, id) }}
             >
               <button
@@ -130,11 +137,16 @@ export function GanttColumns({
                 aria-label={hint}
                 aria-expanded
                 data-fold={id}
-                className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center px-1.5 text-center font-medium"
+                className={cn(
+                  'text-muted-foreground hover:text-foreground hover:bg-accent flex size-full min-w-0 items-center justify-center px-1.5 text-center font-medium',
+                  // An arrow in use keeps its room; an idle one shows over the name on hover.
+                  sort.some((k) => k.key === id) && 'pr-6',
+                )}
                 onClick={(event) => fold(id, event)}
               >
                 <span className="truncate">{nameOf(id)}</span>
               </button>
+              {onSort && <SortArrow name={nameOf(id)} field={id} keys={sort} onSort={onSort} />}
               <ColumnResizer
                 label={`Resize the ${nameOf(id)} column`}
                 width={columnWidth(content, id)}

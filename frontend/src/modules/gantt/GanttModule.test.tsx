@@ -12,6 +12,7 @@ import { TasksContext } from '@/canvas/tasks-context'
 import type { AppNode, ModuleNode as ModuleNodeType } from '@/canvas/types'
 import { ModuleHostContext } from '@/modules/host-context'
 import { MAX_ROWS } from '@/modules/gantt/rows'
+import { writeSort } from '@/modules/gantt/sort'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { parseDay } from '@/modules/gantt/timeline'
 import type { ModuleHost } from '@/modules/types'
@@ -2139,4 +2140,76 @@ test('a drag ends when someone else removes the pressed row', () => {
   release(50, rowY(2))
   expect(rows().map((r) => r.id)).toEqual(['a', 'c'])
   screenBox.mockRestore()
+})
+
+const quarters = (): GanttContent => ({
+  ...content,
+  rows: [
+    { id: 'a', title: 'Alpha', start: '2026-10-05', end: '2026-10-09', values: { f7: 'Q4' } },
+    { id: 'a1', title: 'Alpha one', start: '2026-10-05', end: '2026-10-09', parent: 'a' },
+    { id: 'b', title: 'Beta', start: '2026-10-05', end: '2026-10-09' },
+    { id: 'c', title: 'Gamma', start: '2026-10-05', end: '2026-10-09', values: { f7: 'Q1' } },
+  ],
+  columns: ['f7'],
+})
+const order = () =>
+  screen.getAllByLabelText(/^Quarter of /).map((el) => el.getAttribute('aria-label')!.slice(11))
+
+test('a column sorts the rows on screen only, children stay under their parent', () => {
+  writeSort('g', [])
+  const start = quarters()
+  renderGantt({}, start, FIELDS)
+  fireEvent.click(screen.getByRole('button', { name: 'Sort by Quarter' }))
+  expect(order()).toEqual(['Gamma', 'Alpha', 'Alpha one', 'Beta'])
+  fireEvent.click(screen.getByRole('button', { name: 'Sorted by Quarter, ascending' }))
+  // Empty last both ways.
+  expect(order()).toEqual(['Alpha', 'Alpha one', 'Gamma', 'Beta'])
+  expect(rows()).toEqual(start.rows)
+  fireEvent.click(screen.getByRole('button', { name: 'Clear sort' }))
+  expect(order()).toEqual(['Alpha', 'Alpha one', 'Beta', 'Gamma'])
+})
+
+test('a sort survives a reload and keeps rows from moving', () => {
+  writeSort('g', [{ key: 'f7' }])
+  const start = quarters()
+  renderGantt({}, start, FIELDS)
+  expect(order()).toEqual(['Gamma', 'Alpha', 'Alpha one', 'Beta'])
+  fireEvent.click(screen.getByRole('button', { name: 'Indent Beta' }))
+  expect(rows()).toEqual(start.rows)
+  writeSort('g', [])
+})
+
+test('a viewer sorts too', () => {
+  writeSort('g', [])
+  renderGantt({}, quarters(), FIELDS, { 'DEMO-1': task }, true)
+  const arrow = screen.getByRole('button', { name: 'Sort by Quarter' })
+  // The module body ignores a viewer's pointer; the arrow must not.
+  expect(arrow.className).toContain('pointer-events-auto')
+  fireEvent.click(arrow)
+  expect(order()).toEqual(['Gamma', 'Alpha', 'Alpha one', 'Beta'])
+  writeSort('g', [])
+})
+
+test('an empty cell sorts by the value it shows from its parent', () => {
+  writeSort('g', [])
+  const start: GanttContent = {
+    ...content,
+    rows: [
+      { id: 'p', title: 'Parent', start: '2026-10-05', end: '2026-10-09', values: { f7: '10' } },
+      {
+        id: 'b',
+        title: 'Own',
+        start: '2026-10-05',
+        end: '2026-10-09',
+        parent: 'p',
+        values: { f7: '20' },
+      },
+      { id: 'a', title: 'Inherits', start: '2026-10-05', end: '2026-10-09', parent: 'p' },
+    ],
+    columns: ['f7'],
+  }
+  renderGantt({}, start, FIELDS)
+  fireEvent.click(screen.getByRole('button', { name: 'Sort by Quarter' }))
+  expect(order()).toEqual(['Parent', 'Inherits', 'Own'])
+  writeSort('g', [])
 })
