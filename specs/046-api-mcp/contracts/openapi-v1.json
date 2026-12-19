@@ -1257,6 +1257,64 @@
         "title": "FieldOut",
         "type": "object"
       },
+      "FlagIn": {
+        "additionalProperties": false,
+        "description": "A stage's risk or blocker; the reason is trimmed, an empty one means none.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "risk",
+              "blocker"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FlagIn",
+        "type": "object"
+      },
+      "FlagOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "risk",
+              "blocker"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FlagOut",
+        "type": "object"
+      },
       "FoundTask": {
         "properties": {
           "assignee": {
@@ -2912,6 +2970,16 @@
             "title": "End",
             "type": "string"
           },
+          "flag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3031,6 +3099,16 @@
               }
             ],
             "title": "End"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "follow": {
             "anyOf": [

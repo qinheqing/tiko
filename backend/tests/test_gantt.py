@@ -231,3 +231,27 @@ def test_follow_is_kept_and_absent_on_older_rows():
     )
     assert saved["rows"][0]["follow"] is True
     assert "follow" not in saved["rows"][1]
+
+
+def test_a_stage_takes_a_risk_or_blocker_flag():
+    flag = {"kind": "blocker", "reason": "Waiting for the vendor"}
+    stages = [stage("s1", "2026-10-05", "2026-10-09", flag=flag)]
+    content = gantt(rows=[row("a", stages=stages)], flagReasons=False)
+    dumped = content.model_dump(mode="json", exclude_none=True)
+    assert dumped["rows"][0]["stages"][0]["flag"] == flag
+    assert dumped["flagReasons"] is False
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [{"kind": "late"}, {"kind": "risk", "reason": ""}, {"kind": "risk", "reason": "x" * 201}],
+)
+def test_a_flag_has_a_known_kind_and_a_short_reason(flag):
+    with pytest.raises(ValidationError):
+        gantt(rows=[row("a", stages=[stage("s1", "2026-10-05", "2026-10-09", flag=flag)])])
+
+
+def test_content_without_flags_saves_unchanged():
+    raw = BASE | {"rows": [row("a", stages=[stage("s1", "2026-10-05", "2026-10-09")])]}
+    dumped = GanttContent.model_validate(raw).model_dump(mode="json", exclude_none=True)
+    assert "flag" not in dumped["rows"][0]["stages"][0] and "flagReasons" not in dumped

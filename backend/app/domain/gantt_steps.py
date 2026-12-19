@@ -16,6 +16,7 @@ from app.domain.errors import ValidationFailed
 from app.domain.gantt_bring import Brought, Make, land
 from app.domain.modules import validate_module
 from app.domain.modules.gantt import (
+    MAX_REASON,
     MAX_ROWS,
     MAX_STAGE_PEOPLE,
     MAX_VALUES,
@@ -65,7 +66,7 @@ _FIELDS: dict[str, set[str]] = {
     "remove_row": {"id", "branch"},
     "set_range": {"start", "end", "scale"},
     "add_stage": {"id", "row", "type", "start", "end", "people"},
-    "update_stage": {"id", "type", "start", "end", "people", "done"},
+    "update_stage": {"id", "type", "start", "end", "people", "done", "flag"},
     "remove_stage": {"id"},
     "add_milestone": {"id", "date", "title"},
     "update_milestone": {"id", "date", "title"},
@@ -94,6 +95,25 @@ _NEEDS: dict[str, set[str]] = {
 _NUMBER = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
 
 
+class FlagIn(BaseModel):
+    """A stage's risk or blocker; the reason is trimmed, an empty one means none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["risk", "blocker"]
+    reason: str | None = None
+
+    @model_validator(mode="after")
+    def _trim(self) -> "FlagIn":
+        self.reason = (self.reason or "").strip() or None
+        if self.reason and len(self.reason) > MAX_REASON:
+            raise ValueError(f"reason is over {MAX_REASON} characters")
+        return self
+
+    def stored(self) -> dict[str, str]:
+        return {"kind": self.kind, **({"reason": self.reason} if self.reason else {})}
+
+
 class Step(BaseModel):
     """One step: an `op` and the fields that op takes."""
 
@@ -110,6 +130,8 @@ class Step(BaseModel):
     shift: int | None = Field(default=None, ge=-1096, le=1096)
     follow: bool | None = None
     done: bool | None = None
+    # A stage's risk or blocker; null clears it.
+    flag: FlagIn | None = None
     # Field id to its value; null clears it.
     values: dict[FieldId, Value | None] | None = Field(default=None, max_length=MAX_VALUES)
     branch: bool | None = None
@@ -650,6 +672,11 @@ class _Plan:
                 stage["done"] = True
             else:
                 stage.pop("done", None)
+        if "flag" in given:
+            if step.flag:
+                stage["flag"] = step.flag.stored()
+            else:
+                stage.pop("flag", None)
         self._sort_stages(at, stages)
 
     def remove_stage(self, _: int, step: Step) -> None:

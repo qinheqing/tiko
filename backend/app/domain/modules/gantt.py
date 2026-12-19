@@ -40,6 +40,17 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+MAX_REASON = 200
+# Mirrors MAX_REASON in frontend/src/modules/gantt/schema.ts.
+Reason = Annotated[str, Field(min_length=1, max_length=MAX_REASON)]
+
+
+class Flag(_Strict):
+    kind: Literal["risk", "blocker"]
+    # Absent, not empty, when nobody wrote why.
+    reason: Reason | None = None
+
+
 class Stage(_Strict):
     id: ItemId
     # Ids from /api/planning; one the instance does not know is kept, so a copied board opens.
@@ -51,6 +62,8 @@ class Stage(_Strict):
     )
     # Ticked by hand, on a task row too; absent when not.
     done: bool | None = None
+    # Risk or blocker (spec 065); absent when the stage has none.
+    flag: Flag | None = None
 
     @model_validator(mode="after")
     def _rules(self) -> Self:
@@ -141,6 +154,8 @@ class GanttContent(_Strict):
     links: list[Link] = Field(default_factory=list, max_length=400)
     # Where stage people show; absent means inline, so older content stays the same.
     people: Literal["inline", "below"] | None = None
+    # Stage flags' reasons drawn next to their bars; only `false` is stored, absent means shown.
+    flagReasons: bool | None = None  # noqa: N815 - mirrors the frontend
     # Weekends hidden and days off not counted; absent means every day, as before.
     workingDays: bool | None = None  # noqa: N815 - mirrors the frontend
     # Field ids shown as columns, in order.
