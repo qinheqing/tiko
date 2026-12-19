@@ -101,7 +101,9 @@ import {
   updateRow,
   type Row,
 } from '@/modules/gantt/rows'
-import { boardColumns } from '@/modules/gantt/fields'
+import { boardColumns, trackerValues } from '@/modules/gantt/fields'
+import { TaskSort } from '@/modules/gantt/GanttSort'
+import { END, NAME, nextSort, sortTree, START, useSort, type SortValue } from '@/modules/gantt/sort'
 import type { Edit, GanttContent } from '@/modules/gantt/schema'
 import { newId } from '@/lib/id'
 import { land, withRules, type Brought, type Landed } from '@/modules/gantt/bring'
@@ -405,7 +407,49 @@ export function GanttModule({
   // A disabled button gave no reason, so people took the full plan for a bug.
   const sayFull = () =>
     toast(`A Gantt holds up to ${MAX_ROWS} rows. Remove some to add more.`, { id: 'gantt-full' })
-  const visible = shownRows(content, planning, taskOf)
+  // A person's own order on screen; the board keeps the order people dragged rows into.
+  const [storedSort, setSort] = useSort(id)
+  const sort = storedSort.filter(
+    ({ key }) =>
+      key === NAME ||
+      key === START ||
+      key === END ||
+      (planning.enabled && (content.columns ?? []).includes(key)),
+  )
+  const sorted = sort.length > 0
+  const onSort = (key: string, add: boolean) => setSort(nextSort(sort, key, add))
+  const spanAt = sort.some(({ key }) => key === START || key === END)
+    ? new Map(content.rows.map((r, i) => [r.id, i]))
+    : null
+  const sortValue = (row: Row, key: string): SortValue => {
+    if (key === NAME) return row.title || taskOf(row)?.summary || row.key || null
+    if (key === START || key === END) {
+      const span = branchSpan(content.rows, spanAt!.get(row.id)!)
+      return key === START ? span.start : span.end
+    }
+    const field = planning.fields.find((f) => f.id === key)
+    if (!field) return null
+    const text =
+      field.kind === 'tracker'
+        ? trackerValues(field, taskOf(row)).join(', ')
+        : (row.values?.[key] ?? '')
+    if (!text) return null
+    if (field.type === 'number') {
+      const n = Number(text)
+      return Number.isFinite(n) ? n : text
+    }
+    if (field.type === 'list') {
+      const at = field.options.indexOf(text)
+      return at < 0 ? text : at
+    }
+    return text
+  }
+  const visible = shownRows(
+    sorted ? { ...content, rows: sortTree(content.rows, sort, sortValue) } : content,
+    planning,
+    taskOf,
+  )
+  const sayNoMove = () => toast('Clear the sort to move rows', { id: 'gantt-sorted' })
   const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
   const more = visible.length - capped.length
   const filtered = activeFilters(content, planning.enabled) !== null
@@ -649,6 +693,8 @@ export function GanttModule({
     edgeTop: stickTop + HEADER,
     onDrop: (ids, aboveId, depth) => {
       pickRows(new Set(ids))
+      // On a sorted screen the row above is not the plan's: the drop would land elsewhere.
+      if (sorted) return sayNoMove()
       onChange(moveRows(content, ids, aboveId, depth))
     },
     onEject: (ids, screen) => {
@@ -844,6 +890,7 @@ export function GanttModule({
                 <span className="min-w-0 flex-1 truncate">
                   {formatRange(content.start, content.end)}
                 </span>
+                <TaskSort keys={sort} onSort={onSort} onClear={() => setSort([])} />
                 {nested && (
                   <>
                     <FoldAll label="Expand all" onClick={() => fold(foldAll(content, false))}>
@@ -901,8 +948,12 @@ export function GanttModule({
                             updateRow(content, row.id, (r) => ({ ...r, collapsed: !r.collapsed })),
                           )
                         }
-                        onIndent={() => onChange(indentAll(content, rowsFor(row.id)))}
-                        onOutdent={() => onChange(outdentAll(content, rowsFor(row.id)))}
+                        onIndent={() =>
+                          sorted ? sayNoMove() : onChange(indentAll(content, rowsFor(row.id)))
+                        }
+                        onOutdent={() =>
+                          sorted ? sayNoMove() : onChange(outdentAll(content, rowsFor(row.id)))
+                        }
                         onAddChild={() => addChildRow(row.id)}
                         onBring={bringFor(taskOf(row))}
                         onPress={(event) => rowDrag.press(event, row.id, rowsFor(row.id))}
@@ -1011,6 +1062,8 @@ export function GanttModule({
                 onChange={onChange}
                 drag={drag}
                 onRow={(next) => onChange(updateRow(content, next.id, () => next))}
+                sort={sort}
+                onSort={onSort}
               />
             )}
           </div>
