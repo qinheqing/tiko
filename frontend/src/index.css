@@ -316,6 +316,21 @@
   opacity: 1;
 }
 
+/* One cursor on the board, as in Figma and Miro: the arrow over the board, its elements and
+   arrows, a hand only with the hand tool and while dragging. React Flow's pointing hand on the
+   board and open hand on elements, beside the arrow on buttons, flickered on every move. */
+.react-flow .react-flow__pane.selection,
+.react-flow .react-flow__node.selectable,
+.react-flow .react-flow__node.draggable,
+.react-flow .react-flow__edge.selectable,
+.react-flow .react-flow__nodesselection-rect {
+  cursor: default;
+}
+.react-flow .react-flow__node.draggable.dragging,
+.react-flow .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+
 /* The add-reaction button shows the same way. */
 .react-flow__node .reaction-add {
   opacity: 0;
