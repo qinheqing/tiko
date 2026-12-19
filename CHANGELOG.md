@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-19
+
 ### Added
 
 - AI agents tick reminders done, or bring one back, through MCP and API v1. See [Reminders](https://docs.tiko.run/api/#reminders).
