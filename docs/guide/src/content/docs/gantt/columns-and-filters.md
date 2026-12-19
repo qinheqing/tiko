@@ -37,7 +37,7 @@ With Planning on, a strip above the Gantt filters its rows by any field or by pe
 - **Matching:** values of one field match any of them; different fields must all match. A value such as "Q4, Q1" matches each part.
 - **Inherited values** count, so a child matches its parent's Quarter. The parents of matching rows stay visible, and so do the rows under a match that leave the field empty, such as the epics of a hypothesis filtered by its teams. A row with another value hides with its empty rows, unless a row under it matches on its own.
 - **Team** also matches rows where a person of that team has a stage, so you can see where a team takes part across other teams' tasks.
-- **Plan status** narrows the plan to what needs talking about: **Blocker** and **Risk** pick tasks with a [flagged stage](../stages/#stages) that is not done, **Overdue** picks tasks that ended before today and are not done, **Done** and **Not done** follow the done marks. It picks tasks without subtasks and shows the groups above them. A task that follows its tracker without a due date is never overdue, since tiko only guessed its end.
+- **Plan status** narrows the plan to what needs talking about: **Blocker** and **Risk** pick tasks with a [flagged stage](../stages/#stages) that is not done, **Overdue** picks tasks that are not done where the task or one of its open stages ended before today, **Done** and **Not done** follow the done marks. It picks tasks without subtasks and shows the groups above them. A task that follows its tracker without a due date is never overdue by its own end, since tiko only guessed it; its open stages still count.
 
 The filters belong to the Gantt, like its scale.
 

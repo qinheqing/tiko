@@ -196,8 +196,8 @@ function FilterPicker({
             </Scroller>
             {key === STATUS && (
               <p className="text-muted-foreground px-2 text-[12px]">
-                Shows the tasks that match, with the groups above them. Overdue means it ended
-                before today and is not done.
+                Shows the tasks that match, with the groups above them. Overdue means a task is not
+                done and it, or one of its open stages, ended before today.
               </p>
             )}
             {key === TEAM && (

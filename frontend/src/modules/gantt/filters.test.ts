@@ -324,11 +324,12 @@ describe('plan status', () => {
     expect(shown).toEqual([])
   })
 
-  it('leaves the plan status out without the tasks at hand, and ignores unknown values', () => {
+  it('counts task rows as not done without the tasks at hand, and ignores unknown values', () => {
     const tasks = [row('t', { key: 'DEV-1', start: '2026-10-01', end: '2026-10-07' })]
-    expect(
-      shownRows(gantt({ status: ['done'] }, { rows: tasks }), planning, undefined, now),
-    ).toHaveLength(1)
+    const shown = (status: string[]) =>
+      shownRows(gantt({ status }, { rows: tasks }), planning, undefined, now)
+    expect(shown(['done'])).toHaveLength(0)
+    expect(shown(['not_done'])).toHaveLength(1)
     expect(ids({ status: ['someday'] })).toHaveLength(tree.length)
   })
 

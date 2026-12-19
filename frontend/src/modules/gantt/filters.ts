@@ -122,10 +122,11 @@ export function shownRows(
   const active = activeFilters(content, planning.enabled)
   if (!active) return all
   const { [STATUS]: chosen, ...filters } = active
-  // Without the tasks at hand (sizing the module, placing a drop) the plan status is left out:
-  // it would answer for task rows without their status. Unknown values are ignored.
-  const known = taskOf && chosen?.filter((value) => STATUSES.some((s) => s.value === value))
+  // Without the tasks at hand (sizing the module, placing a drop) task rows count as not done,
+  // as they do while loading, so a drop lands among the rows on screen. Unknown values are ignored.
+  const known = chosen?.filter((value) => STATUSES.some((s) => s.value === value))
   const status = known?.length ? known : undefined
+  const tasksOf: TaskOf = taskOf ?? (() => undefined)
   const byId = new Map(content.rows.map((r) => [r.id, r]))
   const keep = new Set<string>()
   // Matches and the blank rows under them; a blank row shows only under one of these, so a row
@@ -143,7 +144,7 @@ export function shownRows(
   const parents = new Set(content.rows.map((r) => r.parent))
   for (const row of content.rows) {
     if (!shown.has(row.id)) continue
-    if (status && (parents.has(row.id) || !statusMatch(row, status, now, taskOf!))) continue
+    if (status && (parents.has(row.id) || !statusMatch(row, status, now, tasksOf))) continue
     for (let at: Row | undefined = row; at && !keep.has(at.id);) {
       keep.add(at.id)
       at = at.parent ? byId.get(at.parent) : undefined

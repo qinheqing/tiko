@@ -250,7 +250,7 @@ export function DatesTip({
     <span
       role="tooltip"
       className={cn(
-        'bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%-4px)] z-30 hidden max-w-72 flex-col rounded-[4px] px-1.5 py-1 text-[11px] leading-4 whitespace-nowrap peer-hover:flex',
+        'bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%-4px)] z-30 hidden max-w-72 flex-col rounded-[4px] px-1.5 py-1 text-[11px] leading-4 whitespace-nowrap peer-hover:flex peer-focus-visible:flex',
         // While dragging, the bar is compared with the ones above: the tip moves below it,
         // dates only and lighter.
         shown && 'bg-foreground/55 top-[calc(100%-4px)] bottom-auto flex py-0.5',

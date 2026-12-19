@@ -2334,3 +2334,13 @@ test('a viewer hovers a plain bar for its dates but cannot drag it', () => {
   fireEvent.pointerUp(bar, { pointerId: 1 })
   expect(rows()).toBe(before)
 })
+
+test('a reason is cut at 200 characters as the backend counts them, emoji included', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE)
+  openBuild()
+  const reason = screen.getByLabelText('What is the risk') as HTMLInputElement
+  fireEvent.change(reason, { target: { value: '🙂'.repeat(201) } })
+  expect([...reason.value]).toHaveLength(200)
+  fireEvent.blur(reason)
+  expect([...rows()[0].stages![0].flag!.reason!]).toHaveLength(200)
+})

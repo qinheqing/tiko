@@ -360,7 +360,13 @@ function StageBar({
             aria-haspopup={readOnly ? undefined : 'dialog'}
             aria-expanded={readOnly ? undefined : open}
             aria-label={`${name} stage of ${row.title || row.key || 'row'}`}
-            aria-description={formatSpan(span, days)}
+            aria-description={[
+              formatSpan(span, days),
+              flag &&
+                `${flag.kind === 'blocker' ? 'Blocker' : 'Risk'}${flag.reason ? `: ${flag.reason}` : ''}`,
+            ]
+              .filter(Boolean)
+              .join('. ')}
             onPointerDown={start('move')}
             onKeyDown={key}
             {...handlers}
@@ -837,10 +843,10 @@ function FlagField({
         <Input
           aria-label={kind === 'blocker' ? 'Why is it blocked' : 'What is the risk'}
           placeholder={kind === 'blocker' ? 'Why is it blocked?' : 'What is the risk?'}
-          maxLength={MAX_REASON}
           value={draft}
           onChange={(event) => {
-            setDraft(event.target.value)
+            // Counted in code points, as the schema and the backend count, not UTF-16 units.
+            setDraft([...event.target.value].slice(0, MAX_REASON).join(''))
             pending.current = commit
           }}
           onBlur={commit}

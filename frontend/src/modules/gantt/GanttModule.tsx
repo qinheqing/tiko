@@ -12,6 +12,7 @@ import {
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -233,7 +234,9 @@ export function GanttModule({
   const base = followTracker(stored, taskOf)
   const latest = useRef(base)
   const saved = useRef(stored)
-  useEffect(() => {
+  // Before any passive cleanup: a stage field that unmounts with a reason still to keep writes
+  // onto the plan as it is now, so a stage someone removed meanwhile stays removed.
+  useLayoutEffect(() => {
     latest.current = base
     saved.current = stored
   })
@@ -262,6 +265,7 @@ export function GanttModule({
   // written once, on the plan as it is then, so others' edits made meanwhile stay.
   const [dragged, setDragged] = useState<{ edit: Edit } | null>(null)
   const draft = useRef<Edit | null>(null)
+  const held = useRef<Set<string> | null>(null)
   // The pointer whose press holds the draft: another finger lifted elsewhere does not end it.
   const pressed = useRef<number | null>(null)
   const dropped = useRef(false)
@@ -289,6 +293,10 @@ export function GanttModule({
   const drag = (edit: Edit) => {
     if (pressed.current === null) return onChange(edit(latest.current))
     if (dropped.current) return
+    // Filters pick rows as the plan was at the press, until the drop: a bar dragged past today
+    // under Overdue, or a task the tracker closes meanwhile, keeps its row on screen.
+    if (!draft.current)
+      held.current = new Set(shownRows(latest.current, planning, taskOf).map(({ row }) => row.id))
     draft.current = edit
     setDragged({ edit })
   }
@@ -457,12 +465,10 @@ export function GanttModule({
   }
   const ordered = (plan: GanttContent) =>
     sorted ? { ...plan, rows: sortTree(plan.rows, sort, sortValue) } : plan
-  // Filters pick rows as the plan was at the press: a bar dragged past today under Overdue keeps
-  // its row until the drop, or it would vanish mid-drag and drop the wrong date.
-  const held = dragged && new Set(shownRows(base, planning, taskOf).map(({ row }) => row.id))
-  const visible = held
+  const heldIds = dragged ? held.current : null
+  const visible = heldIds
     ? shownRows(withFilters(ordered(content), {}), planning, taskOf).filter(({ row }) =>
-        held.has(row.id),
+        heldIds.has(row.id),
       )
     : shownRows(ordered(content), planning, taskOf)
   const sayNoMove = () => toast('Clear the sort to move rows', { id: 'gantt-sorted' })
