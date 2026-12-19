@@ -164,7 +164,8 @@ class GanttContent(_Strict):
     ) = Field(default=None, max_length=MAX_COLUMNS)
     # Field ids of columns folded to a narrow strip; absent means none.
     collapsed: list[FieldId] | None = Field(default=None, max_length=MAX_COLUMNS)
-    # Field id or "person" to the values a row must match; a key with no values is not kept.
+    # Field id, "person" or the plan status "status" to the values a row must match; a key with
+    # no values is not kept.
     filters: (
         dict[FieldId, Annotated[list[Value], Field(min_length=1, max_length=MAX_FILTER_VALUES)]]
         | None

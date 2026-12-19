@@ -17,7 +17,7 @@ description: "Task list for risks and blockers on Gantt stages"
 
 ## Phase 2: Slice `feat/gantt-status-filter`
 
-- [ ] T007 `filters.ts`: Plan status matching, overdue, unit tests on a three-level tree
-- [ ] T008 `GanttFilters.tsx`: Plan status choice, options and chips
-- [ ] T009 Backend: `status` skipped in `stage_refs`, passed through in transfer; view and transfer tests
-- [ ] T010 Guide columns and filters page, CHANGELOG
+- [x] T007 `filters.ts`: Plan status matching, overdue, unit tests on a three-level tree
+- [x] T008 `GanttFilters.tsx`: Plan status choice, options and chips
+- [x] T009 Backend: `status` skipped in `stage_refs`, passed through in transfer; view and transfer tests
+- [x] T010 Guide columns and filters page, CHANGELOG

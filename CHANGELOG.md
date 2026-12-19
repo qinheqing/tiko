@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Fit to the plan** under a Gantt's **Dates** sets its dates and scale so every bar, stage and milestone is in view.
 - Fold Gantt columns you do not need right now: click a column's name to turn it into a thin strip, and click the strip to bring it back at the same width. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
 - See what is stuck before the dates slip: mark a Gantt stage as a risk or a blocker and write why. The stage gets a coloured ring, the reason is a hover away, and its row and every group above it show the mark, so a folded plan still tells. AI agents set and clear flags too. See [Stages](https://docs.tiko.run/gantt/stages/#stages).
+- Run a sync over only what needs it: filter a Gantt by plan status, such as blockers, risks or overdue tasks, together with any other filter, and save it as a view. See [Filters and views](https://docs.tiko.run/gantt/columns-and-filters/#filters-and-views).
 - Sort a Gantt by its columns: by a field, by name or by dates, with up to three keys. The sort is yours alone and keeps each task under its parent; clear it and the rows come back in the order your team arranged. See [Columns](https://docs.tiko.run/gantt/columns-and-filters/#columns).
 
 ### Changed

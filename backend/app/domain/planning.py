@@ -120,7 +120,7 @@ class PlanningField(BaseModel):
 
 
 class SavedView(BaseModel):
-    """A named set of Gantt filters: field id or `person` to the values that match."""
+    """A named set of Gantt filters: field id, `person` or `status` to the values that match."""
 
     id: str
     name: str

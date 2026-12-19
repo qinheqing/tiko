@@ -530,7 +530,7 @@ def stage_refs(doc: BoardDoc) -> tuple[set[str], set[str], set[str]]:
             for key, values in (content.get("filters") or {}).items():
                 if key == "person":
                     people.update(values)
-                else:
+                elif key != "status":
                     fields.add(key)
             for row in node.data.content.get("rows", []):
                 for stage in row.get("stages") or []:

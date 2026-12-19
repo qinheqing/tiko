@@ -11,6 +11,7 @@ import {
   toggleFilter,
 } from '@/modules/gantt/filters'
 import type { Row } from '@/modules/gantt/rows'
+import { parseDay } from '@/modules/gantt/timeline'
 import type { GanttContent } from '@/modules/gantt/schema'
 import type { PlanningState } from '@/planning/context'
 
@@ -239,5 +240,103 @@ describe('filters on a tracker column', () => {
 
   it('lets every row through without the tasks at hand', () => {
     expect(shownRows(plan, withField)).toHaveLength(3)
+  })
+})
+
+describe('plan status', () => {
+  const now = parseDay('2026-10-20')
+  const flagged = (kind: 'risk' | 'blocker', extra = {}) => ({
+    id: `s-${kind}`,
+    type: 't1',
+    start: '2026-10-21',
+    end: '2026-10-30',
+    people: [],
+    flag: { kind },
+    ...extra,
+  })
+  // Hypothesis → epic → stories, as a team plans: only leaves match, parents show above.
+  const tree = [
+    row('hyp', { values: { team: 'Web' } }),
+    row('epic', { parent: 'hyp' }),
+    row('blocked', {
+      parent: 'epic',
+      start: '2026-10-21',
+      end: '2026-10-30',
+      stages: [flagged('blocker')],
+    }),
+    row('risky', {
+      parent: 'epic',
+      start: '2026-10-21',
+      end: '2026-10-30',
+      stages: [flagged('risk')],
+    }),
+    row('late', { parent: 'epic', start: '2026-10-05', end: '2026-10-19' }),
+    row('today', { parent: 'epic', start: '2026-10-05', end: '2026-10-20' }),
+    row('shipped', { parent: 'epic', done: true, start: '2026-10-05', end: '2026-10-09' }),
+    row('closed', {
+      parent: 'epic',
+      start: '2026-10-21',
+      end: '2026-10-30',
+      stages: [flagged('blocker', { done: true })],
+    }),
+  ]
+  const ids = (filters: GanttContent['filters']) =>
+    shownRows(gantt(filters, { rows: tree }), planning, undefined, now).map(({ row }) => row.id)
+
+  it('picks leaves by their open flags and shows their parents', () => {
+    expect(ids({ status: ['blocker'] })).toEqual(['hyp', 'epic', 'blocked'])
+    expect(ids({ status: ['blocker', 'risk'] })).toEqual(['hyp', 'epic', 'blocked', 'risky'])
+  })
+
+  it('overdue is a leaf not done that ended before today', () => {
+    expect(ids({ status: ['overdue'] })).toEqual(['hyp', 'epic', 'late'])
+  })
+
+  it('done and not done follow the done marks', () => {
+    expect(ids({ status: ['done'] })).toEqual(['hyp', 'epic', 'shipped', 'closed'])
+    expect(ids({ status: ['not_done'] })).toEqual([
+      'hyp',
+      'epic',
+      'blocked',
+      'risky',
+      'late',
+      'today',
+    ])
+  })
+
+  it('combines with other filters, a blank row under a match included', () => {
+    expect(ids({ team: ['Web'], status: ['blocker'] })).toEqual(['hyp', 'epic', 'blocked'])
+    expect(ids({ team: ['Core'], status: ['blocker'] })).toEqual([])
+  })
+
+  it('never calls a guessed end overdue', () => {
+    const task = { state: 'ok', status_category: 'new', start: '2026-10-01' } as Task
+    const following = [
+      row('t', { key: 'DEV-1', follow: true, start: '2026-10-01', end: '2026-10-07' }),
+    ]
+    const shown = shownRows(
+      gantt({ status: ['overdue'] }, { rows: following }),
+      planning,
+      () => task,
+      now,
+    )
+    expect(shown).toEqual([])
+  })
+
+  it('lets task rows through when their tasks are not at hand', () => {
+    const tasks = [row('t', { key: 'DEV-1', start: '2026-10-01', end: '2026-10-07' })]
+    expect(
+      shownRows(gantt({ status: ['done'] }, { rows: tasks }), planning, undefined, now),
+    ).toHaveLength(1)
+  })
+
+  it('offers the five statuses', () => {
+    expect(filterOptions(gantt(), planning, 'status').map((o) => o.label)).toEqual([
+      'Blocker',
+      'Risk',
+      'Overdue',
+      'Done',
+      'Not done',
+    ])
   })
 })
