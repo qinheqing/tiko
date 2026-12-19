@@ -71,6 +71,7 @@ export function flagStage(row: Row, id: string, flag: Flag | undefined): Row {
 
 // Outside the bar, so the inset rings of the type and of someone away stay as they are.
 export const FLAG_RING: Record<FlagKind, string> = {
-  blocker: '0 0 0 2px var(--destructive)',
-  risk: '0 0 0 2px var(--warning)',
+  // A hairline of the card first, so with the inset ring of someone away they read as two.
+  blocker: '0 0 0 1px var(--card), 0 0 0 3px var(--destructive)',
+  risk: '0 0 0 1px var(--card), 0 0 0 3px var(--warning)',
 }

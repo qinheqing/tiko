@@ -29,7 +29,7 @@
 
 4. **On the bar:** a ring outside the bar, `--destructive` for blocker, `--warning` for risk. The inset red ring and "!" of a person away stay as they are, so the two do not read as one. The reason is muted text right of the bar, cut with an ellipsis where the next stage starts, left out when there is no room; the tooltip shows the whole reason, wrapped. Viewers, who get no bar tooltips, get the reason's text as a `title`.
 5. **In the row:** a small icon in the label column, the worst kind of the row's open stages (blocker over risk). A parent shows the worst kind over its branch's leaves with the count of open flagged stages, titled "1 blocker, 1 risk", so a folded group still tells. A parent's own stages are hidden leftovers and do not count.
-6. **Reasons can be hidden.** "Show reasons" in the Gantt's view menu, on by default, stored on the Gantt as `flagReasons: false` when off (shared, as `people` is). Ring and icon stay.
+6. **Reasons can be hidden.** "Show risk and blocker reasons" in the Gantt's view menu, on by default, stored on the Gantt as `flagReasons: false` when off (shared, as `people` is). Ring and icon stay.
 
 ### Filters
 
@@ -59,7 +59,7 @@
 
 - Domain: `flag` stored and absent; reason length; `update_stage` sets and clears; old content validates unchanged.
 - Frontend unit: worst flag and count over a branch; done stages left out; Plan status filter for each value under a three-level tree, overdue against a fixed today, a guessed end never overdue; a view with `status` round-trips.
-- Component: popover sets, Undo takes back; outline and reason drawn; "Show reasons" off hides text; viewer cannot edit.
+- Component: popover sets, Enter, blur and closing keep the reason once; outline and reason drawn; "Show risk and blocker reasons" off hides text; viewer cannot edit.
 - `make check`, `make smoke` (API read shape changes).
 
 ## Slices

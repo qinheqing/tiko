@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DatesTip } from '@/modules/gantt/GanttBar'
 import { tickStage } from '@/modules/gantt/done'
+import { MAX_REASON } from '@/modules/gantt/schema'
 import { FLAG_RING, flagOf, flagStage, openFlag, type FlagKind } from '@/modules/gantt/flags'
 import { useReadOnly } from '@/canvas/readonly'
 import { GUESS_EDGE, GUESS_FADE, type Guess } from '@/modules/gantt/follow'
@@ -73,14 +74,19 @@ type Props = {
   /** Flag reasons drawn right of their bars. */
   reasons: boolean
   onRow: (row: Row) => void
+  /** A change that is not a drag: kept at once, never held as a drag's draft. */
+  onCommit: (row: Row) => void
 }
 
 // A click without a drag adds one week: 7 days, or 5 with working days only.
 const CLICK_WEEK = 7
 const CLICK_WORK_WEEK = 5
 const MOVE_PX = 3
-// Less free room than this after a bar and its reason is left to the tooltip.
-const REASON_ROOM = 24
+// Less free room than this after a bar and its reason is left to the tooltip: a few letters
+// and an ellipsis say nothing.
+const REASON_ROOM = 64
+// Past the connect handle at the bar's end.
+const REASON_GAP = 14
 // The `px-1.5` of the bar and the `px-0.5` of the line under it, both sides.
 const BAR_PADDING = 12
 const BELOW_PADDING = 4
@@ -109,6 +115,7 @@ export function GanttStages({
   done,
   reasons,
   onRow,
+  onCommit,
 }: Props) {
   const getZoom = useZoom()
   const [open, setOpen] = useState<string | null>(null)
@@ -199,6 +206,7 @@ export function GanttStages({
           open={open === stage.id}
           onOpen={(next) => setOpen(next ? stage.id : null)}
           onRow={onRow}
+          onCommit={onCommit}
           onReopen={setOpen}
         />
       ))}
@@ -237,6 +245,7 @@ type BarProps = {
   open: boolean
   onOpen: (open: boolean) => void
   onRow: (row: Row) => void
+  onCommit: (row: Row) => void
   /** Keeps the popover on a stage whose id changed, as the bare bar's does on its first type. */
   onReopen: (id: string) => void
 }
@@ -258,6 +267,7 @@ function StageBar({
   open,
   onOpen,
   onRow,
+  onCommit,
   onReopen,
 }: BarProps) {
   const getZoom = useZoom()
@@ -386,6 +396,7 @@ function StageBar({
               left: box.left,
               width: Math.max(box.width, 4),
               ...(guess && GUESS_FADE[guess]),
+              ...(type && stageColors(type.hue)),
               boxShadow: [
                 // Over the type's own inset ring, so the warning wins.
                 away.length > 0
@@ -435,7 +446,10 @@ function StageBar({
                 // Over the free days a drag draws a stage on; viewers hover it for the whole text.
                 readOnly ? 'pointer-events-auto' : 'pointer-events-none',
               )}
-              style={{ left: box.left + width + 6, maxWidth: until - (box.left + width) - 10 }}
+              style={{
+                left: box.left + width + REASON_GAP,
+                maxWidth: until - (box.left + width) - REASON_GAP - 4,
+              }}
             >
               {flag.reason}
             </span>
@@ -510,9 +524,9 @@ function StageBar({
             away={away}
             onDone={stage.id === BARE ? undefined : (next) => onRow(tickStage(row, stage.id, next))}
             onFlag={
-              stage.id === BARE
+              stage.id === BARE || readOnly
                 ? undefined
-                : (kind, reason) => onRow(flagStage(row, stage.id, flagOf(kind, reason)))
+                : (kind, reason) => onCommit(flagStage(row, stage.id, flagOf(kind, reason)))
             }
             onRow={onRow}
             onReopen={onReopen}
@@ -811,6 +825,12 @@ function FlagField({
     pending.current = null
     if (kind && draft.trim() !== saved) onFlag(kind, draft)
   }
+  // Cleared, here or by someone else: nothing typed is left to keep or to bring back.
+  useEffect(() => {
+    if (kind) return
+    pending.current = null
+    setDraft('')
+  }, [kind])
   useLayoutEffect(() => {
     if (pending.current) pending.current = commit
   })
@@ -826,8 +846,12 @@ function FlagField({
             aria-pressed={kind === option.kind}
             onClick={() => {
               pending.current = null
-              onFlag(option.kind, option.kind ? draft : '')
+              const reason = option.kind ? draft : ''
+              if (option.kind === kind && reason.trim() === saved) return
+              onFlag(option.kind, reason)
             }}
+            // Keeps the field's focus, so its blur does not write the old kind first.
+            onPointerDown={(event) => event.preventDefault()}
             className={cn(
               'hover:bg-accent flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[12px]',
               kind === option.kind && 'border-primary bg-accent font-medium',
@@ -843,7 +867,7 @@ function FlagField({
         <Input
           aria-label={kind === 'blocker' ? 'Why is it blocked' : 'What is the risk'}
           placeholder={kind === 'blocker' ? 'Why is it blocked?' : 'What is the risk?'}
-          maxLength={200}
+          maxLength={MAX_REASON}
           value={draft}
           onChange={(event) => {
             setDraft(event.target.value)

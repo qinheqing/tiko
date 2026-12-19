@@ -254,7 +254,7 @@ export function DatesTip({
       {!shown && <span className="truncate opacity-70">{note}</span>}
       {!shown &&
         warnings.map((line) => (
-          <span key={line} className="whitespace-normal">
+          <span key={line} className="whitespace-normal [overflow-wrap:anywhere]">
             {line}
           </span>
         ))}

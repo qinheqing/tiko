@@ -2278,3 +2278,52 @@ test('a viewer reads the whole reason on hover', () => {
   expect(reason.title).toBe('Vendor late')
   expect(reason.className).toContain('pointer-events-auto')
 })
+
+const openBuild = () =>
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Build stage of Payment API' }), {
+    key: 'Enter',
+  })
+
+test('Enter keeps the reason once; the blur after it writes nothing more', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE)
+  openBuild()
+  const reason = screen.getByLabelText('What is the risk')
+  fireEvent.change(reason, { target: { value: 'Vendor late' } })
+  fireEvent.keyDown(reason, { key: 'Enter' })
+  const kept = current()
+  expect(kept.rows[0].stages![0].flag).toEqual({ kind: 'risk', reason: 'Vendor late' })
+  fireEvent.blur(reason)
+  expect(current()).toBe(kept)
+})
+
+test('closing the popover keeps the reason being typed', () => {
+  renderGantt({}, flagged({ kind: 'blocker' }), PEOPLE)
+  openBuild()
+  fireEvent.change(screen.getByLabelText('Why is it blocked'), { target: { value: 'No access' } })
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'blocker', reason: 'No access' })
+})
+
+test('switching the kind while typing writes once, with the new kind and the text', () => {
+  renderGantt({}, flagged({ kind: 'blocker' }), PEOPLE)
+  openBuild()
+  fireEvent.change(screen.getByLabelText('Why is it blocked'), { target: { value: 'Maybe late' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Risk' }))
+  expect(rows()[0].stages![0].flag).toEqual({ kind: 'risk', reason: 'Maybe late' })
+  const kept = current()
+  fireEvent.click(screen.getByRole('button', { name: 'Risk' }))
+  expect(current()).toBe(kept)
+})
+
+test('a viewer sees a flag but has no status to change', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE, undefined, true)
+  openBuild()
+  expect(screen.queryByRole('group', { name: 'Stage status' })).toBeNull()
+})
+
+test('a flagged bar keeps its type colours', () => {
+  renderGantt({}, flagged({ kind: 'risk' }), PEOPLE)
+  const bar = screen.getByRole('button', { name: 'Build stage of Payment API' })
+  expect(bar.style.background).toContain('oklch')
+  expect(bar.style.boxShadow).toContain('inset')
+})

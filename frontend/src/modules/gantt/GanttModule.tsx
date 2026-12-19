@@ -1183,6 +1183,13 @@ export function GanttModule({
                           label={stagesLabel(row, taskOf(row))}
                           done={leafDone(row, task)}
                           reasons={content.flagReasons !== false}
+                          onCommit={(next) =>
+                            onChange(
+                              updateRow(latest.current, row.id, (now) =>
+                                replayStages(row, now, next),
+                              ),
+                            )
+                          }
                           {...trackerNotes(row, hasChildren, task, off)}
                           onRow={(next) =>
                             // Replayed on the row as it is then: what others changed meanwhile stays.

@@ -17,7 +17,7 @@ Architect review 2026-12-19 (Fable, high): six spec claims fixed against the cod
 - `modules/gantt/schema.ts`: zod mirror; the reason's `.max(200)` counted in code points, as Pydantic counts.
 - New `modules/gantt/flags.ts`: open flag of a stage, worst of a row, worst and count of a branch; unit tests.
 - `GanttStages.tsx`: Status choice and reason in the popover, committed on blur, Enter and close (flush in effect cleanup); outer ring composed with the type's inset shadow; reason text right of the bar, `pointer-events-none` for editors, `title` for viewers, hidden under ~24px of room or when clipped at the range end.
-- `GanttBar.tsx`: `DatesTip` wraps a long line. `GanttLabel.tsx`: icon and parent count. `GanttModule.tsx`: wiring, "Show reasons" in the view menu.
+- `GanttBar.tsx`: `DatesTip` wraps a long line. `GanttLabel.tsx`: icon and parent count. `GanttModule.tsx`: wiring, "Show risk and blocker reasons" in the view menu.
 - `live/gantt-shape.fixtures.json`: one flagged stage (read by both suites). `DESIGN.md`: ring colours and their meaning next to the away ring.
 
 ### Docs
