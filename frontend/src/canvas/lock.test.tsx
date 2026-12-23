@@ -1,0 +1,92 @@
+import { render, screen } from '@testing-library/react'
+import type { NodeProps } from '@xyflow/react'
+import { expect, test } from 'vitest'
+import { movers } from '@/canvas/align'
+import { cloneSnippet, copySelection } from '@/canvas/clipboard'
+import { asLocked, lockable, lockOf, undeletable, withLock, withLockedView } from '@/canvas/lock'
+import { useReadOnly } from '@/canvas/readonly'
+import type { AppNode } from '@/canvas/types'
+
+const note = (id: string, extra: object = {}, data: object = {}) =>
+  ({
+    id,
+    type: 'sticky',
+    position: { x: 0, y: 0 },
+    selected: true,
+    data: { text: id, color: 'yellow', ...data },
+    ...extra,
+  }) as AppNode
+const frame = (id: string, data: object = {}, selected = true) =>
+  ({
+    id,
+    type: 'frame',
+    position: { x: 0, y: 0 },
+    selected,
+    data: { title: '', ...data },
+  }) as AppNode
+
+test('locking takes the selected elements, and keeps who locked one already', () => {
+  const nodes = [note('a'), note('b', { selected: false }), note('c', {}, { lock: 'bob' })]
+  expect(withLock(nodes, 'ann').map(lockOf)).toEqual(['ann', undefined, 'bob'])
+  const free = withLock(nodes, null)
+  expect(free.map(lockOf)).toEqual([undefined, undefined, undefined])
+  // Gone, not undefined: the document drops the field.
+  expect('lock' in free[2].data).toBe(false)
+})
+
+test('reminders, arrow ends and a picture on its way are not locked', () => {
+  const of = (type: string, data: object = {}) => note('x', { type }, data)
+  expect(lockable(of('timer'))).toBe(false)
+  expect(lockable(of('anchor'))).toBe(false)
+  expect(lockable(of('image'))).toBe(false)
+  expect(lockable(of('image', { file: 'f' }))).toBe(true)
+  expect(lockable(of('image', { sticker: '1f44d' }))).toBe(true)
+  expect(lockable(of('module'))).toBe(true)
+})
+
+test('a locked element and the frame around it are not deleted', () => {
+  const nodes = [frame('f'), note('a', { parentId: 'f' }, { lock: 'ann' }), note('b')]
+  expect([...undeletable(nodes)].sort()).toEqual(['a', 'f'])
+})
+
+test('a locked element takes no drag and keeps one identity between renders', () => {
+  const node = note('a', {}, { lock: 'ann' })
+  expect(asLocked(node)).toMatchObject({ draggable: false, className: 'locked' })
+  expect(asLocked(node)).toBe(asLocked(node))
+  const free = note('b')
+  expect(asLocked(free)).toBe(free)
+})
+
+test('a node handed back as it was drawn loses the marks of a lock taken off since', () => {
+  const back = { ...asLocked(note('a', {}, { lock: 'ann' })), deletable: false } as AppNode
+  const [free] = withLock([back], null)
+  const shown = asLocked(free)
+  expect(shown.className).toBeUndefined()
+  expect('draggable' in shown || 'deletable' in shown).toBe(false)
+  // Locked still, it is marked once.
+  expect(asLocked(back).className).toBe('locked')
+})
+
+test('align leaves locked elements out, and moves what sits in a locked frame', () => {
+  const nodes = [
+    frame('f', { lock: 'ann' }),
+    note('in', { parentId: 'f' }),
+    note('fixed', {}, { lock: 'ann' }),
+    note('free'),
+  ]
+  expect(movers(nodes).map((n) => n.id)).toEqual(['in', 'free'])
+})
+
+test('a copy starts unlocked', () => {
+  const snippet = copySelection([note('a', {}, { lock: 'ann' })], [], {})!
+  expect(cloneSnippet(snippet, { x: 0, y: 0 }).nodes.map(lockOf)).toEqual([undefined])
+})
+
+test('a locked element hides its own editing controls', () => {
+  const View = withLockedView(() => <p>{useReadOnly() ? 'fixed' : 'free'}</p>)
+  const props = (data: object) => ({ data }) as unknown as NodeProps
+  const { rerender } = render(<View {...props({ lock: 'ann' })} />)
+  expect(screen.getByText('fixed')).toBeTruthy()
+  rerender(<View {...props({})} />)
+  expect(screen.getByText('free')).toBeTruthy()
+})

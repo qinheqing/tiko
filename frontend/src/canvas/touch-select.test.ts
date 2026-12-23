@@ -41,6 +41,12 @@ describe('picks', () => {
     expect(picks(frame, boxBetween({ x: -10, y: -10 }, { x: 410, y: 410 }))).toBe(true)
   })
 
+  it('leaves a locked element', () => {
+    const locked = node('l', 'sticky', 100, 100, 100, 100)
+    locked.data = { text: '', color: 'yellow', lock: 'ann' }
+    expect(picks(locked, inside)).toBe(false)
+  })
+
   it('builds the same box whichever way it is drawn', () => {
     expect(boxBetween({ x: 300, y: 300 }, { x: 150, y: 150 })).toEqual(inside)
   })

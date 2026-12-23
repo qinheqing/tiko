@@ -33,6 +33,7 @@ Each slice fixes its part before its code. Names here are final for v1: a later 
 | 409 | `not_api_element` | Changing text or colour of, or removing, an element not added through the API |
 | 409 | `keeps_people_work` | A removal would take a person's arrow or timer with it |
 | 409 | `vote_running` | Changing text or colour of, or removing, an element in a running vote (moving is allowed) |
+| 409 | `element_locked` | Moving, changing or removing an element locked in place, or a frame that holds one being removed (spec 066) |
 | 409 | `board_limit` | The person's board limit is reached |
 | 400 | `jira_not_configured` | Jira search on a tiko that does not read Jira |
 | 422 | `invalid_request` | The body or query does not match the schema |
@@ -116,10 +117,10 @@ Without parameters, an outline:
 
 ```json
 {"id": "n7", "kind": "note", "x": 120, "y": 80, "w": 200, "h": 200, "frame": "f1",
- "text": "Ask legal about the export", "color": "yellow", "editable": true}
+ "text": "Ask legal about the export", "color": "yellow", "editable": true, "locked": false}
 ```
 
-| Kind | Fields besides `id`, `kind`, `x`, `y`, `w`, `h`, `frame`, `editable` |
+| Kind | Fields besides `id`, `kind`, `x`, `y`, `w`, `h`, `frame`, `editable`, `locked` |
 |---|---|
 | `card` | `source`, `key`, `task`: `{title, status, assignee, due, url, fetched_at}`, or `null` when the person's credentials cannot read it |
 | `note` | `text`, `color` |
@@ -127,8 +128,8 @@ Without parameters, an outline:
 | `code` | `title` (empty for none), `text`, `language` (one of the 28 ids of spec 049, `plain` for none), `collapsed`, `numbered`, `marked` (line numbers from 1) |
 | `shape` | `shape` (`rectangle`, `rounded`, `ellipse`, `rhombus`, `triangle`, `parallelogram`, `hexagon`, `cylinder`), `text`, `color` |
 | `frame` | `title`, `color` |
-| `arrow` | `from`, `to`: element ids, or `null` for an end that points at no element; `label`: the words on the arrow, empty for none (spec 051); no `x`, `y`, `w`, `h`, `frame` |
-| `timer` | `note`, `due_at`, `attached_to` (an element id or `null`), `frame` for a free timer in a frame (spec 054) |
+| `arrow` | `from`, `to`: element ids, or `null` for an end that points at no element; `label`: the words on the arrow, empty for none (spec 051); no `x`, `y`, `w`, `h`, `frame`, `locked` |
+| `timer` | `note`, `due_at`, `attached_to` (an element id or `null`), `frame` for a free timer in a frame (spec 054); no `locked` |
 | `image`, `module` | `title` where there is one; read-only |
 
 `editable` is true for an element the key's person added through the API, with any of their keys: only those take changes of text and removal. Elements other people added through the API are false. For a key with full access (spec 055) every element is true.
@@ -166,6 +167,7 @@ Without parameters, an outline:
 ```
 
 - On any element: `x`, `y` (together), `w`, `h` (as for adding), `frame`. A timer on an element takes none of them: it moves with its element (spec 054).
+- On any element but an arrow or a timer: `locked` (spec 066). The lock carries the key's person. A change of a locked element, `arrange` included, answers `409 element_locked` unless it sends `locked: false` itself; `locked: true` with other fields applies them, then locks. A batch removes first, so an unlock and a removal take two calls.
 - On a timer: `on`, an element id it moves to sit on, beside its top-left corner; `null` frees it where it stands. A status timer stays on a card of its task. `on` with `x`, `y` or `frame` answers `422`.
 - On any code block: `language`, `collapsed`, `numbered`, `marked`.
 - Only on elements added through the API: `text`, `title`, `color`, `shape`.

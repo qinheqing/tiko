@@ -9,6 +9,7 @@ import {
   type XYPosition,
 } from '@xyflow/react'
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react'
+import { lockOf } from '@/canvas/lock'
 import type { Box } from '@/canvas/snap'
 import type { AppEdge, AppNode } from '@/canvas/types'
 
@@ -30,8 +31,9 @@ const covers = (outer: Box, inner: Box) =>
   inner.x + inner.width <= outer.x + outer.width &&
   inner.y + inner.height <= outer.y + outer.height
 
-/** A box takes what it touches, and a frame only when it covers the frame whole. */
+/** A box takes what it touches, a frame only when it covers it whole, and nothing locked. */
 export function picks(node: InternalNode<AppNode>, box: Box) {
+  if (lockOf(node)) return false
   const own = boxOf(node)
   return node.type === 'frame' ? covers(box, own) : touches(box, own)
 }
@@ -83,7 +85,7 @@ export function keepPickedEdges(
 export function frameFlips(lookup: Lookup, box: Box, boxed: Set<string>) {
   const flips: { id: string; selected: boolean }[] = []
   for (const node of lookup.values()) {
-    if (node.type !== 'frame') continue
+    if (node.type !== 'frame' || lockOf(node)) continue
     const own = boxOf(node)
     const selected = !!node.internals.userNode.selected
     if (!selected && covers(box, own)) flips.push({ id: node.id, selected: true })

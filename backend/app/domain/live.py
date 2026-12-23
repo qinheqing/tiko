@@ -16,6 +16,7 @@ from app.domain import gantt_shape
 from app.domain.boards import (
     CARD,
     LEGACY_CARD,
+    LOCK_KEY,
     MAX_NODES,
     REACTION_KEY,
     BoardDoc,
@@ -187,11 +188,13 @@ def repaired(
     changed: tuple[set[str], set[str]] | None = None,
     locked: frozenset[str] = frozenset(),
     made: dict[str, tuple[Any, Any]] | None = None,
+    hold: bool = True,
 ) -> tuple[Stored, Stored, list[str]]:
     """The same board with every rule of `BoardDoc` and `check_doc` holding again.
 
     `previous` is the last valid state: where a broken node is restored from and where the
-    place of an already deleted parent is read from.
+    place of an already deleted parent is read from. `hold` false lets locked elements change, as
+    a restored copy does.
     """
     notes: list[str] = []
     good: Stored = {}
@@ -241,6 +244,21 @@ def repaired(
     for node_id in (holders - {None}) & previous.keys() - good.keys():
         good[node_id] = previous[node_id]
         notes.append("locked_restored")
+
+    # Elements people locked in place stay as they were until an update takes the lock off.
+    if hold:
+        for node_id, before in previous.items():
+            if LOCK_KEY not in before["data"]:
+                continue
+            now = good.get(node_id)
+            kept = held(before, now)
+            if kept is not now:
+                good[node_id] = kept
+                notes.append("lock_restored")
+            holder = before["place"].get("parentId")
+            if LOCK_KEY in kept["data"] and holder in previous and holder not in good:
+                good[holder] = previous[holder]
+                notes.append("lock_restored")
 
     if len(good) > MAX_NODES:
         # What the update added goes first, the topmost of it before the rest.
@@ -313,13 +331,44 @@ def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any
     """A locked node as it may be: moved and reacted to, otherwise as it was."""
     if now is None:
         return before
-    reactions = {k: v for k, v in now["data"].items() if k.startswith(REACTION_KEY)}
-    data = {k: v for k, v in before["data"].items() if not k.startswith(REACTION_KEY)}
+    # Locking in place changes neither, so a vote does not stand in its way.
+    reactions = {k: v for k, v in now["data"].items() if _aside(k)}
+    data = {k: v for k, v in before["data"].items() if not _aside(k)}
     allowed = {
         **before,
         "place": now["place"],
         "order": now["order"],
         "data": {**data, **reactions},
+    }
+    return now if now == allowed else allowed
+
+
+def _aside(key: str) -> bool:
+    return key == LOCK_KEY or key.startswith(REACTION_KEY)
+
+
+def held(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:
+    """An element locked in place as it may be: reacted to, a module worked in, or unlocked;
+    `now` itself when it already is."""
+    if now is None:
+        return before
+    if LOCK_KEY not in now["data"]:
+        return now
+    module = before["type"] == "module"
+
+    def free(key: str) -> bool:
+        return key.startswith(REACTION_KEY) or (module and key == "content")
+
+    size = before["size"]
+    if module and size.get("width") == now["size"].get("width"):
+        # New rows make the block taller, locked or not.
+        size = max(size, now["size"], key=lambda s: s.get("height") or 0)
+    allowed = {
+        **before,
+        "size": size,
+        "order": now["order"],
+        "data": {k: v for k, v in before["data"].items() if not free(k)}
+        | {k: v for k, v in now["data"].items() if free(k)},
     }
     return now if now == allowed else allowed
 
@@ -624,7 +673,7 @@ class LiveDoc:
         )
 
     def repair(
-        self, last: BoardDoc, locked: frozenset[str] = frozenset()
+        self, last: BoardDoc, locked: frozenset[str] = frozenset(), hold: bool = True
     ) -> tuple[BoardDoc, list[str]]:
         """Fixes what a merge broke and returns the board as it now stands, valid."""
         # Given the board the previous repair returned (its viewport may differ), only what
@@ -642,7 +691,7 @@ class LiveDoc:
                 previous = from_board(last)[0]
                 nodes, edges = self.read()
             good, kept, notes = repaired(
-                nodes, edges, previous, changed, locked, made=self._node_models
+                nodes, edges, previous, changed, locked, made=self._node_models, hold=hold
             )
             self.write(good, kept, current=(nodes, edges))
             # Rows the repair itself rewrote are read again next time.

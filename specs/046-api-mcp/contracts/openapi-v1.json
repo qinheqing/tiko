@@ -477,6 +477,14 @@
             ],
             "title": "Language"
           },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Locked"
+          },
           "marked": {
             "anyOf": [
               {
@@ -933,6 +941,11 @@
               }
             ],
             "title": "Language"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
           },
           "marked": {
             "anyOf": [
@@ -4401,7 +4414,7 @@
     },
     "/boards/{board_id}/elements": {
       "patch": {
-        "description": "Moves, resizes and restyles any element; changes text and reminders the API added.",
+        "description": "Moves, resizes, restyles, locks and unlocks any element; changes text and reminders the API\nadded. A locked element takes no change until `locked: false`, alone or in the same change.",
         "operationId": "change_elements_boards__board_id__elements_patch",
         "parameters": [
           {

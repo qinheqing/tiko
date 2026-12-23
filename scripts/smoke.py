@@ -199,6 +199,7 @@ try:
                     "dash": True,
                     "bold": True,
                     "size": "large",
+                    "lock": "smoke",
                 },
             },
             {
@@ -236,7 +237,7 @@ try:
     status, body = call("GET", f"{API}/api/boards/{board['id']}")
     check(
         body["doc"] == doc,
-        "board with styled frame, sticky, text, shape, code and labelled arrow reopens unchanged",
+        "board with styled frame, sticky, text, locked shape, code and labelled arrow reopens unchanged",
     )
     check(
         set(body["tasks"]) == {"demo:DEMO-1", "demo:DEMO-2"},

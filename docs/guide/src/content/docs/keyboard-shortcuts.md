@@ -45,6 +45,7 @@ Press `?` in the app to see this list. `⌘` is `Ctrl` on Windows and Linux.
 | `⇧⌘V` | Paste as code |
 | `⌘D` | Duplicate |
 | `Alt` + drag | Drag a copy, the original stays |
+| `⌘⇧L` | Lock or unlock |
 | `⌘A` | Select all |
 | `Enter` | Label the selected arrow |
 | `Delete`, `Backspace` | Delete selection |

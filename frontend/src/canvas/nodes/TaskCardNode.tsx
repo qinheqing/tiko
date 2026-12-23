@@ -162,8 +162,8 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
               task={task}
               collapsed={collapsed}
               onToggleCollapsed={() => {
-                // A card in a running vote keeps its look until the end.
-                if (!inVote) updateNodeData(id, { collapsed: !collapsed })
+                // A card in a running vote or locked in place keeps its look.
+                if (!inVote && !data.lock) updateNodeData(id, { collapsed: !collapsed })
                 setOpen(false)
               }}
             />

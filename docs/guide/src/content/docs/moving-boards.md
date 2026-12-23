@@ -35,7 +35,7 @@ On Home, press **Import** next to **New board** and pick the file, or drop a `.t
 | Task cards | Live once this tiko reads their tracker, see [Task cards](#task-cards) |
 | The board's name and view | As they were |
 
-What belongs to people of the old tiko stays there: reactions, votes, who the board is shared with, the public link, stars and folders.
+What belongs to people of the old tiko stays there: reactions, locks, votes, who the board is shared with, the public link, stars and folders.
 
 ## Task cards
 

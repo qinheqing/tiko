@@ -198,6 +198,10 @@ class VoteRunning(DomainError):
     code = "vote_running"
 
 
+class ElementLocked(DomainError):
+    code = "element_locked"
+
+
 class VoteClosed(DomainError):
     code = "vote_closed"
 

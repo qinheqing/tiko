@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from app.domain import layout
 from app.domain.boards import (
+    LOCK_KEY,
     AnchorNode,
     BoardDoc,
     CodeNode,
@@ -31,7 +32,7 @@ Kind = Literal[
     "card", "note", "text", "code", "shape", "frame", "arrow", "image", "module", "timer"
 ]
 
-_PLACED = ("id", "kind", "x", "y", "w", "h", "frame", "editable")
+_PLACED = ("id", "kind", "x", "y", "w", "h", "frame", "editable", "locked")
 # What each kind answers with; a field of its kind stays even when it is null.
 FIELDS: dict[str, tuple[str, ...]] = {
     "card": (*_PLACED, "source", "key", "task"),
@@ -50,7 +51,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "stroke",
         "dash",
     ),
-    "frame": ("id", "kind", "x", "y", "w", "h", "editable", "title", "color", "opacity"),
+    "frame": ("id", "kind", "x", "y", "w", "h", "editable", "locked", "title", "color", "opacity"),
     "arrow": ("id", "kind", "editable", "from", "to", "label"),
     "image": (*_PLACED,),
     "module": (*_PLACED, "module", "title"),
@@ -100,6 +101,8 @@ class Element(BaseModel):
     # True for an element the key's person added through the API: only those take changes of
     # text and removal. The look of any element can change.
     editable: bool = False
+    # Locked in place: it takes no move, change or removal until it is unlocked.
+    locked: bool = False
     text: str | None = None
     title: str | None = None
     color: str | None = None
@@ -252,6 +255,7 @@ class BoardShape:
             "w": width,
             "h": height,
             "editable": node.id in self._editable,
+            "locked": getattr(node.data, LOCK_KEY, None) is not None,
         }
         if isinstance(node, TaskCardNode):
             source = node.data.source or self._default_source

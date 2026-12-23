@@ -329,7 +329,7 @@ class Room:
         good, kept, _ = repaired(nodes, edges, from_board(self.last)[0], None, locked)
         return good, kept
 
-    def check(self) -> None:
+    def check(self, hold: bool = True) -> None:
         """Repairs what the last merges broke; `last` is the board as it will be saved."""
         if self._check_timer:
             self._check_timer.cancel()
@@ -339,7 +339,7 @@ class Room:
             locked = self.locked
             if self.locked_until is not None and time.time() >= self.locked_until:
                 locked = frozenset()
-            self.last, notes = self.live.repair(self.last, locked)
+            self.last, notes = self.live.repair(self.last, locked, hold)
         except Exception:
             # The previous valid board stays the one that is saved.
             log.exception("live board %s failed its check", self.board_id)
@@ -501,7 +501,7 @@ class Room:
             if self._moved(nodes, edges):
                 continue
             self.live.write(*from_board(found.doc), current=(nodes, edges))
-            self.check()
+            self.check(hold=False)
             await self.save()
             return Applied()
         raise Conflict("The board kept changing while tiko saved a copy of it; try again.")
@@ -725,7 +725,7 @@ class LiveRooms:
         if not same(self.copies.latest(board_id), nodes, edges):
             self.copies.add(board_id, now, batch.by, "restore")
         live.write(*from_board(found.doc), current=live.read())
-        doc, _ = live.repair(now, locked)
+        doc, _ = live.repair(now, locked, hold=False)
         self.boards.save(board_id, record.version, doc, live.state())
         return Applied()
 

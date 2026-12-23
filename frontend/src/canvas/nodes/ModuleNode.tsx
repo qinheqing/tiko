@@ -11,11 +11,13 @@ import { ExpandedIdContext, ExpandModuleContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
 import { findModule, parseContent } from '@/modules/registry'
 import { cn } from '@/lib/utils'
-import { useReadOnly } from '@/canvas/readonly'
+import { LockedContext, ReadOnlyContext, useReadOnly } from '@/canvas/readonly'
 import { usePlanning } from '@/planning/context'
 
 function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleNodeType>) {
-  const readOnly = useReadOnly()
+  // Locked in place, a module keeps its title and size and is still worked in.
+  const fixed = useReadOnly()
+  const readOnly = useContext(ReadOnlyContext)
   const planning = usePlanning()
   const { updateNodeData, updateNode } = useReactFlow()
   const host = useContext(ModuleHostContext)
@@ -62,7 +64,7 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
       )}
     >
       <Resizer
-        isVisible={selected && !readOnly}
+        isVisible={selected && !fixed}
         minWidth={def?.minSize.width ?? 160}
         minHeight={Math.max(def?.minSize.height ?? 80, minHeight)}
       />
@@ -105,7 +107,9 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
           // Asleep it is also left out of style and layout: the open view covers it anyway.
           <div className="h-full" style={asleep ? { contentVisibility: 'hidden' } : undefined}>
             <Asleep asleep={asleep}>
-              <def.View {...view} />
+              <LockedContext.Provider value={false}>
+                <def.View {...view} />
+              </LockedContext.Provider>
             </Asleep>
           </div>
         ) : (

@@ -1,6 +1,7 @@
 import { turnedBounds } from '@/canvas/turn'
 import type { XYPosition } from '@xyflow/react'
 import { absolute } from '@/canvas/frames'
+import { lockOf } from '@/canvas/lock'
 import type { AppNode, Turned } from '@/canvas/types'
 
 export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
@@ -8,14 +9,17 @@ export type Distribution = 'horizontal' | 'vertical'
 
 type Box = { id: string; x: number; y: number; width: number; height: number }
 
-/** The selected nodes that move on their own: a child of a selected frame moves with the frame. */
+/**
+ * The selected nodes that move on their own: a child of a selected frame moves with the frame,
+ * and a locked one does not move.
+ */
 export function movers(nodes: AppNode[]): AppNode[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const insideSelected = (node: AppNode): boolean => {
     const parent = node.parentId ? byId.get(node.parentId) : undefined
-    return parent ? parent.selected === true || insideSelected(parent) : false
+    return parent ? (parent.selected === true && !lockOf(parent)) || insideSelected(parent) : false
   }
-  return nodes.filter((n) => n.selected && n.type !== 'anchor' && !insideSelected(n))
+  return nodes.filter((n) => n.selected && n.type !== 'anchor' && !lockOf(n) && !insideSelected(n))
 }
 
 export function boxesOf(moving: AppNode[], all: AppNode[]): Box[] {

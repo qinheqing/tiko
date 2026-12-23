@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Keep the layout your team agreed on: lock a frame, a heading or any other element, and a stray drag no longer moves it for everyone. Anyone who can edit the board unlocks it, and AI agents lock and unlock too. See [Lock an element in place](https://docs.tiko.run/on-the-board/#lock-an-element-in-place).
+
 ## [2026.12.2] - 2026-12-19
 
 ### Added

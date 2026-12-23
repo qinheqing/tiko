@@ -38,6 +38,7 @@ function renderBar(
   withTimer = false,
   controls?: (side: 'top' | 'bottom') => ReactNode,
   movable = nodes.length,
+  lock?: { locked: boolean; by: string | null; toggle: () => void },
 ) {
   const on = {
     onAlign: vi.fn(),
@@ -53,7 +54,7 @@ function renderBar(
     <ReactFlowProvider>
       <div style={{ width: 800, height: 600 }}>
         <ReactFlow nodes={nodes} />
-        <SelectionBar nodes={nodes} movable={movable} {...on} controls={controls} />
+        <SelectionBar nodes={nodes} movable={movable} {...on} controls={controls} lock={lock} />
       </div>
     </ReactFlowProvider>,
   )
@@ -290,4 +291,22 @@ test('labelled arrows take a fill and a text size, previewed on hover', () => {
   fireEvent.click(button('Text size'))
   fireEvent.click(button('Small'))
   expect(on.onStyle).toHaveBeenLastCalledWith({ size: 'small' })
+})
+
+test('a locked element says who locked it and offers no edits, only Unlock', () => {
+  const toggle = vi.fn()
+  renderBar([sticky('a', 'yellow')], true, undefined, 0, { locked: true, by: 'Ann', toggle })
+  expect(screen.getByRole('toolbar', { name: 'Selection' }).textContent).toContain('Locked by Ann')
+  expect(names()).toEqual(['Add reminder', 'Duplicate', 'Unlock'])
+  fireEvent.click(button('Unlock'))
+  expect(toggle).toHaveBeenCalled()
+})
+
+test('a selection that is not all locked keeps its edits and offers Lock', () => {
+  renderBar([sticky('a', 'yellow')], false, undefined, 1, {
+    locked: false,
+    by: null,
+    toggle: vi.fn(),
+  })
+  expect(names()).toEqual(expect.arrayContaining(['Fill', 'Lock', 'Delete']))
 })

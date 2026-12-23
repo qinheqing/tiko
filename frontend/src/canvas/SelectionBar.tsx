@@ -17,6 +17,8 @@ import {
   Frame,
   Image as ImageIcon,
   LayoutTemplate,
+  Lock,
+  LockOpen,
   MoveRight,
   Maximize2,
   Minimize2,
@@ -63,7 +65,7 @@ import { ReactionPicker } from '@/canvas/nodes/Reactions'
 import type { ReactionId } from '@/canvas/reactions'
 import { turnedBounds } from '@/canvas/turn'
 import { topOverlayRects, useTopOverlays } from '@/lib/overlays'
-import { withShortcut } from '@/lib/shortcuts'
+import { formatShortcut, withShortcut } from '@/lib/shortcuts'
 import { cn } from '@/lib/utils'
 
 const KIND_ICONS: Record<Kind, LucideIcon> = {
@@ -223,6 +225,11 @@ type Props = {
   onConvert?: { to: 'code' | 'text'; run: () => void }
   onDuplicate: () => void
   onDelete: () => void
+  /**
+   * Set when the selection can be locked or unlocked; `by` names who locked it when all of it
+   * is locked, and the bar then leaves out what a locked element does not take.
+   */
+  lock?: { locked: boolean; by: string | null; toggle: () => void }
   /** Saves a stored picture to the workspace's stickers. */
   onSaveSticker?: (file: string) => void
   /** Files in the workspace's stickers already. */
@@ -246,6 +253,7 @@ export function SelectionBar({
   onConvert,
   onDuplicate,
   onDelete,
+  lock,
   onSaveSticker,
   savedStickers,
   controls,
@@ -258,7 +266,9 @@ export function SelectionBar({
   const { bar, box, laidOut, left, top, above } = layout
 
   const kinds = kindCounts(nodes)
-  const choices = fillChoices(nodes)
+  const locked = lock?.locked ?? false
+  const free = locked ? [] : nodes
+  const choices = fillChoices(free)
   const fills = fillsOf(nodes)
   const cards = nodes.filter((n) => n.type === 'task_card')
   // One stored picture can go to the workspace's stickers: not one still uploading, a built-in
@@ -269,11 +279,11 @@ export function SelectionBar({
       ? single.data.file
       : undefined
   const expanded = cards.filter((n) => !n.data.collapsed).length
-  const opacities = shares(nodes, 'opacity') ? stylesOf(nodes, 'opacity') : []
-  const strokes = shares(nodes, 'stroke') ? stylesOf(nodes, 'stroke') : []
+  const opacities = shares(free, 'opacity') ? stylesOf(free, 'opacity') : []
+  const strokes = shares(free, 'stroke') ? stylesOf(free, 'stroke') : []
   const dashed = nodes.every((n) => n.type === 'shape' && n.data.dash)
-  const sizes = shares(nodes, 'size') ? stylesOf(nodes, 'size') : []
-  const bold = shares(nodes, 'bold') ? stylesOf(nodes, 'bold') : []
+  const sizes = shares(free, 'size') ? stylesOf(free, 'size') : []
+  const bold = shares(free, 'bold') ? stylesOf(free, 'bold') : []
   const styled = [choices, opacities, strokes, sizes, bold].some((values) => values.length > 0)
   // One value marks its choice as picked; several mark none.
   const only = <T,>(values: T[], value: T) => values.length === 1 && values[0] === value
@@ -342,6 +352,12 @@ export function SelectionBar({
             })}
           </PopoverContent>
         </Popover>
+      )}
+      {locked && (
+        <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-xs whitespace-nowrap">
+          <Lock className="size-3.5" strokeWidth={1.75} />
+          {lock?.by ? `Locked by ${lock.by}` : 'Locked'}
+        </span>
       )}
       {own && (
         <>
@@ -532,7 +548,7 @@ export function SelectionBar({
           </Popover>
         </>
       )}
-      {cards.length === nodes.length && (
+      {!locked && cards.length === nodes.length && (
         <>
           <Divider />
           <IconButton
@@ -587,7 +603,15 @@ export function SelectionBar({
         title={withShortcut('duplicate')}
         onClick={onDuplicate}
       />
-      <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />
+      {lock && (
+        <IconButton
+          Icon={locked ? LockOpen : Lock}
+          label={locked ? 'Unlock' : 'Lock'}
+          title={`${locked ? 'Unlock' : 'Lock'} (${formatShortcut('lock')[0].join('+')})`}
+          onClick={lock.toggle}
+        />
+      )}
+      {!locked && <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />}
     </div>
   )
 }

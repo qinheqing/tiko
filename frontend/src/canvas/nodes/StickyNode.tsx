@@ -2,7 +2,7 @@ import { type NodeProps } from '@xyflow/react'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { Ban } from 'lucide-react'
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { fitFontSize, STICKY_FONT, STICKY_MAX_CHARS, wouldExceed } from '@/canvas/fit'
 import { faded } from '@/canvas/selection-props'
 import { EditableText } from '@/canvas/nodes/EditableText'
@@ -17,10 +17,10 @@ import { VoteControl } from '@/voting/VoteControl'
 const TEXT = 'sticky-text'
 
 function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyNodeType>) {
-  const boardReadOnly = useReadOnly()
+  const boardReadOnly = useContext(ReadOnlyContext)
   // An element in a running vote keeps its text and look until the end.
   const inVote = useInVote(id)
-  const readOnly = boardReadOnly || inVote
+  const readOnly = useReadOnly() || inVote
   const box = useRef<HTMLDivElement>(null)
   const [fontSize, setFontSize] = useState(STICKY_FONT)
   // Bumped on every blocked edit so the sign's animation restarts.
@@ -47,7 +47,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
   const block = () => setBlocked((n) => n + 1)
 
   return (
-    <ReadOnlyContext.Provider value={readOnly}>
+    <ReadOnlyContext.Provider value={boardReadOnly || inVote}>
       <div className="relative h-full w-full" style={turned(data.rotation)}>
         <Resizer
           isVisible={selected && !readOnly}

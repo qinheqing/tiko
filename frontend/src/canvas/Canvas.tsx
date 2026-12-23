@@ -52,6 +52,8 @@ import {
 } from '@/canvas/clipboard'
 import { markFresh } from '@/canvas/editing'
 import { useFit } from '@/canvas/fit-view'
+import { asLocked, lockable, lockOf, undeletable, withLock, withLockedView } from '@/canvas/lock'
+import { useLockedDrag, useNoLockedZoom } from '@/canvas/useLockedDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
 import { Guides } from '@/canvas/Guides'
@@ -141,6 +143,7 @@ import {
   reactionKey,
   reacts,
   ReactionsContext,
+  reactors,
   toggled,
   type ReactionId,
   type ReactionsHost,
@@ -193,15 +196,15 @@ import { topOverlay } from '@/lib/overlays'
 const edgeTypes = { default: TurnedEdge }
 
 const nodeTypes = {
-  task_card: withPresence(farView(TaskCardNode, FarCard)),
-  frame: withPresence(farView(FrameNode, FarFrame)),
-  sticky: withPresence(farView(StickyNode, FarSticky)),
-  shape: withPresence(farView(ShapeNode, FarShape)),
-  text: withPresence(farView(TextNode, FarText)),
-  code: withPresence(farView(CodeNode, FarCode)),
+  task_card: withLockedView(withPresence(farView(TaskCardNode, FarCard))),
+  frame: withLockedView(withPresence(farView(FrameNode, FarFrame))),
+  sticky: withLockedView(withPresence(farView(StickyNode, FarSticky))),
+  shape: withLockedView(withPresence(farView(ShapeNode, FarShape))),
+  text: withLockedView(withPresence(farView(TextNode, FarText))),
+  code: withLockedView(withPresence(farView(CodeNode, FarCode))),
   // Far out a picture is still itself: its smallest copy is as cheap as a block.
-  image: withPresence(ImageNode),
-  module: withPresence(farView(ModuleNode, FarModule)),
+  image: withLockedView(withPresence(ImageNode)),
+  module: withLockedView(withPresence(farView(ModuleNode, FarModule))),
   anchor: AnchorNode,
   timer: withPresence(TimerNode),
 }
@@ -318,6 +321,12 @@ export function BoardCanvas({
   useLayoutEffect(() => {
     lockedRef.current = locked
   }, [locked])
+  // Elements locked in place, and the frames that hold them.
+  const fixed = useMemo(() => undeletable(nodes), [nodes])
+  const fixedRef = useRef(fixed)
+  useLayoutEffect(() => {
+    fixedRef.current = fixed
+  }, [fixed])
   const [voteStarting, setVoteStarting] = useState(false)
   // Shown on a board just made from a file, until closed.
   const [report, setReport] = useState(() => importReport(board.id))
@@ -417,13 +426,15 @@ export function BoardCanvas({
   const labels = useArrowLabels({ edges, setEdges, hits, readOnly, far })
   const shown = useMemo(() => {
     const painted =
-      preview === null ? moving : moving.map((n) => (n.selected ? withStyle(n, preview) : n))
+      preview === null
+        ? moving
+        : moving.map((n) => (n.selected && !lockOf(n) ? withStyle(n, preview) : n))
     const standing = copying ? withStandIns(painted, dragFrom) : painted
     const raised = raiseAnchors(
-      standing.map(withHandles),
+      standing.map((n) => asLocked(withHandles(n))),
       copying ? edgesToStandIns(labels.shown, standing) : labels.shown,
     )
-    if (!flashId && !hits && !locked) return raised
+    if (!flashId && !hits && !locked && fixed.size === 0) return raised
     const inVote = new Set(votingRound?.elements)
     return {
       ...raised,
@@ -432,7 +443,7 @@ export function BoardCanvas({
         const flash = n.id === flashId && n.type !== 'timer'
         const hit = hits?.has(n.id)
         const voted = inVote.has(n.id)
-        const kept = locked?.has(n.id)
+        const kept = locked?.has(n.id) || fixed.has(n.id)
         if (!flash && !hit && !kept) return n
         return {
           ...n,
@@ -443,7 +454,7 @@ export function BoardCanvas({
         }
       }),
     }
-  }, [moving, preview, labels.shown, flashId, hits, copying, dragFrom, locked, votingRound])
+  }, [moving, preview, labels.shown, flashId, hits, copying, dragFrom, locked, fixed, votingRound])
 
   // What the others see of this person: what is selected, and nodes on their way while dragged.
   const { presence } = live
@@ -471,10 +482,12 @@ export function BoardCanvas({
   }, [presence, nodes, flow])
   const guides = useGuides(onNodesChange)
   const touch = useTouchSelect()
+  const lockedDrag = useLockedDrag(tool === 'select')
   const wheel = useWheel()
   // State, not a ref: the surface mounts after the first render, once the board loads.
   const [surfaceEl, setSurfaceEl] = useState<HTMLDivElement | null>(null)
   useWheelMode(surfaceEl, wheel)
+  useNoLockedZoom(surfaceEl, far)
   const { nodes: touchNodes, edges: touchEdges } = touch
   const onNodesChangeShown = useMemo(() => {
     const change = touchNodes(guides.onNodesChange)
@@ -571,7 +584,7 @@ export function BoardCanvas({
     setNodes((current) =>
       reparent(
         framesFirst([...current, frame]),
-        current.filter((n) => n.type !== 'frame' && !n.parentId).map((n) => n.id),
+        current.filter((n) => n.type !== 'frame' && !n.parentId && !lockOf(n)).map((n) => n.id),
       ),
     )
 
@@ -942,7 +955,7 @@ export function BoardCanvas({
   }
   useShortcut('duplicate', duplicate, { enabled: !readOnly })
   useShortcut('selectAll', () => {
-    setNodes((current) => current.map((n) => ({ ...n, selected: true })))
+    setNodes((current) => current.map((n) => ({ ...n, selected: !lockOf(n) })))
     setEdges((current) => current.map((e) => ({ ...e, selected: true })))
   })
 
@@ -1164,9 +1177,10 @@ export function BoardCanvas({
   const onNodeClick = useCallback((event: ReactMouseEvent) => nodeEvents.current.place(event), [])
   // Far out an element has no editor: a double-click zooms in at that point, like on the empty board.
   const onNodeDoubleClick = useCallback(
-    (event: ReactMouseEvent) => {
+    (event: ReactMouseEvent, node?: AppNode) => {
       const { x, y, zoom } = flow.getViewport()
-      if (zoom > FAR_ZOOM) return
+      // xyflow zooms on a locked element by itself, as it takes no drag.
+      if (zoom > FAR_ZOOM || (node && lockOf(node))) return
       const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
       const next = zoom * 2
       void flow.setViewport(
@@ -1193,7 +1207,7 @@ export function BoardCanvas({
   }
 
   const selectedCards = nodes.filter(
-    (n): n is TaskCardNodeType => n.selected === true && n.type === 'task_card',
+    (n): n is TaskCardNodeType => n.selected === true && n.type === 'task_card' && !lockOf(n),
   )
   const collapsedCount = selectedCards.filter((n) => n.data.collapsed).length
   const cardCounts = {
@@ -1203,7 +1217,7 @@ export function BoardCanvas({
   const setCollapsed = (collapsed: boolean) =>
     setNodes((current) =>
       current.map((n) =>
-        n.selected && n.type === 'task_card' && !locked?.has(n.id)
+        n.selected && n.type === 'task_card' && !locked?.has(n.id) && !lockOf(n)
           ? { ...n, data: { ...n.data, collapsed } }
           : n,
       ),
@@ -1213,7 +1227,7 @@ export function BoardCanvas({
   const setStyle = (style: Style) =>
     setNodes((current) =>
       current.map((n) =>
-        n.selected && !votingRound?.elements.includes(n.id) ? withStyle(n, style) : n,
+        n.selected && !lockOf(n) && !votingRound?.elements.includes(n.id) ? withStyle(n, style) : n,
       ),
     )
   const align = (how: Alignment | Distribution) =>
@@ -1256,7 +1270,9 @@ export function BoardCanvas({
   const soleSelected = inBar.length === 1 ? inBar[0] : undefined
   // An element in a running vote keeps its type until the end, like its text.
   const conversion =
-    soleSelected && !locked?.has(soleSelected.id) ? conversionOf(soleSelected) : null
+    soleSelected && !locked?.has(soleSelected.id) && !lockOf(soleSelected)
+      ? conversionOf(soleSelected)
+      : null
   const convertTo = (node: AppNode) =>
     setNodes((current) => current.map((n) => (n.id === node.id ? node : n)))
   const controls =
@@ -1268,6 +1284,27 @@ export function BoardCanvas({
             side,
           )
       : undefined
+
+  const toLock = inBar.filter(lockable)
+  // Unlock only when all of it is locked: a mixed selection is locked whole.
+  const allLocked = inBar.length > 0 && inBar.every(lockOf)
+  const toggleLock = () => {
+    if (meId) setNodes((current) => withLock(current, allLocked ? null : meId))
+  }
+  const lockers = [...new Set(inBar.flatMap((n) => lockOf(n) ?? []))]
+  const lockerNames = reactions.names
+  const lockAction =
+    meId && toLock.length > 0
+      ? {
+          locked: allLocked,
+          by:
+            lockers.length === 1 && lockerNames
+              ? reactors(lockers, meId, lockerNames)[0].name.replace(/^You$/, 'you')
+              : null,
+          toggle: toggleLock,
+        }
+      : undefined
+  useShortcut('lock', toggleLock, { enabled: !readOnly && !expandedId && lockAction !== undefined })
 
   const deleteSelection = () =>
     void deleteElements({
@@ -1314,13 +1351,23 @@ export function BoardCanvas({
   // An anchor goes with the last arrow that ends at it.
   const onBeforeDelete: OnBeforeDelete<AppNode, AppEdge> = useCallback(
     async ({ nodes: asked, edges: doomedEdges }) => {
-      // What a running vote holds stays until it ends.
-      const kept = lockedRef.current
-      const doomed = kept ? asked.filter((n) => !kept.has(n.id)) : asked
-      if (doomed.length < asked.length) {
-        toast('Elements in a vote stay until it ends')
-        if (!doomed.length && !doomedEdges.length) return false
-      }
+      // What is locked or in a running vote stays. xyflow has left it out already, as those nodes
+      // are not deletable, so what stays is told from the selection.
+      const inVote = (n: AppNode) => lockedRef.current?.has(n.id) ?? false
+      const stays = (n: AppNode) => inVote(n) || fixedRef.current.has(n.id)
+      const doomed = asked.filter((n) => !stays(n))
+      const staying = getNodes().filter((n) => n.selected && stays(n))
+      // A reminder deleted from its own menu says nothing about the selection.
+      const ofSelection = [...asked, ...doomedEdges].every((e) => !e.selected)
+        ? asked.length + doomedEdges.length === 0
+        : true
+      if (staying.length && ofSelection)
+        toast(
+          staying.some(inVote)
+            ? 'Elements in a vote stay until it ends'
+            : 'Locked elements stay. Unlock them to delete them.',
+        )
+      if (!doomed.length && !doomedEdges.length) return false
       const split = cutting.current ? null : splitDeletion(doomed, doomedEdges)
       if (split) {
         setNodes((current) => releaseChildren(current, new Set(split.nodes.map((n) => n.id))))
@@ -1353,8 +1400,14 @@ export function BoardCanvas({
         pointer.current = null
         presence.cursor(null)
       }}
-      onPointerDownCapture={draw.onPointerDownCapture}
-      onPointerMoveCapture={touch.onPointerMoveCapture}
+      onPointerDownCapture={(event) => {
+        draw.onPointerDownCapture(event)
+        lockedDrag.onPointerDownCapture(event)
+      }}
+      onPointerMoveCapture={(event) => {
+        touch.onPointerMoveCapture(event)
+        lockedDrag.onPointerMoveCapture(event)
+      }}
       onDragOver={(event) => {
         const types = event.dataTransfer.types
         if (readOnly || !(types.includes('Files') || types.includes(STICKER_DRAG))) return
@@ -1529,6 +1582,7 @@ export function BoardCanvas({
           }
           onDuplicate={duplicate}
           onDelete={deleteSelection}
+          lock={lockAction}
           onSaveSticker={saveSticker}
           savedStickers={savedStickers}
           controls={controls}
@@ -1628,7 +1682,8 @@ export function BoardCanvas({
                                   onAddCards={addCards}
                                   onAddModule={addModule}
                                   onAddImages={(files, point) => void addImages(files, point)}
-                                  onDelete={deleteSelection}
+                                  onDelete={allLocked ? undefined : deleteSelection}
+                                  lock={lockAction}
                                   cards={cardCounts}
                                   onCollapse={setCollapsed}
                                   onAddTimer={

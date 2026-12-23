@@ -232,7 +232,8 @@ def add_elements(board_id: str, body: AddIn, _: Writable, request: Request) -> W
 
 @router.patch("/{board_id}/elements")
 def change_elements(board_id: str, body: ChangeIn, _: Writable, request: Request) -> Written:
-    """Moves, resizes and restyles any element; changes text and reminders the API added."""
+    """Moves, resizes, restyles, locks and unlocks any element; changes text and reminders the API
+    added. A locked element takes no change until `locked: false`, alone or in the same change."""
     _not_past([c.at for c in body.changes])
     return _write(board_id, Batch(changes=body.changes, dry=body.dry_run), request)
 

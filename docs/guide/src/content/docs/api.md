@@ -116,6 +116,8 @@ curl -H "Authorization: Bearer tiko_…" -H "Content-Type: application/json" \
 
 What people made stays theirs: a key moves and restyles any element, but changes the text of, and removes, only what was added through the API by you, unless it has full access (below). Text people wrote never changes behind their back, and nothing they made disappears. During a vote, the elements in it keep their words and look.
 
+`locked: true` in a change keeps any element but an arrow or a reminder in place, for everyone, and every element says whether it is `locked`. A call that would move, change or remove a locked element is refused whole with `409 element_locked`. Send `locked: false` first, or in the same change as the move; to remove the element, unlock it in a call before.
+
 ### Trying a change first
 
 Add `"dry_run": true` to a change, a removal, an arrangement or a Gantt's steps, and tiko answers as if it made the change, without making it: nothing on the board moves, nobody with it open sees anything, and no copy is saved. Show the answer to the person, then send the same call without it.

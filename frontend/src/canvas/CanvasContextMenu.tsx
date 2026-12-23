@@ -3,6 +3,8 @@ import {
   Code,
   Frame,
   ImagePlus,
+  Lock,
+  LockOpen,
   Maximize2,
   Minimize2,
   StickyNote,
@@ -35,7 +37,10 @@ type Props = {
   onAddCards: (tasks: Task[], point: XYPosition) => void
   onAddModule: (kind: string, point: XYPosition) => void
   onAddImages: (files: File[], point: XYPosition) => void
-  onDelete: () => void
+  /** Absent when everything selected is locked. */
+  onDelete?: () => void
+  /** Set when the selection can be locked, or is locked whole and can be unlocked. */
+  lock?: { locked: boolean; toggle: () => void }
   /** How many selected cards are expanded and collapsed, for the collapse items. */
   cards: { expanded: number; collapsed: number }
   onCollapse: (collapsed: boolean) => void
@@ -63,6 +68,7 @@ export function CanvasContextMenu({
   onAddModule,
   onAddImages,
   onDelete,
+  lock,
   cards,
   onCollapse,
   onAddTimer,
@@ -153,10 +159,18 @@ export function CanvasContextMenu({
                   Add reminder
                 </ContextMenuItem>
               )}
-              <ContextMenuItem variant="destructive" onSelect={later(onDelete)}>
-                <Trash2 strokeWidth={1.75} />
-                Delete
-              </ContextMenuItem>
+              {lock && (
+                <ContextMenuItem onSelect={lock.toggle}>
+                  {lock.locked ? <LockOpen strokeWidth={1.75} /> : <Lock strokeWidth={1.75} />}
+                  {lock.locked ? 'Unlock' : 'Lock'}
+                </ContextMenuItem>
+              )}
+              {onDelete && (
+                <ContextMenuItem variant="destructive" onSelect={later(onDelete)}>
+                  <Trash2 strokeWidth={1.75} />
+                  Delete
+                </ContextMenuItem>
+              )}
             </>
           )}
         </ContextMenuContent>

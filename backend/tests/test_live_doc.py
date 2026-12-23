@@ -496,3 +496,110 @@ def test_a_deleted_element_in_a_vote_comes_back_with_its_frame():
     fixed, notes = live.repair(last, frozenset({"s"}))
     assert {n["id"] for n in as_json(fixed)["nodes"]} == {"f", "s"}
     assert notes.count("locked_restored") == 2
+
+
+def locked_board() -> tuple[LiveDoc, BoardDoc]:
+    start = board(
+        [
+            frame("f"),
+            sticky("s", parentId="f", data={"text": "s", "color": "yellow", "lock": "ann"}),
+            {
+                "id": "m",
+                "type": "module",
+                "position": {"x": 0, "y": 0},
+                "width": 400,
+                "height": 200,
+                "data": {"kind": "future_kind", "content": {"rows": [1]}, "lock": "ann"},
+            },
+        ]
+    )
+    live = LiveDoc()
+    live.apply_json(start)
+    last, notes = live.repair(start)
+    assert notes == []
+    return live, last
+
+
+def test_a_locked_element_stays_as_it_is_and_takes_reactions():
+    live, last = locked_board()
+    before = {n["id"]: n for n in as_json(last)["nodes"]}["s"]
+    with live.doc.transaction():
+        node = live.doc["nodes"]["s"]
+        node["place"] = {"x": 99, "y": 20}
+        node["size"] = {"width": 999, "height": 999}
+        node["data"]["text"] = "changed"
+        node["data"]["rotation"] = 45
+        node["data"]["lock"] = "bob"
+        node["data"]["reaction:bob"] = ["like"]
+    fixed, notes = live.repair(last)
+    now = {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]
+    assert notes == ["lock_restored"]
+    assert now["data"].pop("reaction:bob") == ["like"]
+    assert now == before
+
+
+def test_a_locked_element_comes_back_with_its_frame_when_deleted():
+    live, last = locked_board()
+    with live.doc.transaction():
+        del live.doc["nodes"]["s"]
+        del live.doc["nodes"]["f"]
+    fixed, _ = live.repair(last)
+    nodes = {n["id"]: n for n in as_json(fixed)["nodes"]}
+    assert set(nodes) == {"f", "s", "m"} and nodes["s"]["parentId"] == "f"
+
+
+def test_a_frame_moves_with_the_locked_element_in_it():
+    live, last = locked_board()
+    with live.doc.transaction():
+        live.doc["nodes"]["f"]["place"] = {"x": 700, "y": 0}
+    fixed, notes = live.repair(last)
+    assert notes == [] and as_json(fixed)["nodes"][0]["position"]["x"] == 700
+
+
+def test_an_update_that_unlocks_may_change_the_element_too():
+    live, last = locked_board()
+    with live.doc.transaction():
+        node = live.doc["nodes"]["s"]
+        del node["data"]["lock"]
+        node["place"] = {"x": 99, "y": 20, "parentId": "f"}
+    fixed, notes = live.repair(last)
+    assert notes == []
+    assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 99
+
+
+def test_a_locked_module_is_worked_in_and_grows_but_does_not_shrink():
+    live, last = locked_board()
+    with live.doc.transaction():
+        node = live.doc["nodes"]["m"]
+        node["data"]["content"] = {"rows": [1, 2]}
+        node["size"] = {"width": 400, "height": 260}
+    fixed, notes = live.repair(last)
+    module = {n["id"]: n for n in as_json(fixed)["nodes"]}["m"]
+    assert notes == [] and module["height"] == 260
+    assert module["data"]["content"] == {"rows": [1, 2]}
+    with live.doc.transaction():
+        live.doc["nodes"]["m"]["size"] = {"width": 300, "height": 100}
+    fixed, notes = live.repair(fixed)
+    module = {n["id"]: n for n in as_json(fixed)["nodes"]}["m"]
+    assert notes == ["lock_restored"] and (module["width"], module["height"]) == (400, 260)
+
+
+def test_an_element_in_a_vote_can_be_locked_in_place():
+    start = board([sticky("s")])
+    live = LiveDoc()
+    live.apply_json(start)
+    last, _ = live.repair(start, frozenset({"s"}))
+    with live.doc.transaction():
+        live.doc["nodes"]["s"]["data"]["lock"] = "ann"
+    fixed, notes = live.repair(last, frozenset({"s"}))
+    assert notes == [] and as_json(fixed)["nodes"][0]["data"]["lock"] == "ann"
+
+
+def test_a_restored_copy_moves_locked_elements_back():
+    live, last = locked_board()
+    copy = last.model_copy(deep=True)
+    copy.nodes[1].position.x = 55
+    live.apply_json(copy)
+    fixed, notes = live.repair(last, hold=False)
+    assert notes == []
+    assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 55
