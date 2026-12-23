@@ -112,6 +112,8 @@
   --sticky-blue: oklch(0.94 0.05 240);
   --sticky-green: oklch(0.94 0.05 150);
   --sticky-foreground: oklch(0.24 0.01 260);
+  /* Links on a sticky fill, which is light in both themes; elsewhere a link is --primary. */
+  --sticky-link: oklch(0.48 0.17 255);
   /* How much of a sticky color a filled frame takes: a tint under its elements, not a slab. */
   --frame-tint: 60%;
   /* Focus capsule dial: hue and chroma come from the timer state, lightness from the theme. */

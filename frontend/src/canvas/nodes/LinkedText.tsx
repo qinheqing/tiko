@@ -25,7 +25,7 @@ function TextLink({ href }: { href: string }) {
       target="_blank"
       rel="noopener noreferrer"
       draggable={false}
-      className="cursor-pointer underline decoration-1 underline-offset-2 hover:decoration-2"
+      className="cursor-pointer text-[var(--link,var(--primary))] underline decoration-1 underline-offset-2 hover:decoration-2"
       onPointerDown={(event: PointerEvent) => {
         pressed.current = { x: event.clientX, y: event.clientY }
       }}

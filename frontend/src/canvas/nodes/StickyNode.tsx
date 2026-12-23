@@ -64,6 +64,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
           style={{
             background: faded(`var(--sticky-${data.color})`, data.opacity),
             color: faded('var(--sticky-foreground)', data.opacity),
+            ['--link' as string]: faded('var(--sticky-link)', data.opacity),
             fontSize,
             fontWeight: data.bold ? 600 : undefined,
           }}
