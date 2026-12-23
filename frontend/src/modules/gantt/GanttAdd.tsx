@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { getSettings } from '@/api/settings'
 import type { Task } from '@/api/tasks'
 import { keepOpenWhileSuggesting } from '@/canvas/JqlInput'
 import { keepOpenWhileAsking } from '@/canvas/prefixQuestion'
@@ -9,8 +7,6 @@ import { CardSources } from '@/canvas/Toolbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-
-const TRACKER_NAMES = { jira: 'Jira', demo: 'Demo tasks' }
 
 type Props = {
   /** Called instead of opening when the plan has no room left. */
@@ -23,9 +19,6 @@ type Props = {
 export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<'tracker' | 'plain'>('tracker')
-  // Asked only when the popover opens: a view-only board, or a guest's, never needs it.
-  const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings, enabled: open })
-  const tracker = settings.data ? TRACKER_NAMES[settings.data.provider] : 'Tracker'
 
   return (
     <Popover open={open} onOpenChange={(next) => (next && onFull ? onFull() : setOpen(next))}>
@@ -45,7 +38,7 @@ export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
         <div role="tablist" className="bg-muted flex gap-0.5 rounded-md p-0.5">
           {(
             [
-              ['tracker', tracker],
+              ['tracker', 'From tracker'],
               ['plain', 'Plain task'],
             ] as const
           ).map(([value, label]) => (

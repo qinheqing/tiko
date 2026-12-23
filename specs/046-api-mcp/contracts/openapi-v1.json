@@ -3772,6 +3772,16 @@
             },
             "description": "Not found, or not among what the key reaches"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `board_limit`, the person holds as many as allowed"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4202,6 +4212,16 @@
             },
             "description": "Not found, or not among what the key reaches"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `element_locked`, an element is locked in place"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4380,6 +4400,16 @@
             },
             "description": "Not found, or not among what the key reaches"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `vote_running`, a vote is running; `conflict`, the board kept changing while tiko saved a copy"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4478,6 +4508,16 @@
             },
             "description": "Not found, or not among what the key reaches"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `not_api_element`, it was not added through the API; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `timer_limit`, the board holds too many waiting reminders; `conflict`, the board kept changing while tiko saved a copy"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4573,6 +4613,16 @@
               }
             },
             "description": "Not found, or not among what the key reaches"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `conflict`, an id is taken on the board; `ambiguous_key`, a bare key two trackers know; `timer_limit`, the board holds too many waiting reminders; `element_locked`, an element is locked in place"
           },
           "422": {
             "content": {
@@ -4675,6 +4725,16 @@
             },
             "description": "Not found, or not among what the key reaches"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `not_api_element`, it was not added through the API; `keeps_people_work`, a person's arrow or reminder would go too; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `conflict`, the board kept changing while tiko saved a copy"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4772,6 +4832,16 @@
               }
             },
             "description": "Not found, or not among what the key reaches"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `conflict`, an id is taken on the board"
           },
           "422": {
             "content": {
@@ -4974,6 +5044,16 @@
               }
             },
             "description": "Not found, or not among what the key reaches"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `not_api_element`, it was not added through the API; `ambiguous_key`, a bare key two trackers know; `conflict`, the board kept changing while tiko saved a copy"
           },
           "422": {
             "content": {
@@ -5312,6 +5392,16 @@
               }
             },
             "description": "Not found, or not among what the key reaches"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused: `ambiguous_key`, a bare key two trackers know"
           },
           "422": {
             "content": {

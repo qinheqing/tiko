@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Keep the layout your team agreed on: lock a frame, a heading or any other element, and a stray drag no longer moves it for everyone. Anyone who can edit the board unlocks it, and AI agents lock and unlock too. See [Lock an element in place](https://docs.tiko.run/on-the-board/#lock-an-element-in-place).
+- A client generated from the API v1 schema now knows about refusals: every call that can answer `409` declares it, with the reasons.
+
+### Changed
+
+- The first tab of a Gantt's **Add** reads **From tracker**: it takes tasks from any tracker you connected, not only the one it was named after.
+
+### Fixed
+
+- Deleting elements of a running vote says why they stay, instead of doing nothing.
 
 ## [2026.12.2] - 2026-12-19
 
