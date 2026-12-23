@@ -61,6 +61,7 @@ import {
   withLock,
   withLockedView,
 } from '@/canvas/lock'
+import { copyElementLink, useElementLink } from '@/canvas/useElementLink'
 import { useLockedDrag, useNoLockedZoom } from '@/canvas/useLockedDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
@@ -385,14 +386,28 @@ export function BoardCanvas({
   )
   // Per pan-zoom: a remounted flow brings a new one that starts again from the top-left.
   const fittedWith = useRef<unknown>(null)
+  const linked = useElementLink(
+    nodes,
+    (id) => flow.getNode(id) !== undefined || flow.getEdge(id) !== undefined,
+    {
+      settled: Boolean(guest) || live.status !== 'connecting',
+      synced: Boolean(guest) || live.status === 'live',
+    },
+    (id, on) => {
+      fittedWith.current = on
+      // "Back" returns to where the person was on this board; a first visit has no such place.
+      if (lastView) rememberView(lastView)
+      jumpTo(id)
+    },
+  )
   useEffect(() => {
-    if (lastView !== null || !panZoom || !ready || fittedWith.current === panZoom) return
+    if (linked || lastView !== null || !panZoom || !ready || fittedWith.current === panZoom) return
     const frame = requestAnimationFrame(() => {
       fittedWith.current = panZoom
       fit(FIT_NEW_BOARD)
     })
     return () => cancelAnimationFrame(frame)
-  }, [lastView, panZoom, ready, fit])
+  }, [linked, lastView, panZoom, ready, fit])
   const theme = useTheme().resolved
   const [shapeKind, setShapeKind] = useState<ShapeKind>('rectangle')
   // Frames and shapes are drawn by dragging; the other creation tools place on a click.
@@ -1314,6 +1329,9 @@ export function BoardCanvas({
       : undefined
   useShortcut('lock', toggleLock, { enabled: !readOnly && !expandedId && lockAction !== undefined })
 
+  const selectedEdges = edges.filter((e) => e.selected)
+  const linkTo =
+    selected.length + selectedEdges.length === 1 ? (selected[0] ?? selectedEdges[0]) : undefined
   const deleteSelection = () =>
     void deleteElements({
       nodes: nodes.filter((n) => n.selected),
@@ -1697,6 +1715,9 @@ export function BoardCanvas({
                                   onAddImages={(files, point) => void addImages(files, point)}
                                   onDelete={allLocked ? undefined : deleteSelection}
                                   lock={lockAction}
+                                  onCopyLink={
+                                    linkTo && (() => void copyElementLink(board.id, linkTo.id))
+                                  }
                                   cards={cardCounts}
                                   onCollapse={setCollapsed}
                                   onAddTimer={

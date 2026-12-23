@@ -11,6 +11,10 @@ function readRename(): boolean {
   return new URLSearchParams(window.location.search).has('rename')
 }
 
+function readElement(): string | null {
+  return new URLSearchParams(window.location.search).get('element')
+}
+
 function subscribe(onChange: () => void) {
   window.addEventListener('popstate', onChange)
   window.addEventListener(NAVIGATED, onChange)
@@ -30,6 +34,11 @@ export function useRenameOnOpen(): boolean {
   return useSyncExternalStore(subscribe, readRename, () => false)
 }
 
+/** The element a link points at, until the board has moved to it. */
+export function useAddressElement(): string | null {
+  return useSyncExternalStore(subscribe, readElement, () => null)
+}
+
 type Options = {
   /** A redirect, such as a board that is gone, takes the place of the current entry. */
   replace?: boolean
@@ -43,6 +52,7 @@ export function goTo(board: string | null, { replace = false, rename = false }: 
   else url.searchParams.delete('board')
   if (rename) url.searchParams.set('rename', '1')
   else url.searchParams.delete('rename')
+  url.searchParams.delete('element')
   if (url.href === window.location.href) return
   if (replace) window.history.replaceState(null, '', url)
   else window.history.pushState(null, '', url)
@@ -51,22 +61,28 @@ export function goTo(board: string | null, { replace = false, rename = false }: 
 
 /** Swaps a public link's page for the board itself, in place, so Back does not return to it. */
 export function leavePublicLink(board: string) {
-  window.history.replaceState(null, '', boardHref(board))
+  window.history.replaceState(null, '', boardHref(board, readElement()))
   window.dispatchEvent(new Event(NAVIGATED))
 }
 
 /** Drops the one-time rename mark from the address once the name field has opened. */
-export function clearRename() {
-  if (!readRename()) return
+export const clearRename = () => clearMark('rename')
+
+/** Drops the element from the address once the board has moved: a reload opens the person's own view. */
+export const clearElement = () => clearMark('element')
+
+function clearMark(name: 'rename' | 'element') {
   const url = new URL(window.location.href)
-  url.searchParams.delete('rename')
+  if (!url.searchParams.has(name)) return
+  url.searchParams.delete(name)
   window.history.replaceState(window.history.state, '', url)
   window.dispatchEvent(new Event(NAVIGATED))
 }
 
-/** The address of a board, for links that open it in a new tab. */
-export function boardHref(board: string): string {
-  return `/?board=${encodeURIComponent(board)}`
+/** The address of a board, or of one element on it, for links that open it in a new tab. */
+export function boardHref(board: string, element?: string | null): string {
+  const href = `/?board=${encodeURIComponent(board)}`
+  return element ? `${href}&element=${encodeURIComponent(element)}` : href
 }
 
 let firstBoard = false

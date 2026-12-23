@@ -3,6 +3,7 @@ import {
   Code,
   Frame,
   ImagePlus,
+  Link,
   Lock,
   LockOpen,
   Maximize2,
@@ -39,6 +40,8 @@ type Props = {
   onAddImages: (files: File[], point: XYPosition) => void
   /** Absent when everything selected is locked. */
   onDelete?: () => void
+  /** Set when the selection is one element a link can point at. */
+  onCopyLink?: () => void
   /** Set when the selection can be locked, or is locked whole and can be unlocked. */
   lock?: { locked: boolean; toggle: () => void }
   /** How many selected cards are expanded and collapsed, for the collapse items. */
@@ -68,6 +71,7 @@ export function CanvasContextMenu({
   onAddModule,
   onAddImages,
   onDelete,
+  onCopyLink,
   lock,
   cards,
   onCollapse,
@@ -157,6 +161,12 @@ export function CanvasContextMenu({
                 <ContextMenuItem onSelect={later(onAddTimer)}>
                   <AlarmClock strokeWidth={1.75} />
                   Add reminder
+                </ContextMenuItem>
+              )}
+              {onCopyLink && (
+                <ContextMenuItem onSelect={onCopyLink}>
+                  <Link strokeWidth={1.75} />
+                  Copy link
                 </ContextMenuItem>
               )}
               {lock && (
