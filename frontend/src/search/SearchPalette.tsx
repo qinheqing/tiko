@@ -194,8 +194,8 @@ export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
         onOpenAutoFocus={(event) => event.preventDefault()}
         // The board stays clear behind the palette: matches light up on it and previews move it.
         overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
-        // The one column never grows past the palette: a long address is cut, not the palette.
-        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0 shadow-xl sm:max-w-[560px]"
+        // Long words wrap or are cut inside; clip, not hidden, so nothing can scroll it sideways.
+        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 shadow-xl sm:max-w-[560px]"
       >
         <DialogTitle className="sr-only">Search the board</DialogTitle>
         <PaletteBody onClose={() => onOpenChange(false)} {...rest} />
@@ -389,7 +389,7 @@ function PaletteBody({
         />
       </div>
       {view.fallback && (
-        <p className="text-muted-foreground px-4 pt-2 text-[12px]">
+        <p className="text-muted-foreground truncate px-4 pt-2 text-[12px]">
           Showing results for <span className="text-foreground">{view.fallback}</span>
         </p>
       )}
@@ -475,7 +475,7 @@ function PaletteBody({
         )}
       </Scroller>
       {count === 0 && (
-        <p className="text-muted-foreground px-4 py-6 text-center text-[14px]">
+        <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-[14px] [overflow-wrap:anywhere]">
           {suggestions
             ? `No ${FIELD_TITLES[suggestions.field].toLowerCase()} on this board matches.`
             : typed
