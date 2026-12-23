@@ -189,12 +189,14 @@ def repaired(
     locked: frozenset[str] = frozenset(),
     made: dict[str, tuple[Any, Any]] | None = None,
     hold: bool = True,
+    relocked: frozenset[str] = frozenset(),
 ) -> tuple[Stored, Stored, list[str]]:
     """The same board with every rule of `BoardDoc` and `check_doc` holding again.
 
     `previous` is the last valid state: where a broken node is restored from and where the
     place of an already deleted parent is read from. `hold` false lets locked elements change, as
-    a restored copy does.
+    a restored copy does. `relocked` names those whose lock was written since: unlocked, edited
+    and locked again between two checks, they keep the edit.
     """
     notes: list[str] = []
     good: Stored = {}
@@ -247,11 +249,15 @@ def repaired(
 
     # Elements people locked in place stay as they were until an update takes the lock off.
     if hold:
-        for node_id, before in previous.items():
-            if LOCK_KEY not in before["data"]:
-                continue
+        fixed = [
+            (node_id, node)
+            for node_id, node in previous.items()
+            if LOCK_KEY in node["data"] and node_id not in relocked
+        ]
+        # Frames first: what is inside is placed against the frame as it ends up.
+        for node_id, before in sorted(fixed, key=lambda item: "parentId" in item[1]["place"]):
             now = good.get(node_id)
-            kept = held(before, now)
+            kept = held(before, now, _stays_put(before, now, previous, good))
             if kept is not now:
                 good[node_id] = kept
                 notes.append("lock_restored")
@@ -347,7 +353,26 @@ def _aside(key: str) -> bool:
     return key == LOCK_KEY or key.startswith(REACTION_KEY)
 
 
-def held(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:
+def _stays_put(
+    before: dict[str, Any], now: dict[str, Any] | None, previous: Stored, good: Stored
+) -> bool:
+    """Whether a new place in the same frame is the old one on the board: a frame resized from
+    its left or top edge moves its corner and shifts what is inside back by as much."""
+    frame_id = before["place"].get("parentId")
+    if now is None or frame_id is None or now["place"].get("parentId") != frame_id:
+        return False
+    if frame_id not in previous or frame_id not in good:
+        return False
+    was, is_now = previous[frame_id]["place"], good[frame_id]["place"]
+    return all(
+        abs(was[axis] + before["place"][axis] - is_now[axis] - now["place"][axis]) < 0.01
+        for axis in ("x", "y")
+    )
+
+
+def held(
+    before: dict[str, Any], now: dict[str, Any] | None, stays_put: bool = False
+) -> dict[str, Any]:
     """An element locked in place as it may be: reacted to, a module worked in, or unlocked;
     `now` itself when it already is."""
     if now is None:
@@ -365,6 +390,7 @@ def held(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any]:
         size = max(size, now["size"], key=lambda s: s.get("height") or 0)
     allowed = {
         **before,
+        "place": now["place"] if stays_put else before["place"],
         "size": size,
         "order": now["order"],
         "data": {k: v for k, v in before["data"].items() if not free(k)}
@@ -402,6 +428,8 @@ class LiveDoc:
         # all of them), so a one-row edit reads one row out of the document.
         self._row_cache: dict[str, dict[str, Any]] = {}
         self._touched_rows: dict[str, set[str] | None] = {}
+        # Elements whose lock was written since the last repair.
+        self._relocked: set[str] = set()
         # Validated models by id, each next to the stored value it was made from.
         self._node_models: dict[str, tuple[Any, Any]] = {}
         self._edge_models: dict[str, tuple[Any, Any]] = {}
@@ -614,8 +642,18 @@ class LiveDoc:
 
             return note
 
+        def watch_locks(relocked: set[str]) -> Any:
+            def note(events: list[Any]) -> None:
+                for event in events:
+                    path = list(event.path)
+                    if len(path) == 2 and path[1] == "data" and LOCK_KEY in event.keys:
+                        relocked.add(path[0])
+
+            return note
+
         nodes, edges = self._touched
         return (
+            self._nodes.observe_deep(watch_locks(self._relocked)),
             self._nodes.observe_deep(watch(nodes)),
             self._edges.observe_deep(watch(edges)),
             self._nodes.observe_deep(watch_rows(self._touched_rows)),
@@ -691,7 +729,14 @@ class LiveDoc:
                 previous = from_board(last)[0]
                 nodes, edges = self.read()
             good, kept, notes = repaired(
-                nodes, edges, previous, changed, locked, made=self._node_models, hold=hold
+                nodes,
+                edges,
+                previous,
+                changed,
+                locked,
+                made=self._node_models,
+                hold=hold,
+                relocked=frozenset(self._relocked),
             )
             self.write(good, kept, current=(nodes, edges))
             # Rows the repair itself rewrote are read again next time.
@@ -707,6 +752,7 @@ class LiveDoc:
             for touched in self._touched:
                 touched.clear()
             self._touched_rows.clear()
+            self._relocked.clear()
             if changed is None or not done:
                 self._row_cache.clear()
         self._checked = (good, kept, board)

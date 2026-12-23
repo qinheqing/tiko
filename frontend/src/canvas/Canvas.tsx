@@ -52,7 +52,15 @@ import {
 } from '@/canvas/clipboard'
 import { markFresh } from '@/canvas/editing'
 import { useFit } from '@/canvas/fit-view'
-import { asLocked, lockable, lockOf, undeletable, withLock, withLockedView } from '@/canvas/lock'
+import {
+  asLocked,
+  lockable,
+  lockOf,
+  withoutLockedParents,
+  undeletable,
+  withLock,
+  withLockedView,
+} from '@/canvas/lock'
 import { useLockedDrag, useNoLockedZoom } from '@/canvas/useLockedDrag'
 import { framesFirst, releaseChildren, reparent, splitDeletion } from '@/canvas/frames'
 import { TurnedEdge } from '@/canvas/TurnedEdge'
@@ -431,10 +439,10 @@ export function BoardCanvas({
         : moving.map((n) => (n.selected && !lockOf(n) ? withStyle(n, preview) : n))
     const standing = copying ? withStandIns(painted, dragFrom) : painted
     const raised = raiseAnchors(
-      standing.map((n) => asLocked(withHandles(n))),
+      standing.map((n) => asLocked(withHandles(n), fixed.has(n.id))),
       copying ? edgesToStandIns(labels.shown, standing) : labels.shown,
     )
-    if (!flashId && !hits && !locked && fixed.size === 0) return raised
+    if (!flashId && !hits && !locked) return raised
     const inVote = new Set(votingRound?.elements)
     return {
       ...raised,
@@ -443,7 +451,7 @@ export function BoardCanvas({
         const flash = n.id === flashId && n.type !== 'timer'
         const hit = hits?.has(n.id)
         const voted = inVote.has(n.id)
-        const kept = locked?.has(n.id) || fixed.has(n.id)
+        const kept = locked?.has(n.id)
         if (!flash && !hit && !kept) return n
         return {
           ...n,
@@ -1403,6 +1411,11 @@ export function BoardCanvas({
       onPointerDownCapture={(event) => {
         draw.onPointerDownCapture(event)
         lockedDrag.onPointerDownCapture(event)
+        const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
+        if (pressed?.dataset.id && fixed.size > 0 && !event.shiftKey) {
+          const id = pressed.dataset.id
+          setNodes((current) => withoutLockedParents(current, id))
+        }
       }}
       onPointerMoveCapture={(event) => {
         touch.onPointerMoveCapture(event)

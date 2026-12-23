@@ -25,6 +25,7 @@ import { LanguagePicker } from '@/canvas/code/LanguagePicker'
 import { EditableText } from '@/canvas/nodes/EditableText'
 import { Handles } from '@/canvas/nodes/Handles'
 import { useReadOnly } from '@/canvas/readonly'
+import { useLockedOut } from '@/canvas/useLockedOut'
 import type { CodeData, CodeNode as CodeNodeType } from '@/canvas/types'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -170,6 +171,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
   // The text editing started from: a draft equal to it changed nothing, even when the stored
   // text moved on meanwhile, as on a live board.
   const [base, setBase] = useState(data.text)
+  useLockedOut(editing, draft, base, () => setEditing(false))
   const [copied, setCopied] = useState(false)
   // A viewer may unfold a block for themselves; it is not saved.
   const [ownFold, setOwnFold] = useState<boolean | null>(null)

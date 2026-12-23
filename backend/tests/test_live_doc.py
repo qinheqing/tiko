@@ -529,7 +529,6 @@ def test_a_locked_element_stays_as_it_is_and_takes_reactions():
         node["size"] = {"width": 999, "height": 999}
         node["data"]["text"] = "changed"
         node["data"]["rotation"] = 45
-        node["data"]["lock"] = "bob"
         node["data"]["reaction:bob"] = ["like"]
     fixed, notes = live.repair(last)
     now = {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]
@@ -603,3 +602,31 @@ def test_a_restored_copy_moves_locked_elements_back():
     fixed, notes = live.repair(last, hold=False)
     assert notes == []
     assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 55
+
+
+def test_a_frame_resized_from_its_corner_leaves_what_is_locked_in_place():
+    live, last = locked_board()
+    with live.doc.transaction():
+        # The corner moves by 50 and the browser shifts what is inside back by as much.
+        live.doc["nodes"]["f"]["place"] = {"x": 150, "y": 200}
+        live.doc["nodes"]["s"]["place"] = {"x": -40, "y": 20, "parentId": "f"}
+    fixed, notes = live.repair(last)
+    nodes = {n["id"]: n for n in as_json(fixed)["nodes"]}
+    assert notes == [] and nodes["s"]["position"]["x"] == -40
+
+
+def test_an_element_unlocked_edited_and_locked_again_between_checks_keeps_the_edit():
+    live, last = locked_board()
+    with live.doc.transaction():
+        node = live.doc["nodes"]["s"]
+        del node["data"]["lock"]
+        node["place"] = {"x": 99, "y": 20, "parentId": "f"}
+        node["data"]["lock"] = "bob"
+    fixed, notes = live.repair(last)
+    assert notes == []
+    # The next edit meets the lock again.
+    with live.doc.transaction():
+        live.doc["nodes"]["s"]["place"] = {"x": 5, "y": 5, "parentId": "f"}
+    fixed, notes = live.repair(fixed)
+    assert notes == ["lock_restored"]
+    assert {n["id"]: n for n in as_json(fixed)["nodes"]}["s"]["position"]["x"] == 99

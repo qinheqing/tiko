@@ -1,10 +1,20 @@
-import { render, screen } from '@testing-library/react'
-import type { NodeProps } from '@xyflow/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
+import { Toaster } from 'sonner'
 import { expect, test } from 'vitest'
 import { movers } from '@/canvas/align'
 import { cloneSnippet, copySelection } from '@/canvas/clipboard'
-import { asLocked, lockable, lockOf, undeletable, withLock, withLockedView } from '@/canvas/lock'
-import { useReadOnly } from '@/canvas/readonly'
+import {
+  asLocked,
+  lockable,
+  lockOf,
+  undeletable,
+  withLock,
+  withLockedView,
+  withoutLockedParents,
+} from '@/canvas/lock'
+import { EditableText } from '@/canvas/nodes/EditableText'
+import { LockedContext, useReadOnly } from '@/canvas/readonly'
 import type { AppNode } from '@/canvas/types'
 
 const note = (id: string, extra: object = {}, data: object = {}) =>
@@ -89,4 +99,37 @@ test('a locked element hides its own editing controls', () => {
   expect(screen.getByText('fixed')).toBeTruthy()
   rerender(<View {...props({})} />)
   expect(screen.getByText('free')).toBeTruthy()
+})
+
+test('a frame around a locked element is marked once and unmarked when it is free', () => {
+  const f = frame('f')
+  expect(asLocked(f, true)).toMatchObject({ deletable: false })
+  expect(asLocked(f, true)).toBe(asLocked(f, true))
+  expect(asLocked(f, true).draggable).toBeUndefined()
+  expect(asLocked(f)).toBe(f)
+})
+
+test('pressing a selected element lets go of its locked frame, so it moves alone', () => {
+  const nodes = [frame('f', { lock: 'ann' }), note('a', { parentId: 'f' })]
+  expect(withoutLockedParents(nodes, 'a').map((n) => n.selected)).toEqual([false, true])
+  const free = [frame('f'), note('a', { parentId: 'f' })]
+  expect(withoutLockedParents(free, 'a')).toBe(free)
+})
+
+test('a lock set while someone types closes the editor and offers the text', () => {
+  const wrap = (locked: boolean) => (
+    <ReactFlowProvider>
+      <Toaster />
+      <LockedContext.Provider value={locked}>
+        <EditableText nodeId="a" value="old" field="text" maxLength={99} placeholder="Note" />
+      </LockedContext.Provider>
+    </ReactFlowProvider>
+  )
+  const { rerender } = render(wrap(false))
+  fireEvent.doubleClick(screen.getByText('old'))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'new words' } })
+  rerender(wrap(true))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByText('old')).toBeTruthy()
+  return screen.findByText('Copy text')
 })

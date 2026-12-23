@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { takeFresh } from '@/canvas/editing'
 import { cn } from '@/lib/utils'
 import { useReadOnly } from '@/canvas/readonly'
+import { useLockedOut } from '@/canvas/useLockedOut'
 
 type Props = {
   nodeId: string
@@ -31,6 +32,7 @@ export function EditableText({
   const readOnly = useReadOnly()
   const [editing, setEditing] = useState(() => startFresh && takeFresh(nodeId))
   const [draft, setDraft] = useState(value)
+  useLockedOut(editing, draft, value, () => setEditing(false))
 
   const start = () => {
     if (readOnly) return

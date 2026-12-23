@@ -40,18 +40,25 @@ const MARK = 'locked'
 const marks = (node: AppNode) => node.className?.split(' ') ?? []
 
 /**
- * A node as the canvas gets it: a locked one takes no drag. xyflow hands drawn nodes back on a
+ * A node as the canvas gets it: a locked one takes no drag, and neither it nor a frame that
+ * `keeps` one is deleted. xyflow hands drawn nodes back on a
  * drop or an edit, so marks from an earlier lock are taken off here too.
  */
-export function asLocked(node: AppNode): AppNode {
+export function asLocked(node: AppNode, keeps = false): AppNode {
   const locked = Boolean(lockOf(node))
-  if (!locked && node.deletable !== false && !marks(node).includes(MARK)) return node
+  const stays = locked || keeps
+  if (!stays && node.deletable !== false && !marks(node).includes(MARK)) return node
   let next = drawn.get(node)
-  if (!next) {
+  if (!next || (next.deletable === false) !== stays) {
     const { draggable: _drag, deletable: _delete, ...rest } = node
     const others = marks(node).filter((name) => name !== MARK)
     const className = (locked ? [...others, MARK] : others).join(' ') || undefined
-    next = { ...rest, className, ...(locked && { draggable: false }) } as AppNode
+    next = {
+      ...rest,
+      className,
+      ...(locked && { draggable: false }),
+      ...(stays && { deletable: false }),
+    } as AppNode
     drawn.set(node, next)
   }
   return next
@@ -69,4 +76,14 @@ export function withLockedView<P extends NodeProps>(View: ComponentType<P>) {
   }
   LockedView.displayName = `LockedView(${View.displayName ?? View.name})`
   return LockedView
+}
+
+/** The nodes with locked frames deselected around a selected child, so a drag of it moves it. */
+export function withoutLockedParents(nodes: AppNode[], id: string): AppNode[] {
+  const child = nodes.find((n) => n.id === id)
+  if (!child?.selected || !child.parentId || lockOf(child)) return nodes
+  // xyflow leaves the child to its selected frame, and a locked frame goes nowhere.
+  const kept = nodes.some((n) => n.id === child.parentId && n.selected && lockOf(n))
+  if (!kept) return nodes
+  return nodes.map((n) => (n.id === child.parentId ? { ...n, selected: false } : n))
 }

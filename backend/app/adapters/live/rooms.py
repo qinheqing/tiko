@@ -28,7 +28,7 @@ from pycrdt import (
 
 from app.domain.accounts import Person
 from app.domain.batch import Applied, Batch, plan
-from app.domain.boards import BoardDoc
+from app.domain.boards import LOCK_KEY, BoardDoc
 from app.domain.copies import holds, same, written
 from app.domain.errors import Conflict, NotFound, ValidationFailed, VersionConflict, VoteRunning
 from app.domain.live import (
@@ -666,9 +666,10 @@ class LiveRooms:
             before = live.node_count()
             live.apply_json(doc)
             locked = self._locked_now(board_id)
-            if locked:
-                # No room holds the lock here: the save itself puts the vote's elements back.
-                doc, _ = live.repair(record.doc, locked)
+            if locked or any(getattr(n.data, LOCK_KEY, None) for n in record.doc.nodes):
+                # No room checks here: the save itself puts back what a vote or a lock holds.
+                last = record.doc.model_copy(update={"viewport": doc.viewport})
+                doc, _ = live.repair(last, locked)
             saved = self.boards.save(board_id, version, doc, live.state())
             note_mass_delete(board_id, before, live.node_count(), "a REST save")
             return saved
