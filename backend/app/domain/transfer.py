@@ -16,6 +16,7 @@ from pydantic import BaseModel, ValidationError
 from app.domain.accounts import Person
 from app.domain.boards import (
     CARD,
+    LOCK_KEY,
     REACTION_KEY,
     BoardDoc,
     BoardName,
@@ -111,11 +112,11 @@ def _named_sources(doc: dict[str, Any], default_source: str) -> dict[str, Any]:
     return doc
 
 
-def _without_reactions(doc: dict[str, Any]) -> dict[str, Any]:
-    # Reactions are by people of the old instance; their ids mean nothing on another.
+def _without_people(doc: dict[str, Any]) -> dict[str, Any]:
+    # Reactions and locks are by people of the old instance; their ids mean nothing on another.
     for node in doc.get("nodes", []):
         data = node.get("data", {})
-        for key in [k for k in data if k.startswith(REACTION_KEY)]:
+        for key in [k for k in data if k == LOCK_KEY or k.startswith(REACTION_KEY)]:
             del data[key]
     return doc
 
@@ -148,7 +149,7 @@ def export_board(
 ) -> bytes:
     """The board as a `.tiko` zip: its document, the last known tasks, the planning its Gantts
     use and the original bytes of its pictures."""
-    doc = _without_reactions(
+    doc = _without_people(
         _named_sources(record.doc.model_dump(mode="json", exclude_none=True), default_source)
     )
     files: dict[str, Served] = {}

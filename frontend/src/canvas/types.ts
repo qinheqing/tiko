@@ -2,8 +2,11 @@ import type { Edge, Node } from '@xyflow/react'
 import type { ShapeKind } from '@/canvas/shapes'
 import type { CodeLanguage } from '@/canvas/code/languages'
 
+/** The id of the person who locked the element in place; absent when it moves freely. */
+export type Lockable = { lock?: string }
+
 // `source` is the tracker of `key`; cards saved before trackers could be mixed have none.
-export type TaskCardData = { key: string; source?: string; collapsed?: boolean }
+export type TaskCardData = { key: string; source?: string; collapsed?: boolean } & Lockable
 export type TaskCardNode = Node<TaskCardData, 'task_card'>
 
 export const STICKY_COLORS = ['yellow', 'orange', 'pink', 'violet', 'blue', 'green'] as const
@@ -19,13 +22,15 @@ type Faded = { opacity?: number }
 
 // A frame saved before frames took a fill has no `color`; it reads as `none`.
 export const FRAME_COLORS = ['none', ...STICKY_COLORS] as const
-export type FrameData = { title: string; color?: (typeof FRAME_COLORS)[number] } & Faded
+export type FrameData = { title: string; color?: (typeof FRAME_COLORS)[number] } & Faded & Lockable
 export type FrameNode = Node<FrameData, 'frame'>
 
 /** Degrees clockwise around the center; absent is 0. */
 export type Turned = { rotation?: number }
 
-export type StickyData = { text: string; color: StickyColor; bold?: boolean } & Faded & Turned
+export type StickyData = { text: string; color: StickyColor; bold?: boolean } & Faded &
+  Turned &
+  Lockable
 export type StickyNode = Node<StickyData, 'sticky'>
 
 // `none` leaves a shape see-through, `surface` fills it with the card surface.
@@ -39,10 +44,11 @@ export type ShapeData = {
   bold?: boolean
   size?: TextSize
 } & Faded &
-  Turned
+  Turned &
+  Lockable
 export type ShapeNode = Node<ShapeData, 'shape'>
 
-export type TextData = { text: string; bold?: boolean; size?: TextSize } & Faded & Turned
+export type TextData = { text: string; bold?: boolean; size?: TextSize } & Faded & Turned & Lockable
 export type TextNode = Node<TextData, 'text'>
 
 /** `collapsed` shows only the header with the title, or the first line without one. */
@@ -55,7 +61,7 @@ export type CodeData = {
   numbered?: boolean
   /** Marked lines, counted from 1, in order. */
   marked?: number[]
-}
+} & Lockable
 export type CodeNode = Node<CodeData, 'code'>
 
 /** `file` is absent while the picture uploads; `w`, `h` and `color` are the picture's own. */
@@ -70,10 +76,11 @@ export type ImageData = {
   since?: string
   /** The built-in sticker it is, by emoji code. */
   sticker?: string
-} & Turned
+} & Turned &
+  Lockable
 export type ImageNode = Node<ImageData, 'image'>
 
-export type ModuleData = { kind: string; title?: string; content: unknown }
+export type ModuleData = { kind: string; title?: string; content: unknown } & Lockable
 export type ModuleNode = Node<ModuleData, 'module'>
 
 // The free end of an arrow that points somewhere instead of at an element.

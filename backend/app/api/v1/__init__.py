@@ -5,29 +5,18 @@ from fastapi import FastAPI, Request, Security
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer
-from pydantic import BaseModel
 from starlette.datastructures import State
 from starlette.exceptions import HTTPException
 
 from app.api.errors import error_body, register_error_handlers
 from app.api.v1 import boards, elements, me, planning, tasks
+from app.api.v1.errors import Error
 from app.domain.errors import JiraUnauthorized
 
 # Documents the scheme; the gate checks the key before any route runs.
 bearer = HTTPBearer(auto_error=False, description="An API key from Settings → API keys.")
 
 _HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
-
-
-class ErrorDetail(BaseModel):
-    code: str
-    message: str
-
-
-class Error(BaseModel):
-    """Every error of v1; clients must ignore codes they do not know."""
-
-    error: ErrorDetail
 
 
 _RESPONSES = {

@@ -740,3 +740,35 @@ def test_a_reminder_is_ticked_done_and_brought_back(admin, setup):
     assert stopped.status_code == 200, stopped.json()
     null = key.patch(url, json={"changes": [{"id": "agent-once", "done": None}]})
     assert null.status_code == 422
+
+
+def test_a_key_locks_and_unlocks_any_element(setup):
+    board_id, key = setup
+    url = f"/api/v1/boards/{board_id}/elements"
+
+    def patch(**fields):
+        return key.patch(url, json={"changes": [{"id": "n1", **fields}]})
+
+    assert elements(key, board_id)["n1"]["locked"] is False
+    assert patch(locked=True).json()["elements"][0]["locked"] is True
+    moved = patch(x=5, y=5)
+    assert (moved.status_code, code(moved)) == (409, "element_locked")
+    now = elements(key, board_id)["n1"]
+    assert now["locked"] is True and now["x"] == 900
+    assert patch(locked=False, x=5, y=5).status_code == 200
+    now = elements(key, board_id)["n1"]
+    assert now["locked"] is False and now["x"] == 5
+
+
+def test_a_whole_board_save_leaves_a_locked_element(app, admin, setup):
+    board_id, key = setup
+    url = f"/api/v1/boards/{board_id}/elements"
+    key.patch(url, json={"changes": [{"id": "n1", "locked": True}]})
+    now = admin.get(f"/api/boards/{board_id}").json()
+    note = next(n for n in now["doc"]["nodes"] if n["id"] == "n1")
+    note["position"]["x"] = 1
+    saved = admin.put(
+        f"/api/boards/{board_id}", json={"version": now["version"], "doc": now["doc"]}
+    )
+    assert saved.status_code == 200
+    assert elements(key, board_id)["n1"]["x"] == 900

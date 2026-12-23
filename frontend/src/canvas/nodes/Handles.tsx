@@ -1,6 +1,6 @@
 import { Handle, Position } from '@xyflow/react'
 import { useContext } from 'react'
-import { FarContext, useReadOnly } from '@/canvas/readonly'
+import { FarContext, ReadOnlyContext } from '@/canvas/readonly'
 
 const SIDES = [
   { id: 't', position: Position.Top },
@@ -13,7 +13,8 @@ const SIDES = [
 // `side` moves the left and right handles inwards, in percent, for an outline that leaves its box there.
 export function Handles({ side = 0 }: { side?: number }) {
   // React Flow's nodesConnectable does not reach a Handle: a viewer could still draw arrows.
-  const readOnly = useReadOnly()
+  // A locked element still takes arrows, so only the board's own state counts.
+  const readOnly = useContext(ReadOnlyContext)
   // Far out arrows keep their ends from the node's own handles (canvas/handles.ts).
   if (useContext(FarContext)) return null
   const moved = side ? { l: { left: `${side}%` }, r: { right: `${side}%` } } : undefined

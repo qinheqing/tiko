@@ -28,7 +28,7 @@ from pycrdt import (
 
 from app.domain.accounts import Person
 from app.domain.batch import Applied, Batch, plan
-from app.domain.boards import BoardDoc
+from app.domain.boards import LOCK_KEY, BoardDoc
 from app.domain.copies import holds, same, written
 from app.domain.errors import Conflict, NotFound, ValidationFailed, VersionConflict, VoteRunning
 from app.domain.live import (
@@ -326,10 +326,12 @@ class Room:
         if self.locked_until is not None and time.time() >= self.locked_until:
             locked = frozenset()
         nodes, edges = self.live.read()
-        good, kept, _ = repaired(nodes, edges, from_board(self.last)[0], None, locked)
+        previous = from_board(self.last)[0]
+        relocked = self.live.relocked()
+        good, kept, _ = repaired(nodes, edges, previous, None, locked, relocked=relocked)
         return good, kept
 
-    def check(self) -> None:
+    def check(self, hold: bool = True) -> None:
         """Repairs what the last merges broke; `last` is the board as it will be saved."""
         if self._check_timer:
             self._check_timer.cancel()
@@ -339,7 +341,7 @@ class Room:
             locked = self.locked
             if self.locked_until is not None and time.time() >= self.locked_until:
                 locked = frozenset()
-            self.last, notes = self.live.repair(self.last, locked)
+            self.last, notes = self.live.repair(self.last, locked, hold)
         except Exception:
             # The previous valid board stays the one that is saved.
             log.exception("live board %s failed its check", self.board_id)
@@ -501,7 +503,7 @@ class Room:
             if self._moved(nodes, edges):
                 continue
             self.live.write(*from_board(found.doc), current=(nodes, edges))
-            self.check()
+            self.check(hold=False)
             await self.save()
             return Applied()
         raise Conflict("The board kept changing while tiko saved a copy of it; try again.")
@@ -666,9 +668,10 @@ class LiveRooms:
             before = live.node_count()
             live.apply_json(doc)
             locked = self._locked_now(board_id)
-            if locked:
-                # No room holds the lock here: the save itself puts the vote's elements back.
-                doc, _ = live.repair(record.doc, locked)
+            if locked or any(getattr(n.data, LOCK_KEY, None) for n in record.doc.nodes):
+                # No room checks here: the save itself puts back what a vote or a lock holds.
+                last = record.doc.model_copy(update={"viewport": doc.viewport})
+                doc, _ = live.repair(last, locked)
             saved = self.boards.save(board_id, version, doc, live.state())
             note_mass_delete(board_id, before, live.node_count(), "a REST save")
             return saved
@@ -725,7 +728,7 @@ class LiveRooms:
         if not same(self.copies.latest(board_id), nodes, edges):
             self.copies.add(board_id, now, batch.by, "restore")
         live.write(*from_board(found.doc), current=live.read())
-        doc, _ = live.repair(now, locked)
+        doc, _ = live.repair(now, locked, hold=False)
         self.boards.save(board_id, record.version, doc, live.state())
         return Applied()
 

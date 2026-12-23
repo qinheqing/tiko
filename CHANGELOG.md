@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Point a teammate at the exact note: right-click any element and pick **Copy link**, and the link opens the board right there for everyone it is shared with. Or paste it into search (`⌘K`) and press Enter. See [Link to an element](https://docs.tiko.run/on-the-board/#link-to-an-element).
+- Web addresses in notes, texts and shapes are links you can click, shown short so a long one does not fill the note.
+- Keep the layout your team agreed on: lock a frame, a heading, a card or a whole Gantt, and a stray drag no longer moves it for everyone. Anyone who can edit the board unlocks it, and AI agents lock and unlock too. See [Lock an element in place](https://docs.tiko.run/on-the-board/#lock-an-element-in-place).
+- A client generated from the API v1 schema now knows about refusals: every call that can answer `409` declares it, with the reasons.
+
+### Changed
+
+- The first tab of a Gantt's **Add** reads **From tracker**: it takes tasks from any tracker you connected, not only the one it was named after.
+
+### Fixed
+
+- Search (`⌘K`) no longer slides out of its window after you paste a long address that finds nothing.
+- Deleting elements of a running vote says why they stay, instead of doing nothing.
+
 ## [2026.12.2] - 2026-12-19
 
 ### Added

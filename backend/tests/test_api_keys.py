@@ -292,3 +292,29 @@ def test_change_fields_that_take_no_null_are_not_nullable_in_the_schema(app):
     }
     assert {"x", "w", "note", "at", "label", "bold", "marked"}.isdisjoint(nullable)
     assert {"frame", "on", "repeat"} <= nullable
+
+
+def test_every_route_that_can_refuse_declares_its_409(app):
+    paths = TestClient(app).get("/api/v1/openapi.json").json()["paths"]
+    declared = {
+        (method, path)
+        for path, methods in paths.items()
+        for method, operation in methods.items()
+        if "409" in operation["responses"]
+    }
+    board = "/boards/{board_id}"
+    assert declared == {
+        ("post", "/boards"),
+        ("post", f"{board}/elements"),
+        ("patch", f"{board}/elements"),
+        ("post", f"{board}/elements/remove"),
+        ("post", f"{board}/arrange"),
+        ("post", f"{board}/copies/{{copy_id}}/restore"),
+        ("post", f"{board}/modules"),
+        ("patch", f"{board}/modules/{{module_id}}"),
+        ("post", "/tasks/relations"),
+    }
+    body = paths[f"{board}/elements"]["patch"]["responses"]["409"]
+    assert "element_locked" in body["description"]
+    schema = body["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/Error"}

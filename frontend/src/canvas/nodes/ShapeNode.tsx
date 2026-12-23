@@ -27,6 +27,8 @@ function ShapeNodeView({ id, data, selected, width = 0, height = 0 }: NodeProps<
           data.color === 'none' || data.color === 'surface'
             ? undefined
             : 'var(--sticky-foreground)',
+        ['--link' as string]:
+          data.color === 'none' || data.color === 'surface' ? undefined : 'var(--sticky-link)',
       }}
     >
       <Resizer

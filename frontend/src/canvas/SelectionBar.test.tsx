@@ -38,6 +38,8 @@ function renderBar(
   withTimer = false,
   controls?: (side: 'top' | 'bottom') => ReactNode,
   movable = nodes.length,
+  lock?: { locked: boolean; by: string | null; toggle: () => void },
+  deletable = true,
 ) {
   const on = {
     onAlign: vi.fn(),
@@ -53,7 +55,14 @@ function renderBar(
     <ReactFlowProvider>
       <div style={{ width: 800, height: 600 }}>
         <ReactFlow nodes={nodes} />
-        <SelectionBar nodes={nodes} movable={movable} {...on} controls={controls} />
+        <SelectionBar
+          nodes={nodes}
+          movable={movable}
+          {...on}
+          onDelete={deletable ? on.onDelete : undefined}
+          controls={controls}
+          lock={lock}
+        />
       </div>
     </ReactFlowProvider>,
   )
@@ -290,4 +299,38 @@ test('labelled arrows take a fill and a text size, previewed on hover', () => {
   fireEvent.click(button('Text size'))
   fireEvent.click(button('Small'))
   expect(on.onStyle).toHaveBeenLastCalledWith({ size: 'small' })
+})
+
+const held = (node: AppNode) => ({ ...node, data: { ...node.data, lock: 'ann' } }) as AppNode
+
+test('a locked element says who locked it and offers no edits, only Unlock', () => {
+  const toggle = vi.fn()
+  const note = held(sticky('a', 'yellow'))
+  renderBar([note], true, undefined, 0, { locked: true, by: 'Ann', toggle }, false)
+  expect(screen.getByRole('toolbar', { name: 'Selection' }).textContent).toContain('Locked by Ann')
+  expect(names()).toEqual(['Add reminder', 'Duplicate', 'Unlock'])
+  fireEvent.click(button('Unlock'))
+  expect(toggle).toHaveBeenCalled()
+})
+
+test('a selection that is not all locked keeps its edits and offers Lock', () => {
+  renderBar([sticky('a', 'yellow')], false, undefined, 1, {
+    locked: false,
+    by: null,
+    toggle: vi.fn(),
+  })
+  expect(names()).toEqual(expect.arrayContaining(['Fill', 'Lock', 'Delete']))
+})
+
+test('beside a locked element the controls follow the ones that can change', () => {
+  const on = renderBar([held(text('a')), text('b', { bold: true })])
+  expect(button('Bold').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(button('Bold'))
+  expect(on.onStyle).toHaveBeenCalledWith({ bold: false })
+})
+
+test('a locked open card does not keep the others from opening', () => {
+  const on = renderBar([held(card('a', false)), card('b', true)])
+  fireEvent.click(button('Expand card'))
+  expect(on.onCollapse).toHaveBeenCalledWith(false)
 })

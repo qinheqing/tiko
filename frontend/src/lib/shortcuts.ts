@@ -47,6 +47,7 @@ export const SHORTCUTS = {
   paste: { keys: 'mod+v', label: 'Paste at the cursor', group: 'Edit' },
   pasteCode: { keys: 'mod+shift+v', label: 'Paste as code', group: 'Edit' },
   duplicate: { keys: 'mod+d', label: 'Duplicate', group: 'Edit' },
+  lock: { keys: 'mod+shift+l', label: 'Lock or unlock', group: 'Edit' },
   selectAll: { keys: 'mod+a', label: 'Select all', group: 'Edit' },
   labelArrow: { keys: 'enter', label: 'Label the selected arrow', group: 'Edit' },
   // Handled by the canvas library; listed so the help dialog is complete.

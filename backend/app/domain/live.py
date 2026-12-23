@@ -16,6 +16,7 @@ from app.domain import gantt_shape
 from app.domain.boards import (
     CARD,
     LEGACY_CARD,
+    LOCK_KEY,
     MAX_NODES,
     REACTION_KEY,
     BoardDoc,
@@ -187,11 +188,15 @@ def repaired(
     changed: tuple[set[str], set[str]] | None = None,
     locked: frozenset[str] = frozenset(),
     made: dict[str, tuple[Any, Any]] | None = None,
+    hold: bool = True,
+    relocked: frozenset[str] = frozenset(),
 ) -> tuple[Stored, Stored, list[str]]:
     """The same board with every rule of `BoardDoc` and `check_doc` holding again.
 
     `previous` is the last valid state: where a broken node is restored from and where the
-    place of an already deleted parent is read from.
+    place of an already deleted parent is read from. `hold` false lets locked elements change, as
+    a restored copy does. `relocked` names those whose lock was written since: unlocked, edited
+    and locked again between two checks, they keep the edit.
     """
     notes: list[str] = []
     good: Stored = {}
@@ -241,6 +246,25 @@ def repaired(
     for node_id in (holders - {None}) & previous.keys() - good.keys():
         good[node_id] = previous[node_id]
         notes.append("locked_restored")
+
+    # Elements people locked in place stay as they were until an update takes the lock off.
+    if hold:
+        fixed = [
+            (node_id, node)
+            for node_id, node in previous.items()
+            if LOCK_KEY in node["data"] and node_id not in relocked
+        ]
+        # Frames first: what is inside is placed against the frame as it ends up.
+        for node_id, before in sorted(fixed, key=lambda item: "parentId" in item[1]["place"]):
+            now = good.get(node_id)
+            kept = held(before, now, _stays_put(before, now, previous, good))
+            if kept is not now:
+                good[node_id] = kept
+                notes.append("lock_restored")
+            holder = before["place"].get("parentId")
+            if LOCK_KEY in kept["data"] and holder in previous and holder not in good:
+                good[holder] = previous[holder]
+                notes.append("lock_restored")
 
     if len(good) > MAX_NODES:
         # What the update added goes first, the topmost of it before the rest.
@@ -313,13 +337,66 @@ def _locked(before: dict[str, Any], now: dict[str, Any] | None) -> dict[str, Any
     """A locked node as it may be: moved and reacted to, otherwise as it was."""
     if now is None:
         return before
-    reactions = {k: v for k, v in now["data"].items() if k.startswith(REACTION_KEY)}
-    data = {k: v for k, v in before["data"].items() if not k.startswith(REACTION_KEY)}
+    # Locking in place changes neither, so a vote does not stand in its way.
+    reactions = {k: v for k, v in now["data"].items() if _aside(k)}
+    data = {k: v for k, v in before["data"].items() if not _aside(k)}
     allowed = {
         **before,
         "place": now["place"],
         "order": now["order"],
         "data": {**data, **reactions},
+    }
+    return now if now == allowed else allowed
+
+
+def _aside(key: str) -> bool:
+    return key == LOCK_KEY or key.startswith(REACTION_KEY)
+
+
+def _stays_put(
+    before: dict[str, Any], now: dict[str, Any] | None, previous: Stored, good: Stored
+) -> bool:
+    """Whether a new place in the same frame is the old one on the board: a frame resized from
+    its left or top edge moves its corner and shifts what is inside back by as much."""
+    frame_id = before["place"].get("parentId")
+    if now is None or frame_id is None or now["place"].get("parentId") != frame_id:
+        return False
+    if frame_id not in previous or frame_id not in good:
+        return False
+    was, is_now = previous[frame_id]["place"], good[frame_id]["place"]
+    return all(
+        abs(was[axis] + before["place"][axis] - is_now[axis] - now["place"][axis]) < 0.01
+        for axis in ("x", "y")
+    )
+
+
+def held(
+    before: dict[str, Any], now: dict[str, Any] | None, stays_put: bool = False
+) -> dict[str, Any]:
+    """An element locked in place as it may be: reacted to, a module worked in, or unlocked;
+    `now` itself when it already is."""
+    if now is None:
+        return before
+    if LOCK_KEY not in now["data"]:
+        return now
+    # Content fits the kind it was made for: under a swapped one the element comes back whole.
+    same = now["type"] == before["type"] and now["data"].get("kind") == before["data"].get("kind")
+    module = same and before["type"] == "module"
+
+    def free(key: str) -> bool:
+        return same and (key.startswith(REACTION_KEY) or (module and key == "content"))
+
+    size = before["size"]
+    if module and size.get("width") == now["size"].get("width"):
+        # New rows make the block taller, locked or not.
+        size = max(size, now["size"], key=lambda s: s.get("height") or 0)
+    allowed = {
+        **before,
+        "place": now["place"] if stays_put else before["place"],
+        "size": size,
+        "order": now["order"],
+        "data": {k: v for k, v in before["data"].items() if not free(k)}
+        | {k: v for k, v in now["data"].items() if free(k)},
     }
     return now if now == allowed else allowed
 
@@ -353,6 +430,10 @@ class LiveDoc:
         # all of them), so a one-row edit reads one row out of the document.
         self._row_cache: dict[str, dict[str, Any]] = {}
         self._touched_rows: dict[str, set[str] | None] = {}
+        # Elements whose lock was written since the last repair.
+        self._relocked: set[str] = set()
+        # From the start: a tab back from offline may write before a new room's first check.
+        self._lock_watch = self._watch_locks()
         # Validated models by id, each next to the stored value it was made from.
         self._node_models: dict[str, tuple[Any, Any]] = {}
         self._edge_models: dict[str, tuple[Any, Any]] = {}
@@ -529,6 +610,22 @@ class LiveDoc:
     def apply_json(self, board: BoardDoc, origin: Any = SERVER) -> None:
         self.write(*from_board(board), origin=origin)
 
+    def relocked(self) -> frozenset[str]:
+        """Elements whose lock was written since the last repair."""
+        return frozenset(self._relocked)
+
+    def _watch_locks(self) -> Any:
+        # Holds the set and not the document, as the watchers below do.
+        relocked = self._relocked
+
+        def note(events: list[Any]) -> None:
+            for event in events:
+                path = list(event.path)
+                if len(path) == 2 and path[1] == "data" and LOCK_KEY in event.keys:
+                    relocked.add(path[0])
+
+        return self._nodes.observe_deep(note)
+
     def _watch_changes(self) -> Any:
         # The callbacks hold the sets and not the document: pycrdt objects must be freed on the
         # thread that made them, and a cycle would leave that to the collector.
@@ -624,7 +721,7 @@ class LiveDoc:
         )
 
     def repair(
-        self, last: BoardDoc, locked: frozenset[str] = frozenset()
+        self, last: BoardDoc, locked: frozenset[str] = frozenset(), hold: bool = True
     ) -> tuple[BoardDoc, list[str]]:
         """Fixes what a merge broke and returns the board as it now stands, valid."""
         # Given the board the previous repair returned (its viewport may differ), only what
@@ -642,7 +739,14 @@ class LiveDoc:
                 previous = from_board(last)[0]
                 nodes, edges = self.read()
             good, kept, notes = repaired(
-                nodes, edges, previous, changed, locked, made=self._node_models
+                nodes,
+                edges,
+                previous,
+                changed,
+                locked,
+                made=self._node_models,
+                hold=hold,
+                relocked=self.relocked(),
             )
             self.write(good, kept, current=(nodes, edges))
             # Rows the repair itself rewrote are read again next time.
@@ -658,6 +762,7 @@ class LiveDoc:
             for touched in self._touched:
                 touched.clear()
             self._touched_rows.clear()
+            self._relocked.clear()
             if changed is None or not done:
                 self._row_cache.clear()
         self._checked = (good, kept, board)

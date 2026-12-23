@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.api import deps
 from app.api.v1.deps import read_budget, search_budget
 from app.api.v1.elements import parse_refs
+from app.api.v1.errors import AMBIGUOUS, refuses
 from app.domain.batch import MAX_CARDS
 from app.domain.caldav import MAX_LIST_TASKS, PICKER_TASKS
 from app.domain.errors import JiraNotConfigured, ValidationFailed
@@ -125,7 +126,7 @@ class RelationsOut(BaseModel):
     tasks: list[TaskRelations]
 
 
-@router.post("/relations")
+@router.post("/relations", responses=refuses(AMBIGUOUS))
 def relations(body: RelationsIn, request: Request) -> RelationsOut:
     """Tasks under and linked to the given ones in their tracker, by group, one level away; a
     tracker that knows no relations answers no groups."""

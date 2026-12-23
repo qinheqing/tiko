@@ -12,9 +12,10 @@ from typing import Annotated, Any, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain import gantt_steps, layout
-from app.domain.boards import LABEL_MAX, CodeLanguage, Opacity, ShapeKind, TextSize
+from app.domain.boards import LABEL_MAX, LOCK_KEY, CodeLanguage, Opacity, ShapeKind, TextSize
 from app.domain.errors import (
     Conflict,
+    ElementLocked,
     KeepsPeopleWork,
     NotApiElement,
     NotFound,
@@ -22,7 +23,7 @@ from app.domain.errors import (
     ValidationFailed,
     VoteRunning,
 )
-from app.domain.live import repaired
+from app.domain.live import held, repaired
 from app.domain.modules import validate_module
 
 Stored = dict[str, dict[str, Any]]
@@ -185,7 +186,7 @@ class NewElement(_Styled):
         return self
 
 
-_NOT_NULL = ("x", "y", "w", "h", "note", "at", "done", "label", *_STYLE_FIELDS, *_CODE)
+_NOT_NULL = ("x", "y", "w", "h", "note", "at", "done", "label", "locked", *_STYLE_FIELDS, *_CODE)
 
 
 def _not_nullable(schema: dict[str, Any]) -> None:
@@ -219,6 +220,8 @@ class Change(_Styled):
     title: str | None = Field(default=None, max_length=200)
     color: str | None = Field(default=None, max_length=20)
     shape: ShapeKind | None = None
+    # Keeps the element where and as it is until it is unlocked.
+    locked: bool | None = None
     # An arrow's words; empty takes the label away.
     label: str | None = Field(default=None, max_length=LABEL_MAX)
 
@@ -295,7 +298,7 @@ class Batch(BaseModel):
     mine: list[str] = []
     # A key with full access (spec 055): changes and removes everyone's work, as its person may.
     full: bool = False
-    # Who the call is for, named in a copy saved before it.
+    # The id of the person the call is for: named in a copy saved before it and on what it locks.
     by: str | None = None
     # A saved copy of the board to put back instead of any change.
     restore: str | None = None
@@ -556,6 +559,7 @@ class _Plan:
                 raise NotFound(f"element {change.id} not found")
             if "label" in given:
                 raise ValidationFailed(f"{change.id}: only an arrow takes label")
+            node = self._lock(change, node, given)
             node = self._restyle(change, node, given)
             was_done = node["type"] == "timer" and bool(node["data"].get("done"))
             node = self._retime(change, node, given)
@@ -566,6 +570,20 @@ class _Plan:
             self.applied.ids.append(change.id)
         if reopened:
             self._timer_limit()
+
+    def _lock(self, change: Change, node: dict[str, Any], given: set[str]) -> dict[str, Any]:
+        if "locked" not in given:
+            return node
+        data = dict(node["data"])
+        if node["type"] == "timer":
+            raise ValidationFailed(f"{change.id}: a reminder cannot be locked")
+        if not change.locked:
+            data.pop(LOCK_KEY, None)
+        elif node["type"] == "image" and not (data.get("file") or data.get("sticker")):
+            raise ValidationFailed(f"{change.id}: the image is still uploading")
+        elif LOCK_KEY not in data:
+            data[LOCK_KEY] = self.batch.by or "api"
+        return {**node, "data": data}
 
     def _relabel(self, change: Change, given: set[str]) -> None:
         if given != {"id", "label"}:
@@ -851,6 +869,12 @@ class _Plan:
 
     def check(self) -> None:
         """Refuses a board the repair would still change: the batch must stand as planned."""
+        for node_id, before in self.before.items():
+            if LOCK_KEY not in before["data"]:
+                continue
+            now = self.nodes.get(node_id)
+            if held(before, now) is not now:
+                raise ElementLocked(f"{node_id} is locked in place; send locked: false first.")
         good, kept, notes = repaired(self.nodes, self.edges, self.before, self.changed, self.locked)
         if notes or good != self.nodes or kept != self.edges:
             reason = notes[0].replace("_", " ") if notes else "board rules"

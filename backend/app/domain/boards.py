@@ -46,7 +46,27 @@ REACTION_KEY = "reaction:"
 MAX_REACTING = 1000
 
 
-class _Reactable(_Strict):
+def _not_null(value: Any) -> Any:
+    # A default is not validated, so only an explicit null lands here.
+    if value is None:
+        raise ValueError("leave the field out instead of sending null")
+    return value
+
+
+def absent_or(kind: Any) -> Any:
+    """A field a doc may leave out, never null: a board saved before the field stays as it was."""
+    return Annotated[kind | None, BeforeValidator(_not_null, json_schema_input_type=kind)]
+
+
+LOCK_KEY = "lock"
+
+
+class _Lockable(_Strict):
+    # The id of the person who locked the element in place; anyone who may edit unlocks it.
+    lock: absent_or(Annotated[str, Field(min_length=1, max_length=100)]) = None
+
+
+class _Reactable(_Lockable):
     """An element people react to: `reaction:<person id>` holds that person's emoji.
 
     A key per person, so two people reacting at once never write the same key of the live doc.
@@ -97,18 +117,6 @@ class TaskCardData(_Reactable):
         return self
 
 
-def _not_null(value: Any) -> Any:
-    # A default is not validated, so only an explicit null lands here.
-    if value is None:
-        raise ValueError("leave the field out instead of sending null")
-    return value
-
-
-def absent_or(kind: Any) -> Any:
-    """A field a doc may leave out, never null: a board saved before the field stays as it was."""
-    return Annotated[kind | None, BeforeValidator(_not_null, json_schema_input_type=kind)]
-
-
 FrameFill = Literal["none", "yellow", "orange", "pink", "violet", "blue", "green"]
 Opacity = Annotated[int, Field(ge=10, le=100, multiple_of=5)]
 TextSize = Literal["small", "medium", "large"]
@@ -116,7 +124,7 @@ TextSize = Literal["small", "medium", "large"]
 Rotation = Annotated[int, Field(ge=-180, le=180)]
 
 
-class FrameData(_Strict):
+class FrameData(_Lockable):
     title: str = Field(default="", max_length=200)
     color: absent_or(FrameFill) = None
     opacity: absent_or(Opacity) = None
@@ -142,7 +150,7 @@ ShapeKind = Literal[
 ]
 
 
-class ShapeData(_Strict):
+class ShapeData(_Lockable):
     shape: ShapeKind
     text: str = Field(default="", max_length=500)
     color: Literal["none", "surface", "yellow", "orange", "pink", "violet", "blue", "green"] = (
@@ -156,7 +164,7 @@ class ShapeData(_Strict):
     rotation: absent_or(Rotation) = None
 
 
-class TextData(_Strict):
+class TextData(_Lockable):
     text: str = Field(default="", max_length=5000)
     opacity: absent_or(Opacity) = None
     bold: absent_or(bool) = None
@@ -196,7 +204,7 @@ CodeLanguage = Literal[
 ]
 
 
-class CodeData(_Strict):
+class CodeData(_Lockable):
     # Shown in place of the first line when the block is folded.
     title: absent_or(Annotated[str, Field(max_length=200)]) = None
     text: str = Field(default="", max_length=10_000)
@@ -214,7 +222,7 @@ FileId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 PictureSide = Annotated[int, Field(ge=1, le=100_000)]
 
 
-class ImageData(_Strict):
+class ImageData(_Lockable):
     # Absent while the picture uploads: the board shows a placeholder of its size until then.
     file: absent_or(FileId) = None
     # The picture's own size and average colour, known before its bytes arrive.
@@ -230,7 +238,7 @@ class ImageData(_Strict):
     sticker: absent_or(Annotated[str, Field(pattern=r"^[0-9a-f_]{1,40}$")]) = None
 
 
-class ModuleData(_Strict):
+class ModuleData(_Lockable):
     kind: str = Field(pattern=KIND_PATTERN)
     title: str | None = Field(default=None, max_length=200)
     content: dict[str, Any] = Field(default_factory=dict)

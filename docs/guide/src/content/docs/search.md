@@ -5,6 +5,8 @@ description: Find anything on a board, filter cards and run commands from one pa
 
 Press `⌘K` (`Ctrl+K`) to open the palette. It finds any text on the board, arrow labels and cards by key, title, status or assignee included, and moves the board to the match. `⌘Enter` selects all results.
 
+**Paste a link** to a board or to one of its elements and press `Enter` to go there (coming in the next release).
+
 ## Filter the results
 
 Type a filter and pick a value from the suggestions; it turns into a chip.

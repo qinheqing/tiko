@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
+  useCallback,
   useDeferredValue,
   useEffect,
   useId,
@@ -171,6 +172,8 @@ type Props = {
   /** App commands and boards the palette offers next to the board's elements. */
   commands?: readonly Command[]
   onRun?: (command: Command) => void
+  /** What a pasted address of this tiko opens; null for any other text. */
+  linkFor?: (text: string) => Command | null
   /** The row picked with the keyboard, after a short rest: the board looks at it. */
   onPreview?: (entry: Entry) => void
   /** Nodes of every match of the current query, lit on the board. */
@@ -191,7 +194,8 @@ export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
         onOpenAutoFocus={(event) => event.preventDefault()}
         // The board stays clear behind the palette: matches light up on it and previews move it.
         overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
-        className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 shadow-xl sm:max-w-[560px]"
+        // Long words wrap or are cut inside; clip, not hidden, so nothing can scroll it sideways.
+        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 shadow-xl sm:max-w-[560px]"
       >
         <DialogTitle className="sr-only">Search the board</DialogTitle>
         <PaletteBody onClose={() => onOpenChange(false)} {...rest} />
@@ -211,6 +215,7 @@ function PaletteBody({
   onChoose,
   commands = [],
   onRun,
+  linkFor,
   onPreview,
   onTargets,
   onSelectAll,
@@ -220,10 +225,16 @@ function PaletteBody({
   const [chips, setChips] = useState<Filter[]>([])
   const [active, setActive] = useState(0)
   const deferred = useDeferredValue(text)
-  const view = useMemo(
-    () => viewFor(index, deferred, recent, chips, commands),
-    [index, deferred, recent, chips, commands],
+  const viewOf = useCallback(
+    (typed: string): View => {
+      // A pasted link is where to go, not words to look for.
+      const link = linkFor?.(typed)
+      if (link) return { groups: [], commands: [link], query: [], more: 0, targets: [] }
+      return viewFor(index, typed, recent, chips, commands)
+    },
+    [index, recent, chips, commands, linkFor],
   )
+  const view = useMemo(() => viewOf(deferred), [viewOf, deferred])
   const facets = useMemo(() => taskFacets(index, chips), [index, chips])
   // From the live text, not the deferred one: Tab right after typing must find them.
   const suggestions = useMemo(() => suggestionsFor(facets, text), [facets, text])
@@ -282,7 +293,7 @@ function PaletteBody({
   }
 
   // Keys right after typing must act on what was typed, not on the deferred list.
-  const freshView = () => (deferred === text ? view : viewFor(index, text, recent, chips, commands))
+  const freshView = () => (deferred === text ? view : viewOf(text))
 
   const selectAll = () => {
     const { targets } = freshView()
@@ -378,7 +389,7 @@ function PaletteBody({
         />
       </div>
       {view.fallback && (
-        <p className="text-muted-foreground px-4 pt-2 text-[12px]">
+        <p className="text-muted-foreground truncate px-4 pt-2 text-[12px]">
           Showing results for <span className="text-foreground">{view.fallback}</span>
         </p>
       )}
@@ -464,7 +475,7 @@ function PaletteBody({
         )}
       </Scroller>
       {count === 0 && (
-        <p className="text-muted-foreground px-4 py-6 text-center text-[14px]">
+        <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-[14px] [overflow-wrap:anywhere]">
           {suggestions
             ? `No ${FIELD_TITLES[suggestions.field].toLowerCase()} on this board matches.`
             : typed

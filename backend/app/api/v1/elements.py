@@ -20,6 +20,17 @@ from app.api.v1.deps import (
     search_budget,
     write_budget,
 )
+from app.api.v1.errors import (
+    AMBIGUOUS,
+    CONFLICT,
+    LOCKED,
+    NOT_YOURS,
+    RELOAD,
+    SAVING,
+    TIMERS,
+    VOTING,
+    refuses,
+)
 from app.domain.api_gantt import Names, RowOut, gantt_view, tracker_span
 from app.domain.api_view import BoardShape, Element
 from app.domain.batch import (
@@ -193,7 +204,9 @@ class Removed(BaseModel):
     dry_run: bool = False
 
 
-@router.post("", status_code=201)
+@router.post(
+    "", status_code=201, responses=refuses("`board_limit`, the person holds as many as allowed")
+)
 def make_board(body: NewBoard, person: KeyPerson, key: Key, request: Request) -> Board:
     """A new empty board owned by the key's person. A retry after a lost answer may make a
     second board."""
@@ -220,7 +233,7 @@ def rename(
     return boards_of(person, key, request, board_id)[0]
 
 
-@router.post("/{board_id}/elements")
+@router.post("/{board_id}/elements", responses=refuses(CONFLICT, AMBIGUOUS, TIMERS, LOCKED, RELOAD))
 def add_elements(board_id: str, body: AddIn, _: Writable, request: Request) -> Written:
     """Adds notes, text, shapes, frames, cards and arrows, all of them or none."""
     adds = [e if e.id else e.model_copy(update={"id": uuid.uuid4().hex}) for e in body.elements]
@@ -230,9 +243,12 @@ def add_elements(board_id: str, body: AddIn, _: Writable, request: Request) -> W
     return _write(board_id, batch, request)
 
 
-@router.patch("/{board_id}/elements")
+@router.patch(
+    "/{board_id}/elements", responses=refuses(NOT_YOURS, VOTING, LOCKED, TIMERS, SAVING, RELOAD)
+)
 def change_elements(board_id: str, body: ChangeIn, _: Writable, request: Request) -> Written:
-    """Moves, resizes and restyles any element; changes text and reminders the API added."""
+    """Moves, resizes, restyles, locks and unlocks any element; changes text and reminders the API
+    added. A locked element takes no change until `locked: false`, alone or in the same change."""
     _not_past([c.at for c in body.changes])
     return _write(board_id, Batch(changes=body.changes, dry=body.dry_run), request)
 
@@ -240,7 +256,17 @@ def change_elements(board_id: str, body: ChangeIn, _: Writable, request: Request
 @router.post(
     "/{board_id}/elements/remove",
     status_code=204,
-    responses={200: {"model": Removed, "description": "A dry run: what the call would remove"}},
+    responses={
+        200: {"model": Removed, "description": "A dry run: what the call would remove"},
+        **refuses(
+            NOT_YOURS,
+            "`keeps_people_work`, a person's arrow or reminder would go too",
+            VOTING,
+            LOCKED,
+            SAVING,
+            RELOAD,
+        ),
+    },
 )
 def remove_elements(board_id: str, body: RemoveIn, _: Writable, request: Request) -> Response:
     """Removes elements the API added. One that is gone already counts as removed. A dry run
@@ -256,7 +282,7 @@ def removal(board_id: str, body: RemoveIn, request: Request) -> Removed:
     return Removed(removed=applied.removed, overwrote=applied.overwrote, dry_run=body.dry_run)
 
 
-@router.post("/{board_id}/arrange")
+@router.post("/{board_id}/arrange", responses=refuses(LOCKED, RELOAD))
 def arrange(board_id: str, body: ArrangeIn, _: Writable, request: Request) -> Written:
     """Lays the named cards out as a grid or in columns by status, below what is on the board
     or in a frame that grows to hold them, or takes their size with `fit`. Nothing else
@@ -291,6 +317,7 @@ def list_copies(board_id: str, _: Writable, request: Request) -> CopyList:
     "/{board_id}/copies/{copy_id}/restore",
     status_code=204,
     dependencies=[Depends(full_budget)],
+    responses=refuses(VOTING, SAVING, RELOAD),
 )
 def restore_copy(board_id: str, copy_id: str, _: Writable, request: Request) -> Response:
     """Puts the board back as the copy has it, for everyone at once. The board as it is now is
@@ -299,14 +326,16 @@ def restore_copy(board_id: str, copy_id: str, _: Writable, request: Request) -> 
     return Response(status_code=204)
 
 
-@router.post("/{board_id}/modules", status_code=201)
+@router.post("/{board_id}/modules", status_code=201, responses=refuses(CONFLICT, RELOAD))
 def add_gantt(board_id: str, body: GanttIn, _: Writable, request: Request) -> Written:
     """An empty Gantt on the board, at x/y or below what is there, as the web app adds one."""
     new = NewGantt(id=body.id or uuid.uuid4().hex, **body.model_dump(exclude={"id"}))
     return _write(board_id, Batch(new_gantt=new), request)
 
 
-@router.patch("/{board_id}/modules/{module_id}")
+@router.patch(
+    "/{board_id}/modules/{module_id}", responses=refuses(NOT_YOURS, AMBIGUOUS, SAVING, RELOAD)
+)
 def change_gantt(
     board_id: str,
     module_id: str,

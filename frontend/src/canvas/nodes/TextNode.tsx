@@ -29,6 +29,8 @@ function TextNodeView({ id, data, selected }: NodeProps<TextNodeType>) {
           fontSize: textPx('text', data.size),
           fontWeight: data.bold ? 600 : undefined,
           color: data.opacity === undefined ? undefined : faded('var(--foreground)', data.opacity),
+          ['--link' as string]:
+            data.opacity === undefined ? undefined : faded('var(--primary)', data.opacity),
         }}
       >
         <EditableText

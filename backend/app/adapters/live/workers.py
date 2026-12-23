@@ -16,6 +16,7 @@ from app.domain.batch import Applied, Batch
 from app.domain.boards import BoardDoc
 from app.domain.errors import (
     Conflict,
+    ElementLocked,
     KeepsPeopleWork,
     NotApiElement,
     NotFound,
@@ -42,6 +43,7 @@ _ERRORS = {
         NotApiElement,
         KeepsPeopleWork,
         VoteRunning,
+        ElementLocked,
         TimerLimit,
     )
 }

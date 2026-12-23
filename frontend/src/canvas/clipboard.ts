@@ -4,7 +4,7 @@ import { absolute } from '@/canvas/frames'
 import { nodeTasks } from '@/canvas/node-tasks'
 import { withoutReactions } from '@/canvas/reactions'
 import { taskRef } from '@/canvas/tasks-context'
-import type { AppEdge, AppNode } from '@/canvas/types'
+import type { AppEdge, AppNode, Lockable } from '@/canvas/types'
 import { newId } from '@/lib/id'
 import { storedEdge } from '@/live/doc'
 
@@ -32,6 +32,7 @@ export function getClipboard() {
 }
 
 function persistent({ id, type, position, width, height, parentId, data }: AppNode): AppNode {
+  const { lock: _lock, ...free } = data as Lockable
   return {
     id,
     type,
@@ -39,8 +40,8 @@ function persistent({ id, type, position, width, height, parentId, data }: AppNo
     ...(width !== undefined && { width }),
     ...(height !== undefined && { height }),
     ...(parentId !== undefined && { parentId }),
-    // A copy is a new element: nobody has reacted to it yet.
-    data: structuredClone(withoutReactions(data)),
+    // A copy is a new element: nobody has reacted to it or locked it yet.
+    data: structuredClone(withoutReactions(free)),
   } as AppNode
 }
 

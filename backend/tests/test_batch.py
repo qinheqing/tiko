@@ -7,7 +7,7 @@ import pytest
 
 from app.domain import boards, layout
 from app.domain.batch import _STYLES, Batch, Change, NewElement, plan
-from app.domain.errors import KeepsPeopleWork, ValidationFailed, VoteRunning
+from app.domain.errors import ElementLocked, KeepsPeopleWork, ValidationFailed, VoteRunning
 
 FRONTEND = Path(__file__).parents[2] / "frontend/src/canvas"
 
@@ -105,3 +105,55 @@ def test_a_running_vote_keeps_the_look_too():
     nodes = {"n": node("sticky", 0, 0)}
     with pytest.raises(VoteRunning):
         plan(nodes, {}, Batch(changes=[Change(id="n", bold=True)]), frozenset({"n"}))
+
+
+def change(**fields) -> Batch:
+    return Batch(changes=[Change(**fields)], by="ann")
+
+
+def test_a_locked_element_refuses_every_change_but_unlocking():
+    nodes = {"f": node("frame", 0, 0), "n": node("sticky", 10, 20, "f", lock="bob")}
+    for fields in (
+        {"x": 5, "y": 5},
+        {"w": 300},
+        {"color": "pink"},
+        {"frame": None},
+        {"locked": True, "x": 5, "y": 5},
+    ):
+        with pytest.raises(ElementLocked):
+            plan(nodes, {}, change(id="n", **fields))
+    for gone in ("n", "f"):
+        with pytest.raises(ElementLocked):
+            plan(nodes, {}, Batch(removes=[gone], mine=["n", "f"]))
+    planned, _, _ = plan(nodes, {}, change(id="n", locked=False, x=5, y=5))
+    assert planned["n"]["place"] == {"x": 5, "y": 5, "parentId": "f"}
+    assert "lock" not in planned["n"]["data"]
+    # The frame itself is free: it moves with what is locked in it.
+    planned, _, _ = plan(nodes, {}, change(id="f", x=500, y=0))
+    assert planned["f"]["place"]["x"] == 500
+
+
+def test_locking_applies_the_rest_of_the_change_first_and_keeps_who_locked():
+    planned, _, _ = plan({"n": node("sticky", 0, 0)}, {}, change(id="n", locked=True, x=5, y=5))
+    assert planned["n"]["place"]["x"] == 5 and planned["n"]["data"]["lock"] == "ann"
+    again, _, _ = plan(
+        {"n": planned["n"]}, {}, Batch(changes=[Change(id="n", locked=True)], by="bob")
+    )
+    assert again["n"]["data"]["lock"] == "ann"
+
+
+def test_reminders_and_arrows_cannot_be_locked():
+    nodes = {"a": node("sticky", 0, 0), "b": node("sticky", 300, 0), "t": node("timer", 0, 0)}
+    edges = {"e": {"source": "a", "target": "b"}}
+    for element_id in ("t", "e"):
+        with pytest.raises(ValidationFailed):
+            plan(nodes, edges, change(id=element_id, locked=True))
+
+
+def test_a_locked_frame_takes_elements_that_fit_and_does_not_grow():
+    nodes = {"f": node("frame", 0, 0, lock="bob")}
+    planned, _, _ = plan(nodes, {}, Batch(adds=[NewElement(id="n", kind="note", frame="f")]))
+    assert planned["n"]["place"]["parentId"] == "f"
+    adds = [NewElement(id=f"n{i}", kind="note", frame="f") for i in range(6)]
+    with pytest.raises(ElementLocked):
+        plan(nodes, {}, Batch(adds=adds))

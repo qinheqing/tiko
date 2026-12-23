@@ -207,6 +207,16 @@
               }
             }
           },
+          "409": {
+            "description": "Refused: `board_limit`, the person holds as many as allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "The request does not match the schema",
             "content": {
@@ -746,6 +756,16 @@
               }
             }
           },
+          "409": {
+            "description": "Refused: `not_api_element`, it was not added through the API; `ambiguous_key`, a bare key two trackers know; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "The request does not match the schema",
             "content": {
@@ -844,6 +864,16 @@
               }
             }
           },
+          "409": {
+            "description": "Refused: `conflict`, an id is taken on the board; `ambiguous_key`, a bare key two trackers know; `timer_limit`, the board holds too many waiting reminders; `element_locked`, an element is locked in place; `version_conflict`, the board was saved by another call at the same time; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "The request does not match the schema",
             "content": {
@@ -861,7 +891,7 @@
           "Writing"
         ],
         "summary": "Change Elements",
-        "description": "Moves, resizes and restyles any element; changes text and reminders the API added.",
+        "description": "Moves, resizes, restyles, locks and unlocks any element; changes text and reminders the API\nadded. A locked element takes no change until `locked: false`, alone or in the same change.",
         "operationId": "change-elements",
         "security": [
           {
@@ -932,6 +962,16 @@
           },
           "429": {
             "description": "Over a budget; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused: `not_api_element`, it was not added through the API; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `timer_limit`, the board holds too many waiting reminders; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -1041,6 +1081,16 @@
               }
             }
           },
+          "409": {
+            "description": "Refused: `not_api_element`, it was not added through the API; `keeps_people_work`, a person's arrow or reminder would go too; `vote_running`, a vote is running; `element_locked`, an element is locked in place; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "The request does not match the schema",
             "content": {
@@ -1131,6 +1181,16 @@
           },
           "429": {
             "description": "Over a budget; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused: `element_locked`, an element is locked in place; `version_conflict`, the board was saved by another call at the same time; try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -1317,6 +1377,16 @@
               }
             }
           },
+          "409": {
+            "description": "Refused: `vote_running`, a vote is running; `conflict`, the board kept changing while tiko saved a copy; `version_conflict`, the board was saved by another call at the same time; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "The request does not match the schema",
             "content": {
@@ -1407,6 +1477,16 @@
           },
           "429": {
             "description": "Over a budget; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused: `conflict`, an id is taken on the board; `version_conflict`, the board was saved by another call at the same time; try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -1576,6 +1656,16 @@
           },
           "429": {
             "description": "Over a budget; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused: `ambiguous_key`, a bare key two trackers know",
             "content": {
               "application/json": {
                 "schema": {
@@ -2435,6 +2525,14 @@
             ],
             "title": "Shape"
           },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Locked"
+          },
           "label": {
             "anyOf": [
               {
@@ -2631,6 +2729,11 @@
           "editable": {
             "type": "boolean",
             "title": "Editable",
+            "default": false
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
             "default": false
           },
           "text": {
