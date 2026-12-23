@@ -1432,7 +1432,7 @@ export function BoardCanvas({
         draw.onPointerDownCapture(event)
         lockedDrag.onPointerDownCapture(event)
         const pressed = (event.target as Element).closest<HTMLElement>('.react-flow__node')
-        if (pressed?.dataset.id && fixed.size > 0 && !event.shiftKey) {
+        if (pressed?.dataset.id && fixed.size > 0 && event.button === 0 && !event.shiftKey) {
           const id = pressed.dataset.id
           setNodes((current) => withoutLockedParents(current, id))
         }
@@ -1539,6 +1539,7 @@ export function BoardCanvas({
           className={[
             connecting && 'connecting',
             hits && 'searching',
+            placing && 'placing',
             voting.host.active && 'voting',
             tool === 'hand' && 'cursor-grab',
           ]
