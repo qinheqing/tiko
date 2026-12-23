@@ -331,6 +331,16 @@
   cursor: grabbing;
 }
 
+/* The lock of a locked element shows under the pointer only: a board of them stays quiet. */
+.lock-badge {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.react-flow__node:hover > .lock-badge {
+  opacity: 1;
+}
+
 /* The add-reaction button shows the same way. */
 .react-flow__node .reaction-add {
   opacity: 0;

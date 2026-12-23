@@ -1,7 +1,9 @@
 import { useContext, type ComponentType } from 'react'
-import type { NodeProps } from '@xyflow/react'
-import { LockedContext } from '@/canvas/readonly'
+import { useStore, type NodeProps } from '@xyflow/react'
+import { Lock } from 'lucide-react'
+import { LockedContext, ReadOnlyContext } from '@/canvas/readonly'
 import type { AppNode, Lockable } from '@/canvas/types'
+import { cn } from '@/lib/utils'
 
 /** The id of the person who locked the element in place, if anyone did. */
 export const lockOf = (node: { data: unknown }) => (node.data as Lockable).lock
@@ -64,13 +66,35 @@ export function asLocked(node: AppNode, keeps = false): AppNode {
   return next
 }
 
-/** Hides an element's own editing controls while it is locked. */
+/** A small lock on the corner while the pointer is over the element: why a drag does not move it. */
+function LockBadge({ inside }: { inside: boolean }) {
+  // Readable when zoomed out; in steps, so a zoom does not redraw every locked element per frame.
+  const scale = useStore((state) => Math.max(1, Math.ceil(2 / state.transform[2]) / 2))
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'lock-badge bg-card text-muted-foreground absolute top-0 left-0 flex size-5 origin-top-left items-center justify-center rounded-full border shadow-sm',
+        // A frame's title sits above its corner, so there the lock goes inside.
+        inside ? 'm-1.5' : '-mt-2 -ml-2',
+      )}
+      style={{ scale }}
+    >
+      <Lock className="size-3" strokeWidth={2} />
+    </span>
+  )
+}
+
+/** An element with its own editing controls hidden while it is locked, and the lock on hover. */
 export function withLockedView<P extends NodeProps>(View: ComponentType<P>) {
   function LockedView(props: P) {
-    const outer = useContext(LockedContext)
+    const locked = Boolean(lockOf(props))
+    // A viewer moves nothing, locked or not.
+    const board = useContext(ReadOnlyContext)
     return (
-      <LockedContext.Provider value={outer || Boolean(lockOf(props))}>
+      <LockedContext.Provider value={locked}>
         <View {...props} />
+        {locked && !board && <LockBadge inside={props.type === 'frame'} />}
       </LockedContext.Provider>
     )
   }

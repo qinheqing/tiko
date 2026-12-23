@@ -14,7 +14,7 @@ import {
   withoutLockedParents,
 } from '@/canvas/lock'
 import { EditableText } from '@/canvas/nodes/EditableText'
-import { LockedContext, useReadOnly } from '@/canvas/readonly'
+import { LockedContext, ReadOnlyContext, useReadOnly } from '@/canvas/readonly'
 import type { AppNode } from '@/canvas/types'
 
 const note = (id: string, extra: object = {}, data: object = {}) =>
@@ -95,10 +95,21 @@ test('a copy starts unlocked', () => {
 test('a locked element hides its own editing controls', () => {
   const View = withLockedView(() => <p>{useReadOnly() ? 'fixed' : 'free'}</p>)
   const props = (data: object) => ({ data }) as unknown as NodeProps
-  const { rerender } = render(<View {...props({ lock: 'ann' })} />)
+  const show = (data: object, viewer = false) => (
+    <ReactFlowProvider>
+      <ReadOnlyContext.Provider value={viewer}>
+        <View {...props(data)} />
+      </ReadOnlyContext.Provider>
+    </ReactFlowProvider>
+  )
+  const { container, rerender } = render(show({ lock: 'ann' }))
   expect(screen.getByText('fixed')).toBeTruthy()
-  rerender(<View {...props({})} />)
+  expect(container.querySelector('.lock-badge')).toBeTruthy()
+  rerender(show({ lock: 'ann' }, true))
+  expect(container.querySelector('.lock-badge')).toBeNull()
+  rerender(show({}))
   expect(screen.getByText('free')).toBeTruthy()
+  expect(container.querySelector('.lock-badge')).toBeNull()
 })
 
 test('a frame around a locked element is marked once and unmarked when it is free', () => {
