@@ -194,7 +194,8 @@ export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
         onOpenAutoFocus={(event) => event.preventDefault()}
         // The board stays clear behind the palette: matches light up on it and previews move it.
         overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
-        className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 shadow-xl sm:max-w-[560px]"
+        // The one column never grows past the palette: a long address is cut, not the palette.
+        className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0 shadow-xl sm:max-w-[560px]"
       >
         <DialogTitle className="sr-only">Search the board</DialogTitle>
         <PaletteBody onClose={() => onOpenChange(false)} {...rest} />

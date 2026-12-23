@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Search (`⌘K`) keeps its shape when a result is one long word or address.
 - Deleting elements of a running vote says why they stay, instead of doing nothing.
 
 ## [2026.12.2] - 2026-12-19
