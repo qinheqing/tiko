@@ -254,3 +254,24 @@ test('picking a result of a filtered search ticks getting started, a plain searc
   stop()
   expect(seen).toEqual(['search_filter'])
 })
+
+test('a pasted link is offered alone, and Enter right after the paste follows it', () => {
+  const onRun = vi.fn()
+  const link = { id: 'link', title: 'Go to "Lunch"', group: 'Commands' as const, Icon: StickyNote }
+  render(
+    <SearchPalette
+      open
+      onOpenChange={vi.fn()}
+      index={index}
+      recent={[]}
+      onChoose={vi.fn()}
+      onRun={onRun}
+      linkFor={(text) => (text.startsWith('https://') ? { ...link, run: vi.fn() } : null)}
+    />,
+  )
+  const input = screen.getByRole('combobox', { name: 'Search the board' })
+  fireEvent.change(input, { target: { value: 'https://tiko.example.com/?board=b&element=c' } })
+  expect(options()).toEqual(['Go to "Lunch"'])
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'link' }))
+})

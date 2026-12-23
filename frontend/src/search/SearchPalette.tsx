@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
+  useCallback,
   useDeferredValue,
   useEffect,
   useId,
@@ -171,6 +172,8 @@ type Props = {
   /** App commands and boards the palette offers next to the board's elements. */
   commands?: readonly Command[]
   onRun?: (command: Command) => void
+  /** What a pasted address of this tiko opens; null for any other text. */
+  linkFor?: (text: string) => Command | null
   /** The row picked with the keyboard, after a short rest: the board looks at it. */
   onPreview?: (entry: Entry) => void
   /** Nodes of every match of the current query, lit on the board. */
@@ -211,6 +214,7 @@ function PaletteBody({
   onChoose,
   commands = [],
   onRun,
+  linkFor,
   onPreview,
   onTargets,
   onSelectAll,
@@ -220,10 +224,16 @@ function PaletteBody({
   const [chips, setChips] = useState<Filter[]>([])
   const [active, setActive] = useState(0)
   const deferred = useDeferredValue(text)
-  const view = useMemo(
-    () => viewFor(index, deferred, recent, chips, commands),
-    [index, deferred, recent, chips, commands],
+  const viewOf = useCallback(
+    (typed: string): View => {
+      // A pasted link is where to go, not words to look for.
+      const link = linkFor?.(typed)
+      if (link) return { groups: [], commands: [link], query: [], more: 0, targets: [] }
+      return viewFor(index, typed, recent, chips, commands)
+    },
+    [index, recent, chips, commands, linkFor],
   )
+  const view = useMemo(() => viewOf(deferred), [viewOf, deferred])
   const facets = useMemo(() => taskFacets(index, chips), [index, chips])
   // From the live text, not the deferred one: Tab right after typing must find them.
   const suggestions = useMemo(() => suggestionsFor(facets, text), [facets, text])
@@ -282,7 +292,7 @@ function PaletteBody({
   }
 
   // Keys right after typing must act on what was typed, not on the deferred list.
-  const freshView = () => (deferred === text ? view : viewFor(index, text, recent, chips, commands))
+  const freshView = () => (deferred === text ? view : viewOf(text))
 
   const selectAll = () => {
     const { targets } = freshView()

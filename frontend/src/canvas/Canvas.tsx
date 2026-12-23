@@ -386,6 +386,7 @@ export function BoardCanvas({
   )
   // Per pan-zoom: a remounted flow brings a new one that starts again from the top-left.
   const fittedWith = useRef<unknown>(null)
+  const arrived = useRef(false)
   const linked = useElementLink(
     nodes,
     (id) => flow.getNode(id) !== undefined || flow.getEdge(id) !== undefined,
@@ -396,7 +397,8 @@ export function BoardCanvas({
     (id, on) => {
       fittedWith.current = on
       // "Back" returns to where the person was on this board; a first visit has no such place.
-      if (lastView) rememberView(lastView)
+      if (lastView || arrived.current) rememberView(flow.getViewport())
+      arrived.current = true
       jumpTo(id)
     },
   )

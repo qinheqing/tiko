@@ -2,6 +2,7 @@ import { useReactFlow } from '@xyflow/react'
 import { useState } from 'react'
 import { takeFresh } from '@/canvas/editing'
 import { cn } from '@/lib/utils'
+import { LinkedText } from '@/canvas/nodes/LinkedText'
 import { useReadOnly } from '@/canvas/readonly'
 import { useLockedOut } from '@/canvas/useLockedOut'
 
@@ -50,7 +51,7 @@ export function EditableText({
         onDoubleClick={start}
         className={cn('break-words whitespace-pre-wrap', !value && 'opacity-50', className)}
       >
-        {value || placeholder}
+        {field === 'text' && value ? <LinkedText text={value} /> : value || placeholder}
       </div>
     )
   }

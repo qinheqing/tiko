@@ -43,16 +43,22 @@ type Options = {
   /** A redirect, such as a board that is gone, takes the place of the current entry. */
   replace?: boolean
   rename?: boolean
+  /** The element the board moves to once it is open. */
+  element?: string
 }
 
 /** Opens a board, or Home with null, as a new history entry so Back returns. */
-export function goTo(board: string | null, { replace = false, rename = false }: Options = {}) {
+export function goTo(
+  board: string | null,
+  { replace = false, rename = false, element }: Options = {},
+) {
   const url = new URL(window.location.href)
   if (board) url.searchParams.set('board', board)
   else url.searchParams.delete('board')
   if (rename) url.searchParams.set('rename', '1')
   else url.searchParams.delete('rename')
-  url.searchParams.delete('element')
+  if (element) url.searchParams.set('element', element)
+  else url.searchParams.delete('element')
   if (url.href === window.location.href) return
   if (replace) window.history.replaceState(null, '', url)
   else window.history.pushState(null, '', url)
@@ -62,6 +68,14 @@ export function goTo(board: string | null, { replace = false, rename = false }: 
 /** Swaps a public link's page for the board itself, in place, so Back does not return to it. */
 export function leavePublicLink(board: string) {
   window.history.replaceState(null, '', boardHref(board, readElement()))
+  window.dispatchEvent(new Event(NAVIGATED))
+}
+
+/** Names an element of the open board in the address, for the board to move to. */
+export function setElement(element: string) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('element', element)
+  window.history.replaceState(window.history.state, '', url)
   window.dispatchEvent(new Event(NAVIGATED))
 }
 

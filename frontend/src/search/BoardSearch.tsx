@@ -1,9 +1,11 @@
 import { useReactFlow, type Viewport } from '@xyflow/react'
+import { Link } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { Task } from '@/api/tasks'
 import { useFit } from '@/canvas/fit-view'
 import { flyTo, reducedMotion, rememberView } from '@/canvas/fly'
 import type { AppEdge, AppNode } from '@/canvas/types'
+import { followBoardLink, isHere, parseBoardLink } from '@/lib/board-links'
 import { useShortcut } from '@/lib/shortcuts'
 import { useCommandList, type Command } from './commands'
 import { buildIndex, type Entry } from './index'
@@ -27,6 +29,8 @@ function belowPalette() {
   const free = (palette.getBoundingClientRect().bottom + window.innerHeight) / 2
   return free - window.innerHeight / 2
 }
+
+const firstLine = (text: string) => text.trim().split('\n', 1)[0]
 
 type Props = {
   boardId: string
@@ -72,6 +76,28 @@ export function BoardSearch({ boardId, nodes, edges, tasks, onJump, onSelect }: 
       })
     },
     [flow],
+  )
+
+  const linkFor = useCallback(
+    (text: string): Command | null => {
+      const link = parseBoardLink(text)
+      if (!link) return null
+      const here = isHere(link)
+      if (here && !link.element) return null
+      const entry = here && index.find((e) => e.target === link.element)
+      const name = commands.find((c) => c.id === `board:${link.board}`)?.title
+      const title = here
+        ? `Go to ${entry && entry.text.trim() ? `"${firstLine(entry.text)}"` : 'the linked element'}`
+        : (name ?? 'Go to the linked board')
+      return {
+        id: 'link',
+        title,
+        group: here ? 'Commands' : 'Boards',
+        Icon: Link,
+        run: () => followBoardLink(link),
+      }
+    },
+    [index, commands],
   )
 
   const finish = () => {
@@ -126,6 +152,7 @@ export function BoardSearch({ boardId, nodes, edges, tasks, onJump, onSelect }: 
       onChoose={choose}
       commands={commands}
       onRun={run}
+      linkFor={linkFor}
       onPreview={preview}
       onTargets={setSearchHits}
       onSelectAll={selectAll}
