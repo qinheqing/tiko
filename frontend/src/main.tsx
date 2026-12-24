@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { trackInputModality } from '@/lib/input-modality'
+import { initLang } from '@/lib/i18n'
 import { initTheme } from '@/lib/theme'
 import { Toaster } from '@/components/ui/sonner'
 import './index.css'
@@ -11,6 +12,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 })
 
+initLang()
 initTheme()
 trackInputModality()
 

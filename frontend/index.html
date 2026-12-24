@@ -29,6 +29,10 @@
         if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
           document.documentElement.classList.add('dark')
       } catch (e) {}
+      // Sets <html lang> before first paint; keep in sync with src/lib/i18n.tsx.
+      try {
+        if (localStorage.getItem('tiko.lang') === 'zh') document.documentElement.lang = 'zh'
+      } catch (e) {}
     </script>
     <!--head-->
   </head>

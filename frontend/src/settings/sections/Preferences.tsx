@@ -3,6 +3,7 @@ import { readPasteAs, writePasteAs, type PasteAs } from '@/canvas/paste'
 import { useWheel, writeWheel, type Wheel } from '@/canvas/wheel'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { LANGS, setLang, useLang, useT, type Lang } from '@/lib/i18n'
 import { readOpenIn, writeOpenIn, type OpenIn } from '@/lib/task-links'
 import { useTheme, type Theme } from '@/lib/theme'
 import { Group, SectionHeader } from '@/settings/sections/Section'
@@ -18,17 +19,34 @@ function Choice({ value, id, label }: { value: string; id: string; label: string
 
 // Kept in this browser, not on the server, like the other view preferences.
 export function Preferences() {
+  const t = useT()
   const { theme, setTheme } = useTheme()
+  const lang = useLang()
   const [pasteAs, setPasteAs] = useState<PasteAs>(readPasteAs)
   const [openIn, setOpenIn] = useState<OpenIn>(readOpenIn)
   const wheel = useWheel()
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Preferences"
-        description="How tiko looks and behaves in this browser."
+        title={t('Preferences', '偏好设置')}
+        description={t(
+          'How tiko looks and behaves in this browser.',
+          'tiko 在此浏览器中的外观与行为。',
+        )}
       />
-      <Group title="Theme">
+      <Group title={t('Language', '语言')}>
+        <RadioGroup value={lang} onValueChange={(value) => setLang(value as Lang)}>
+          {LANGS.map((item) => (
+            <Choice
+              key={item.value}
+              value={item.value}
+              id={`lang-${item.value}`}
+              label={item.label}
+            />
+          ))}
+        </RadioGroup>
+      </Group>
+      <Group title={t('Theme', '主题')}>
         <RadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
           <Choice value="light" id="theme-light" label="Light" />
           <Choice value="dark" id="theme-dark" label="Dark" />
