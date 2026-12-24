@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { cn } from 'cn'
+import { useT } from '@/lib/i18n'
 import { Accounts } from '@/settings/sections/Accounts'
 import { ApiKeys } from '@/settings/sections/ApiKeys'
 import { MyTracker } from '@/settings/sections/MyTracker'
@@ -44,7 +45,7 @@ import { Scroller } from '@/components/Scroller'
 
 type Entry = {
   id: Section
-  label: string
+  label: [string, string]
   Icon: ComponentType<{ className?: string; strokeWidth?: number }>
   render: (me: Me) => ReactNode
   // Who sees it: everyone by default, the workspace's admins, or the server admin.
@@ -65,68 +66,97 @@ const WORKSPACE_ONLY = new Set<Section>([
   'webhooks',
 ])
 
-const GROUPS: { title: string; entries: Entry[] }[] = [
+type T = (en: string, zh: string) => string
+
+// Labels in both languages; picked at render time, so a language change needs no rebuild.
+const GROUPS: { title: [string, string]; entries: Entry[] }[] = [
   {
-    title: 'Account',
+    title: ['Account', '账户'],
     entries: [
-      { id: 'profile', label: 'Profile', Icon: UserRound, render: (me) => <Profile me={me} /> },
-      { id: 'security', label: 'Security', Icon: KeyRound, render: (me) => <Security me={me} /> },
-      { id: 'api-keys', label: 'API keys', Icon: KeySquare, render: () => <ApiKeys /> },
+      {
+        id: 'profile',
+        label: ['Profile', '个人资料'],
+        Icon: UserRound,
+        render: (me) => <Profile me={me} />,
+      },
+      {
+        id: 'security',
+        label: ['Security', '安全'],
+        Icon: KeyRound,
+        render: (me) => <Security me={me} />,
+      },
+      {
+        id: 'api-keys',
+        label: ['API keys', 'API 密钥'],
+        Icon: KeySquare,
+        render: () => <ApiKeys />,
+      },
       {
         id: 'preferences',
-        label: 'Preferences',
+        label: ['Preferences', '偏好设置'],
         Icon: SlidersHorizontal,
         render: () => <Preferences />,
       },
-      { id: 'tracker', label: 'My tracker', Icon: Plug, render: () => <MyTracker /> },
+      {
+        id: 'tracker',
+        label: ['My tracker', '我的跟踪器'],
+        Icon: Plug,
+        render: () => <MyTracker />,
+      },
     ],
   },
   {
-    title: 'Workspace',
+    title: ['Workspace', '工作区'],
     entries: [
       {
         id: 'task-source',
-        label: 'Task source',
+        label: ['Task source', '任务来源'],
         Icon: ListTodo,
         render: () => <TaskSource />,
         need: 'admin',
       },
       {
         id: 'people',
-        label: 'People',
+        label: ['People', '成员'],
         Icon: Users,
         render: (me) => <People me={me} />,
         need: 'admin',
       },
-      { id: 'sharing', label: 'Sharing', Icon: Link2, render: () => <Sharing />, need: 'admin' },
+      {
+        id: 'sharing',
+        label: ['Sharing', '共享'],
+        Icon: Link2,
+        render: () => <Sharing />,
+        need: 'admin',
+      },
       {
         id: 'webhooks',
-        label: 'Webhooks',
+        label: ['Webhooks', 'Webhook'],
         Icon: Webhook,
         render: () => <Webhooks />,
         need: 'admin',
       },
       {
         id: 'planning',
-        label: 'Stages and people',
+        label: ['Stages and people', '阶段与成员'],
         Icon: ChartGantt,
         render: (me) => <Planning me={me} />,
       },
     ],
   },
   {
-    title: 'Server',
+    title: ['Server', '服务器'],
     entries: [
       {
         id: 'privacy',
-        label: 'Privacy',
+        label: ['Privacy', '隐私'],
         Icon: ShieldCheck,
         render: () => <Privacy />,
         need: 'server',
       },
       {
         id: 'accounts',
-        label: 'Accounts',
+        label: ['Accounts', '账户'],
         Icon: IdCard,
         render: (me) => <Accounts me={me} />,
         need: 'server',
@@ -156,21 +186,25 @@ function useNarrow() {
 }
 
 function Nav({
+  t,
   groups,
   current,
   narrow,
   onPick,
 }: {
+  t: T
   groups: typeof GROUPS
   current: Section
   narrow: boolean
   onPick: (id: Section) => void
 }) {
   return (
-    <nav aria-label="Settings sections" className="flex flex-col gap-4">
+    <nav aria-label={t('Settings sections', '设置分区')} className="flex flex-col gap-4">
       {groups.map((group) => (
-        <div key={group.title} className="flex flex-col gap-0.5">
-          <h3 className="text-muted-foreground px-2 pb-1 text-[12px] font-medium">{group.title}</h3>
+        <div key={group.title[0]} className="flex flex-col gap-0.5">
+          <h3 className="text-muted-foreground px-2 pb-1 text-[12px] font-medium">
+            {t(...group.title)}
+          </h3>
           {group.entries.map(({ id, label, Icon }) => {
             const active = !narrow && id === current
             return (
@@ -187,7 +221,7 @@ function Nav({
                 )}
               >
                 <Icon className="text-muted-foreground size-4" strokeWidth={1.75} />
-                <span className="flex-1">{label}</span>
+                <span className="flex-1">{t(...label)}</span>
                 {narrow && (
                   <ChevronRight className="text-muted-foreground size-4" strokeWidth={1.75} />
                 )}
@@ -201,6 +235,7 @@ function Nav({
 }
 
 function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: Section }) {
+  const t = useT()
   const narrow = useNarrow()
   // On a narrow screen the window shows the list first, then one section with a Back button;
   // a link to another section opens it directly.
@@ -228,9 +263,9 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
     return (
       <Scroller className="flex-1" viewportClassName="flex flex-col gap-4 p-4">
         <DialogTitle className="flex h-8 items-center text-[16px] font-semibold">
-          Settings
+          {t('Settings', '设置')}
         </DialogTitle>
-        <Nav groups={groups} current={entry.id} narrow onPick={pick} />
+        <Nav t={t} groups={groups} current={entry.id} narrow onPick={pick} />
       </Scroller>
     )
   }
@@ -240,11 +275,11 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
       {!narrow && (
         <aside className="bg-muted/40 flex w-52 shrink-0 flex-col gap-4 border-r pt-4">
           <DialogTitle className="flex h-8 items-center px-5 text-[16px] font-semibold">
-            Settings
+            {t('Settings', '设置')}
           </DialogTitle>
           {/* A short window leaves the last sections below the fold. */}
           <Scroller className="flex-1" viewportClassName="px-3 pb-3">
-            <Nav groups={groups} current={entry.id} narrow={false} onPick={pick} />
+            <Nav t={t} groups={groups} current={entry.id} narrow={false} onPick={pick} />
           </Scroller>
         </aside>
       )}
@@ -253,9 +288,9 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
           <div className="flex h-16 shrink-0 items-center border-b px-2 pr-14">
             <Button variant="ghost" size="sm" onClick={() => setListShown(true)}>
               <ChevronLeft strokeWidth={1.75} />
-              Settings
+              {t('Settings', '设置')}
             </Button>
-            <DialogTitle className="sr-only">Settings</DialogTitle>
+            <DialogTitle className="sr-only">{t('Settings', '设置')}</DialogTitle>
           </div>
         )}
         {/* Equal side gutters wide enough for the close button, so actions end on one edge. */}
@@ -270,6 +305,7 @@ function SettingsBody({ me, demo, section }: { me: Me; demo: boolean; section: S
 
 /** The settings window: sections on the left, the picked one on the right; over the board. */
 export function SettingsDialog() {
+  const t = useT()
   const section = useSettingsSection()
   const auth = useQuery({ queryKey: ['auth'], queryFn: getAuthStatus })
   const me = auth.data?.me
@@ -289,13 +325,16 @@ export function SettingsDialog() {
             variant="ghost"
             size="icon"
             className="absolute top-4 right-4 z-10"
-            aria-label="Close"
+            aria-label={t('Close', '关闭')}
           >
             <X strokeWidth={1.75} />
           </Button>
         </DialogClose>
         <DialogDescription className="sr-only">
-          Your account, preferences and the settings of this tiko.
+          {t(
+            'Your account, preferences and the settings of this tiko.',
+            '你的账户、偏好设置以及此 tiko 的设置。',
+          )}
         </DialogDescription>
         {me && section && <SettingsBody me={me} demo={!!auth.data?.demo} section={section} />}
       </DialogContent>

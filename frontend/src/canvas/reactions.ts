@@ -1,14 +1,51 @@
 import { createContext, useContext } from 'react'
 import type { FileSource } from '@/api/files'
+import { t } from '@/lib/i18n'
 
 /** The six reactions, in the order they are shown; `code` is the built-in sticker drawing it. */
 export const REACTIONS = [
-  { id: 'like', code: '1f44d', label: 'Like' },
-  { id: 'love', code: '2764_fe0f', label: 'Love' },
-  { id: 'party', code: '1f389', label: 'Celebrate' },
-  { id: 'laugh', code: '1f602', label: 'Funny' },
-  { id: 'think', code: '1f914', label: 'Hmm' },
-  { id: 'dislike', code: '1f44e', label: 'Dislike' },
+  {
+    id: 'like',
+    code: '1f44d',
+    get label() {
+      return t('Like', '赞')
+    },
+  },
+  {
+    id: 'love',
+    code: '2764_fe0f',
+    get label() {
+      return t('Love', '爱心')
+    },
+  },
+  {
+    id: 'party',
+    code: '1f389',
+    get label() {
+      return t('Celebrate', '庆祝')
+    },
+  },
+  {
+    id: 'laugh',
+    code: '1f602',
+    get label() {
+      return t('Funny', '好笑')
+    },
+  },
+  {
+    id: 'think',
+    code: '1f914',
+    get label() {
+      return t('Hmm', '嗯…')
+    },
+  },
+  {
+    id: 'dislike',
+    code: '1f44e',
+    get label() {
+      return t('Dislike', '踩')
+    },
+  },
 ] as const
 export type ReactionId = (typeof REACTIONS)[number]['id']
 
@@ -80,9 +117,15 @@ export function reactors(
 ): { id: string; name: string; known: boolean }[] {
   const others = ids
     .filter((id) => id !== me)
-    .map((id) => ({ id, name: names.get(id) ?? 'Former member', known: names.has(id) }))
+    .map((id) => ({
+      id,
+      name: names.get(id) ?? t('Former member', '前成员'),
+      known: names.has(id),
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'))
-  return me && ids.includes(me) ? [{ id: me, name: 'You', known: true }, ...others] : others
+  return me && ids.includes(me)
+    ? [{ id: me, name: t('You', '你'), known: true }, ...others]
+    : others
 }
 
 export type ReactionsHost = {

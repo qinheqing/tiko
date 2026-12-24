@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { reducedMotion } from '@/canvas/fly'
 import { fillCss, fillOf } from '@/canvas/selection-props'
 import type { AppNode } from '@/canvas/types'
+import { useT } from '@/lib/i18n'
 import { useTheme } from '@/lib/theme'
 import { boundsOf, fit, HEIGHT, WIDTH, type Rect } from '@/canvas/minimap-fit'
 
@@ -149,6 +150,7 @@ const nodesOf = (s: ReactFlowState) => s.nodes
  * Panning and zooming move the drawing and the frame, without a pass over the elements.
  */
 export function Minimap() {
+  const t = useT()
   const flow = useReactFlow()
   const store = useStoreApi<AppNode>()
   const theme = useTheme().resolved
@@ -235,7 +237,7 @@ export function Minimap() {
     >
       <div
         role="img"
-        aria-label="Minimap"
+        aria-label={t('Minimap', '小地图')}
         className="relative cursor-pointer overflow-hidden"
         style={{ width: WIDTH, height: HEIGHT, touchAction: 'none' }}
         onPointerDown={onPointerDown}

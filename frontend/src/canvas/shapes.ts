@@ -1,13 +1,56 @@
+import { t } from '@/lib/i18n'
+
 export const SHAPES = [
-  { kind: 'rectangle', name: 'Rectangle' },
-  { kind: 'rounded', name: 'Rounded rectangle' },
-  { kind: 'ellipse', name: 'Ellipse' },
-  { kind: 'rhombus', name: 'Rhombus' },
-  { kind: 'triangle', name: 'Triangle' },
-  { kind: 'parallelogram', name: 'Parallelogram' },
-  { kind: 'hexagon', name: 'Hexagon' },
-  { kind: 'cylinder', name: 'Cylinder' },
+  {
+    kind: 'rectangle',
+    get name() {
+      return t('Rectangle', '矩形')
+    },
+  },
+  {
+    kind: 'rounded',
+    get name() {
+      return t('Rounded rectangle', '圆角矩形')
+    },
+  },
+  {
+    kind: 'ellipse',
+    get name() {
+      return t('Ellipse', '椭圆')
+    },
+  },
+  {
+    kind: 'rhombus',
+    get name() {
+      return t('Rhombus', '菱形')
+    },
+  },
+  {
+    kind: 'triangle',
+    get name() {
+      return t('Triangle', '三角形')
+    },
+  },
+  {
+    kind: 'parallelogram',
+    get name() {
+      return t('Parallelogram', '平行四边形')
+    },
+  },
+  {
+    kind: 'hexagon',
+    get name() {
+      return t('Hexagon', '六边形')
+    },
+  },
+  {
+    kind: 'cylinder',
+    get name() {
+      return t('Cylinder', '圆柱体')
+    },
+  },
 ] as const
+
 export type ShapeKind = (typeof SHAPES)[number]['kind']
 
 export const SHAPE_SIZE = { width: 160, height: 100 }

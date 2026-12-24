@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useHotkeys, type HotkeyCallback, type Options } from 'react-hotkeys-hook'
-
+import { t } from '@/lib/i18n'
 type Shortcut = {
   /** react-hotkeys-hook syntax; a comma separates alternatives, `mod` is Cmd on macOS and Ctrl elsewhere. */
   keys: string
@@ -13,65 +13,82 @@ type Shortcut = {
 /** Every keyboard shortcut in one place: the help dialog lists them and tooltips show them. */
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 
+/** `label` and `display` follow the interface language, so they are read when shown. */
+function shortcut(
+  keys: string,
+  en: string,
+  zh: string,
+  group: Shortcut['group'],
+  displayEn?: string | (() => string),
+  displayZh?: string,
+): Shortcut {
+  return {
+    keys,
+    group,
+    get label() {
+      return t(en, zh)
+    },
+    ...(displayEn && {
+      get display() {
+        return t(typeof displayEn === 'function' ? displayEn() : displayEn, displayZh ?? '')
+      },
+    }),
+  }
+}
+
 export const SHORTCUTS = {
-  help: { keys: 'shift+slash', display: '?', label: 'Keyboard shortcuts', group: 'General' },
-  search: { keys: 'mod+k, mod+f', label: 'Search the board', group: 'General' },
-  commands: { keys: 'mod+p, mod+shift+p', label: 'Commands', group: 'General' },
-  settings: { keys: 'mod+comma', label: 'Settings', group: 'General' },
+  help: shortcut('shift+slash', 'Keyboard shortcuts', '键盘快捷方式', 'General', '?', '?'),
+  search: shortcut('mod+k, mod+f', 'Search the board', '搜索画板', 'General'),
+  commands: shortcut('mod+p, mod+shift+p', 'Commands', '命令', 'General'),
+  settings: shortcut('mod+comma', 'Settings', '设置', 'General'),
   // On Home, where no board takes the search keys.
-  findBoard: {
-    keys: 'slash, mod+k',
-    display: '/',
-    label: 'Find a board on Home',
-    group: 'General',
-  },
+  findBoard: shortcut('slash, mod+k', 'Find a board on Home', '在首页查找画板', 'General', '/', '/'),
   // Handled by the search palette; listed so the help dialog and the palette show it.
-  selectMatches: { keys: 'mod+enter', label: 'Select all search results', group: 'General' },
-  select: { keys: 'v', label: 'Select', group: 'Tools' },
-  hand: { keys: 'h', label: 'Hand', group: 'Tools' },
-  frame: { keys: 'f', label: 'Frame', group: 'Tools' },
-  sticky: { keys: 'n', label: 'Sticky note', group: 'Tools' },
-  text: { keys: 't', label: 'Text', group: 'Tools' },
-  code: { keys: 'k', label: 'Code', group: 'Tools' },
-  shape: { keys: 's', label: 'Shapes', group: 'Tools' },
-  timer: { keys: 'r', label: 'Reminder', group: 'Tools' },
-  image: { keys: 'i', label: 'Image', group: 'Tools' },
-  sticker: { keys: 'e', label: 'Stickers', group: 'Tools' },
-  card: { keys: 'c', label: 'Task card', group: 'Tools' },
-  module: { keys: 'm', label: 'Modules', group: 'Tools' },
-  cancel: { keys: 'escape', label: 'Back to Select', group: 'Tools' },
-  undo: { keys: 'mod+z', label: 'Undo', group: 'Edit' },
-  redo: { keys: 'mod+shift+z, ctrl+y', label: 'Redo', group: 'Edit' },
-  copy: { keys: 'mod+c', label: 'Copy', group: 'Edit' },
-  cut: { keys: 'mod+x', label: 'Cut', group: 'Edit' },
-  paste: { keys: 'mod+v', label: 'Paste at the cursor', group: 'Edit' },
-  pasteCode: { keys: 'mod+shift+v', label: 'Paste as code', group: 'Edit' },
-  duplicate: { keys: 'mod+d', label: 'Duplicate', group: 'Edit' },
-  lock: { keys: 'mod+shift+l', label: 'Lock or unlock', group: 'Edit' },
-  selectAll: { keys: 'mod+a', label: 'Select all', group: 'Edit' },
-  labelArrow: { keys: 'enter', label: 'Label the selected arrow', group: 'Edit' },
+  selectMatches: shortcut('mod+enter', 'Select all search results', '选中全部搜索结果', 'General'),
+  select: shortcut('v', 'Select', '选择工具', 'Tools'),
+  hand: shortcut('h', 'Hand', '抓手', 'Tools'),
+  frame: shortcut('f', 'Frame', '框架', 'Tools'),
+  sticky: shortcut('n', 'Sticky note', '便签', 'Tools'),
+  text: shortcut('t', 'Text', '文本', 'Tools'),
+  code: shortcut('k', 'Code', '代码', 'Tools'),
+  shape: shortcut('s', 'Shapes', '形状', 'Tools'),
+  timer: shortcut('r', 'Reminder', '提醒', 'Tools'),
+  image: shortcut('i', 'Image', '图片', 'Tools'),
+  sticker: shortcut('e', 'Stickers', '贴纸', 'Tools'),
+  card: shortcut('c', 'Task card', '任务卡片', 'Tools'),
+  module: shortcut('m', 'Modules', '模块', 'Tools'),
+  cancel: shortcut('escape', 'Back to Select', '回到选择工具', 'Tools'),
+  undo: shortcut('mod+z', 'Undo', '撤销', 'Edit'),
+  redo: shortcut('mod+shift+z, ctrl+y', 'Redo', '重做', 'Edit'),
+  copy: shortcut('mod+c', 'Copy', '复制', 'Edit'),
+  cut: shortcut('mod+x', 'Cut', '剪切', 'Edit'),
+  paste: shortcut('mod+v', 'Paste at the cursor', '粘贴到光标处', 'Edit'),
+  pasteCode: shortcut('mod+shift+v', 'Paste as code', '粘贴为代码', 'Edit'),
+  duplicate: shortcut('mod+d', 'Duplicate', '创建副本', 'Edit'),
+  lock: shortcut('mod+shift+l', 'Lock or unlock', '锁定或解锁', 'Edit'),
+  selectAll: shortcut('mod+a', 'Select all', '全选', 'Edit'),
+  labelArrow: shortcut('enter', 'Label the selected arrow', '为所选箭头添加标签', 'Edit'),
   // Handled by the canvas library; listed so the help dialog is complete.
-  remove: { keys: 'delete, backspace', label: 'Delete selection', group: 'Edit' },
-  addToSelection: {
-    keys: 'shift',
-    display: 'Shift + click',
-    label: 'Add to selection',
-    group: 'Edit',
-  },
-  back: { keys: 'b', label: 'Back to where you were', group: 'Canvas' },
-  pan: { keys: 'space', display: 'Space + drag', label: 'Pan', group: 'Canvas' },
-  copyDrag: {
-    keys: 'alt',
-    display: 'Alt + drag',
-    label: 'Drag a copy',
-    group: 'Edit',
-  },
-  freeDrag: {
-    keys: 'mod',
-    display: isMac ? '⌘ + drag' : 'Ctrl + drag',
-    label: 'Move without snapping',
-    group: 'Canvas',
-  },
+  remove: shortcut('delete, backspace', 'Delete selection', '删除所选内容', 'Edit'),
+  addToSelection: shortcut(
+    'shift',
+    'Add to selection',
+    '加选',
+    'Edit',
+    'Shift + click',
+    'Shift + 点击',
+  ),
+  back: shortcut('b', 'Back to where you were', '回到之前的位置', 'Canvas'),
+  pan: shortcut('space', 'Pan', '平移', 'Canvas', 'Space + drag', '空格 + 拖动'),
+  copyDrag: shortcut('alt', 'Drag a copy', '拖出副本', 'Edit', 'Alt + drag', 'Alt + 拖动'),
+  freeDrag: shortcut(
+    'mod',
+    'Move without snapping',
+    '移动时不吸附',
+    'Canvas',
+    () => `${isMac ? '⌘' : 'Ctrl'} + drag`,
+    `${isMac ? '⌘' : 'Ctrl'} + 拖动`,
+  ),
 } satisfies Record<string, Shortcut>
 
 export type ShortcutId = keyof typeof SHORTCUTS

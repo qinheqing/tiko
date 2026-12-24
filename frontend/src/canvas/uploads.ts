@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { FileSource, StoredFile } from '@/api/files'
+import { t } from '@/lib/i18n'
 
 /** A picture added in this tab: shown from the local copy (a still one for a GIF) until the stored one has loaded. */
 export type Upload = { local: string; error?: string }
@@ -95,7 +96,7 @@ export class Uploads {
         .catch((error: unknown) => {
           // Dropped or replaced meanwhile: a late answer must not touch the element.
           if (!this.current(id, item.generation)) return
-          const message = error instanceof Error ? error.message : 'Upload failed'
+          const message = error instanceof Error ? error.message : t('Upload failed', '上传失败')
           this.items.set(id, { ...item, error: message })
           this.changed()
         })

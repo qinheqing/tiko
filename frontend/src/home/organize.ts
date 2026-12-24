@@ -4,6 +4,7 @@ import { placeBoard, starBoard, type BoardList, type BoardSummary } from '@/api/
 import { createFolder, deleteFolder, listFolders, renameFolder, type Folder } from '@/api/folders'
 import { deleteForever, listTrash, restoreBoard, type TrashedBoard } from '@/api/trash'
 import { toastError } from '@/lib/toast'
+import { t } from '@/lib/i18n'
 
 const BOARDS = ['boards']
 const FOLDERS = ['folders']
@@ -99,7 +100,9 @@ export function useDeleteFolder(onDeleted: (id: string) => void) {
       void queryClient.invalidateQueries({ queryKey: FOLDERS })
       void queryClient.invalidateQueries({ queryKey: BOARDS })
       onDeleted(id)
-      toast.success('Folder deleted. Its boards stay on Home.')
+      toast.success(
+        t('Folder deleted. Its boards stay on Home.', '文件夹已删除，其中的画板仍留在首页。'),
+      )
     },
     onError: toastError,
   })

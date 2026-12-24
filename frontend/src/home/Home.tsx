@@ -83,19 +83,46 @@ import {
   type Sort,
 } from './list'
 import { useFolders, usePlace, useStar, useTrash } from './organize'
+import { t, useT } from '@/lib/i18n'
 import { BOARD_DRAG, Side, type Counts } from './Side'
 import { Trash } from './Trash'
 import { Scroller } from '@/components/Scroller'
 
+// Labels follow the interface language, so they are read when shown.
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'mine', label: 'Mine' },
-  { value: 'shared', label: 'Shared with me' },
+  {
+    value: 'all',
+    get label() {
+      return t('All', '全部')
+    },
+  },
+  {
+    value: 'mine',
+    get label() {
+      return t('Mine', '我的')
+    },
+  },
+  {
+    value: 'shared',
+    get label() {
+      return t('Shared with me', '与我共享')
+    },
+  },
 ]
 
 const SORTS: { value: Sort; label: string }[] = [
-  { value: 'updated', label: 'Last change' },
-  { value: 'name', label: 'Name' },
+  {
+    value: 'updated',
+    get label() {
+      return t('Last change', '最近修改')
+    },
+  },
+  {
+    value: 'name',
+    get label() {
+      return t('Name', '名称')
+    },
+  },
 ]
 
 type Props = {
@@ -279,8 +306,11 @@ export function Home({ boards, others }: Props) {
   }
   const nothingHere =
     place === 'starred'
-      ? 'Star a board to keep it here.'
-      : 'Move boards here from their menu or by dragging them onto the folder.'
+      ? t('Star a board to keep it here.', '给画板加星标，它就会留在这里。')
+      : t(
+          'Move boards here from their menu or by dragging them onto the folder.',
+          '从画板菜单或直接拖动，把画板移到此文件夹。',
+        )
 
   return (
     <Scroller
@@ -366,7 +396,7 @@ export function Home({ boards, others }: Props) {
                   size="sm"
                   value={filter}
                   onValueChange={(value) => value && setFilter(value as Filter)}
-                  aria-label="Show boards"
+                  aria-label={t('Show boards', '显示哪些画板')}
                 >
                   {FILTERS.map(({ value, label }) => (
                     <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
@@ -399,7 +429,7 @@ export function Home({ boards, others }: Props) {
                       setSearching(false)
                       setSteering(false)
                     }}
-                    placeholder="Find a board"
+                    placeholder={t('Find a board', '查找画板')}
                     className="h-8 pr-10 pl-8"
                     autoComplete="off"
                   />
@@ -437,12 +467,12 @@ export function Home({ boards, others }: Props) {
                     size="sm"
                     value={layout}
                     onValueChange={(value) => value && changeLayout(value as Layout)}
-                    aria-label="Layout"
+                    aria-label={t('Layout', '布局')}
                   >
-                    <ToggleGroupItem value="grid" aria-label="Grid" className="px-2">
+                    <ToggleGroupItem value="grid" aria-label={t('Grid', '网格')} className="px-2">
                       <LayoutGrid strokeWidth={1.75} />
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="list" aria-label="List" className="px-2">
+                    <ToggleGroupItem value="list" aria-label={t('List', '列表')} className="px-2">
                       <List strokeWidth={1.75} />
                     </ToggleGroupItem>
                   </ToggleGroup>
@@ -458,7 +488,10 @@ export function Home({ boards, others }: Props) {
                   >
                     {shown.length > 0 && rows(shown, 0)}
                     {shownOthers.length > 0 && (
-                      <section className="flex flex-col gap-2" aria-label="Other boards">
+                      <section
+                        className="flex flex-col gap-2"
+                        aria-label={t('Other boards', '其他画板')}
+                      >
                         <h3 className="text-muted-foreground text-[12px] font-medium">
                           Other boards in this workspace
                         </h3>
@@ -472,8 +505,11 @@ export function Home({ boards, others }: Props) {
                           : place !== 'all' && counts.all === 0
                             ? nothingHere
                             : filter === 'mine'
-                              ? 'You own no boards yet.'
-                              : 'Nobody has shared a board with you yet.'}
+                              ? t('You own no boards yet.', '你还没有画板。')
+                              : t(
+                                  'Nobody has shared a board with you yet.',
+                                  '还没有人与你共享画板。',
+                                )}
                       </p>
                     )}
                   </div>
@@ -537,7 +573,7 @@ function actionsFor(board: BoardSummary, demo: boolean, menu: Menu, folders: Fol
   if (inside && choices.some((choice) => choice.checked)) {
     choices.push({
       key: 'none',
-      label: 'No folder',
+      label: t('No folder', '不放入文件夹'),
       checked: false,
       run: () => menu.move(board, null),
       separated: true,
@@ -554,11 +590,16 @@ function actionsFor(board: BoardSummary, demo: boolean, menu: Menu, folders: Fol
     { label: 'Duplicate', Icon: Copy, run: () => menu.duplicate(board) },
     { label: 'Export', Icon: Download, run: () => downloadBoard(board.id) },
     ...(demo ? [] : [{ label: 'Share', Icon: Share2, run: () => menu.share(board) }]),
-    { label: 'Move to folder', Icon: FolderInput, choices, empty: 'No folders yet' },
+    {
+      label: t('Move to folder', '移动到文件夹'),
+      Icon: FolderInput,
+      choices,
+      empty: t('No folders yet', '还没有文件夹'),
+    },
     ...(board.my_role === 'owner'
       ? [
           {
-            label: 'Move to trash…',
+            label: t('Move to trash…', '移到回收站…'),
             Icon: Trash2,
             run: () => menu.remove(board),
             destructive: true,
@@ -652,11 +693,13 @@ function BoardName({ board }: { board: BoardSummary }) {
         <Globe
           className="text-muted-foreground size-3.5 shrink-0"
           strokeWidth={1.75}
-          aria-label="Public link on"
+          aria-label={t('Public link on', '公开链接已开启')}
         />
       )}
       {board.my_role === 'viewer' && (
-        <span className="text-muted-foreground shrink-0 text-[12px]">View only</span>
+        <span className="text-muted-foreground shrink-0 text-[12px]">
+          {t('View only', '仅查看')}
+        </span>
       )}
     </>
   )
@@ -831,28 +874,38 @@ function MenuItems({ kind, actions }: { kind: 'dropdown' | 'context'; actions: A
 }
 
 function ImportButton({ picking, onPick }: { picking: boolean; onPick: () => void }) {
+  const t = useT()
   return (
     <Button
       size="sm"
       variant="outline"
       onClick={onPick}
       disabled={picking}
-      title="Make a board from a .tiko file exported on any tiko"
+      title={t(
+        'Make a board from a .tiko file exported on any tiko',
+        '用任意 tiko 导出的 .tiko 文件创建画板',
+      )}
     >
       <Upload strokeWidth={1.75} />
-      {picking ? 'Importing…' : 'Import'}
+      {picking ? t('Importing…', '正在导入……') : t('Import', '导入')}
     </Button>
   )
 }
 
 function DropHint() {
+  const t = useT()
   return (
     <div className="bg-background/80 border-primary pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed backdrop-blur-[2px]">
       <div className="flex flex-col items-center gap-2 text-center">
         <Upload className="text-primary size-8" strokeWidth={1.5} />
-        <p className="text-[16px] font-medium">Drop a .tiko file to import the board</p>
+        <p className="text-[16px] font-medium">
+          {t('Drop a .tiko file to import the board', '放下 .tiko 文件以导入画板')}
+        </p>
         <p className="text-muted-foreground text-[13px]">
-          It becomes a new board of yours, next to the ones you have.
+          {t(
+            'It becomes a new board of yours, next to the ones you have.',
+            '它会成为你的一个新画板，与你已有的画板放在一起。',
+          )}
         </p>
       </div>
     </div>

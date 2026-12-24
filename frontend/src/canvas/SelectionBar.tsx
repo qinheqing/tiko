@@ -39,13 +39,13 @@ import {
   fillCss,
   fillLabel,
   fillsOf,
-  KIND_NAMES,
   kindCounts,
   NO_FILL,
   selectionLabel,
   shares,
   stylesOf,
   type Fill,
+  kindNames,
   type Kind,
   type Style,
 } from '@/canvas/selection-props'
@@ -66,6 +66,7 @@ import { ReactionPicker } from '@/canvas/nodes/Reactions'
 import type { ReactionId } from '@/canvas/reactions'
 import { turnedBounds } from '@/canvas/turn'
 import { topOverlayRects, useTopOverlays } from '@/lib/overlays'
+import { useT } from '@/lib/i18n'
 import { formatShortcut, withShortcut } from '@/lib/shortcuts'
 import { cn } from '@/lib/utils'
 
@@ -260,6 +261,7 @@ export function SelectionBar({
   savedStickers,
   controls,
 }: Props) {
+  const t = useT()
   const layout = useBarLayout(nodes.map((n) => n.id))
   const [open, setOpen] = useState<Menu | null>(null)
   useEffect(() => () => onPreview(null), [onPreview])
@@ -311,7 +313,7 @@ export function SelectionBar({
     <div
       ref={bar}
       role="toolbar"
-      aria-label="Selection"
+      aria-label={t('Selection', '选区')}
       className="bg-card absolute z-10 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-lg border p-1 shadow-md"
       // A canvas narrower than the bar wraps it instead of pushing controls off screen.
       style={{ left, top, maxWidth: laidOut ? box.width - 2 * EDGE : undefined }}
@@ -327,7 +329,7 @@ export function SelectionBar({
             <Button
               variant={open === 'filter' ? 'secondary' : 'ghost'}
               className="gap-1 px-2 text-xs"
-              aria-label={`Filter ${selectionLabel(nodes)}`}
+              aria-label={t('Filter {x}', '筛选：{x}').replace('{x}', selectionLabel(nodes))}
             >
               {selectionLabel(nodes)}
               <ChevronDown className="size-3.5" strokeWidth={1.75} />
@@ -347,7 +349,7 @@ export function SelectionBar({
                   }}
                 >
                   <Icon className="size-4" strokeWidth={1.75} />
-                  {KIND_NAMES[kind][1]}
+                  {kindNames(kind)[1]}
                   <span className="text-muted-foreground ml-auto text-xs tabular-nums">
                     {count}
                   </span>
@@ -360,7 +362,9 @@ export function SelectionBar({
       {locked && (
         <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-xs whitespace-nowrap">
           <Lock className="size-3.5" strokeWidth={1.75} />
-          {lock?.by ? `Locked by ${lock.by}` : 'Locked'}
+          {lock?.by
+            ? t('Locked by {n}', '由 {n} 锁定').replace('{n}', lock.by)
+            : t('Locked', '已锁定')}
         </span>
       )}
       {own && (
@@ -376,8 +380,8 @@ export function SelectionBar({
             <Button
               variant={open === 'fill' ? 'secondary' : 'ghost'}
               size="icon"
-              aria-label="Fill"
-              title="Fill"
+              aria-label={t('Fill', '填充')}
+              title={t('Fill', '填充')}
             >
               <span className="flex">
                 {fills.slice(0, 3).map((fill) => (
@@ -421,10 +425,10 @@ export function SelectionBar({
             <Button
               variant={open === 'opacity' ? 'secondary' : 'ghost'}
               className="w-14 px-2 text-xs tabular-nums"
-              aria-label="Opacity"
-              title="Opacity"
+              aria-label={t('Opacity', '不透明度')}
+              title={t('Opacity', '不透明度')}
             >
-              {opacities.length === 1 ? `${opacities[0]}%` : 'Mixed'}
+              {opacities.length === 1 ? `${opacities[0]}%` : t('Mixed', '混合')}
             </Button>
           </PopoverTrigger>
           <PopoverContent side={side} sideOffset={8} className="w-56 p-3">
@@ -442,8 +446,8 @@ export function SelectionBar({
             <Button
               variant={open === 'outline' ? 'secondary' : 'ghost'}
               size="icon"
-              aria-label="Outline"
-              title="Outline"
+              aria-label={t('Outline', '描边')}
+              title={t('Outline', '描边')}
             >
               <PenLine className="size-[18px]" strokeWidth={1.75} />
             </Button>
@@ -457,7 +461,7 @@ export function SelectionBar({
             {STROKES.map((stroke) => (
               <Choice
                 key={stroke}
-                label={`${stroke}px outline`}
+                label={t('{n}px outline', '{n} 像素描边').replace('{n}', String(stroke))}
                 pressed={only(strokes, stroke)}
                 onPreview={() => onPreview({ stroke })}
                 onPick={() => pick({ stroke })}
@@ -467,7 +471,7 @@ export function SelectionBar({
             ))}
             <Divider />
             <Choice
-              label="Dashed"
+              label={t('Dashed', '虚线')}
               pressed={dashed}
               onPreview={() => onPreview({ dash: !dashed })}
               onPick={() => pick({ dash: !dashed })}
@@ -483,8 +487,8 @@ export function SelectionBar({
             <Button
               variant={open === 'size' ? 'secondary' : 'ghost'}
               size="icon"
-              aria-label="Text size"
-              title="Text size"
+              aria-label={t('Text size', '文字大小')}
+              title={t('Text size', '文字大小')}
             >
               <ALargeSmall className="size-[18px]" strokeWidth={1.75} />
             </Button>
@@ -498,13 +502,13 @@ export function SelectionBar({
             {TEXT_SIZES.map((size) => (
               <Choice
                 key={size}
-                label={SIZE_NAMES[size]}
+                label={t(SIZE_NAMES[size][0], SIZE_NAMES[size][1])}
                 pressed={only(sizes, size)}
                 onPreview={() => onPreview({ size })}
                 onPick={() => pick({ size })}
                 wide
               >
-                {SIZE_NAMES[size]}
+                {t(SIZE_NAMES[size][0], SIZE_NAMES[size][1])}
               </Choice>
             ))}
           </PopoverContent>
@@ -514,8 +518,8 @@ export function SelectionBar({
         <Button
           variant={only(bold, true) ? 'secondary' : 'ghost'}
           size="icon"
-          aria-label="Bold"
-          title="Bold"
+          aria-label={t('Bold', '加粗')}
+          title={t('Bold', '加粗')}
           aria-pressed={only(bold, true)}
           onClick={() => pick({ bold: !only(bold, true) })}
         >
@@ -530,21 +534,31 @@ export function SelectionBar({
               <Button
                 variant={open === 'align' ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-label="Align"
-                title="Align"
+                aria-label={t('Align', '对齐')}
+                title={t('Align', '对齐')}
               >
                 <AlignStartVertical className="size-[18px]" strokeWidth={1.75} />
               </Button>
             </PopoverTrigger>
             <PopoverContent side={side} sideOffset={8} className="w-auto flex-row gap-0.5 p-1">
               {ALIGNMENTS.map(({ how, label, Icon }) => (
-                <IconButton key={how} Icon={Icon} label={label} onClick={() => onAlign(how)} />
+                <IconButton
+                  key={how}
+                  Icon={Icon}
+                  label={t(...label)}
+                  onClick={() => onAlign(how)}
+                />
               ))}
               {movable >= 3 && (
                 <>
                   <Divider />
                   {DISTRIBUTIONS.map(({ how, label, Icon }) => (
-                    <IconButton key={how} Icon={Icon} label={label} onClick={() => onAlign(how)} />
+                    <IconButton
+                      key={how}
+                      Icon={Icon}
+                      label={t(...label)}
+                      onClick={() => onAlign(how)}
+                    />
                   ))}
                 </>
               )}
@@ -557,7 +571,17 @@ export function SelectionBar({
           <Divider />
           <IconButton
             Icon={expanded > 0 ? Minimize2 : Maximize2}
-            label={`${expanded > 0 ? 'Collapse' : 'Expand'} ${freeCards.length > 1 ? 'cards' : 'card'}`}
+            label={
+              expanded > 0
+                ? t('Collapse {n}', '收起{n}').replace(
+                    '{n}',
+                    t(freeCards.length > 1 ? 'cards' : 'card', '卡片'),
+                  )
+                : t('Expand {n}', '展开{n}').replace(
+                    '{n}',
+                    t(freeCards.length > 1 ? 'cards' : 'card', '卡片'),
+                  )
+            }
             onClick={() => onCollapse(expanded > 0)}
           />
         </>
@@ -566,7 +590,7 @@ export function SelectionBar({
       {onSaveSticker && savable && (
         <IconButton
           Icon={Sticker}
-          label="Save to stickers"
+          label={t('Save to stickers', '保存为贴纸')}
           onClick={() => onSaveSticker(savable)}
         />
       )}
@@ -576,8 +600,8 @@ export function SelectionBar({
             <Button
               variant={open === 'react' ? 'secondary' : 'ghost'}
               size="icon"
-              aria-label="React"
-              title="React"
+              aria-label={t('React', '表情回应')}
+              title={t('React', '表情回应')}
             >
               <SmilePlus className="size-[18px]" strokeWidth={1.75} />
             </Button>
@@ -595,32 +619,45 @@ export function SelectionBar({
       {onConvert && (
         <IconButton
           Icon={onConvert.to === 'code' ? Code : Type}
-          label={onConvert.to === 'code' ? 'Turn into code' : 'Turn into text'}
+          label={
+            onConvert.to === 'code'
+              ? t('Turn into code', '转为代码')
+              : t('Turn into text', '转为文本')
+          }
           onClick={onConvert.run}
         />
       )}
-      {onVote && <IconButton Icon={Vote} label="Start a vote" onClick={onVote} />}
-      {onAddTimer && <IconButton Icon={AlarmClock} label="Add reminder" onClick={onAddTimer} />}
+      {onVote && <IconButton Icon={Vote} label={t('Start a vote', '发起投票')} onClick={onVote} />}
+      {onAddTimer && (
+        <IconButton Icon={AlarmClock} label={t('Add reminder', '添加提醒')} onClick={onAddTimer} />
+      )}
       <IconButton
         Icon={Copy}
-        label="Duplicate"
+        label={t('Duplicate', '创建副本')}
         title={withShortcut('duplicate')}
         onClick={onDuplicate}
       />
       {lock && (
         <IconButton
           Icon={locked ? LockOpen : Lock}
-          label={locked ? 'Unlock' : 'Lock'}
-          title={`${locked ? 'Unlock' : 'Lock'} (${formatShortcut('lock')[0].join('+')})`}
+          label={locked ? t('Unlock', '解锁') : t('Lock', '锁定')}
+          title={
+            (locked ? t('Unlock', '解锁') : t('Lock', '锁定')) +
+            ` (${formatShortcut('lock')[0].join('+')})`
+          }
           onClick={lock.toggle}
         />
       )}
-      {onDelete && <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />}
+      {onDelete && <IconButton Icon={Trash2} label={t('Delete', '删除')} onClick={onDelete} />}
     </div>
   )
 }
 
-const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large' } as const
+const SIZE_NAMES = {
+  small: ['Small', '小'],
+  medium: ['Medium', '中'],
+  large: ['Large', '大'],
+} as const
 
 type ArrowBarProps = {
   /** The selected arrows; the bar shows for arrows selected on their own. */
@@ -634,6 +671,7 @@ type ArrowBarProps = {
 
 /** The bar for arrows: the look of their labels, when every one has a label. */
 export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: ArrowBarProps) {
+  const t = useT()
   const ends = [...new Set(edges.flatMap((e) => [e.source, e.target]))]
   const layout = useBarLayout(ends)
   const [open, setOpen] = useState<Menu | null>(null)
@@ -664,7 +702,7 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
     <div
       ref={bar}
       role="toolbar"
-      aria-label="Selection"
+      aria-label={t('Selection', '选区')}
       className="bg-card absolute z-10 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-lg border p-1 shadow-md"
       style={{ left, top, maxWidth: laidOut ? box.width - 2 * EDGE : undefined }}
     >
@@ -680,8 +718,8 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
               <Button
                 variant={open === 'fill' ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-label="Fill"
-                title="Fill"
+                aria-label={t('Fill', '填充')}
+                title={t('Fill', '填充')}
               >
                 <span className="flex">
                   {fills.slice(0, 3).map((fill) => (
@@ -723,8 +761,8 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
               <Button
                 variant={open === 'size' ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-label="Text size"
-                title="Text size"
+                aria-label={t('Text size', '文字大小')}
+                title={t('Text size', '文字大小')}
               >
                 <ALargeSmall className="size-[18px]" strokeWidth={1.75} />
               </Button>
@@ -738,13 +776,13 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
               {TEXT_SIZES.map((size) => (
                 <Choice
                   key={size}
-                  label={SIZE_NAMES[size]}
+                  label={t(SIZE_NAMES[size][0], SIZE_NAMES[size][1])}
                   pressed={sizes.length === 1 && sizes[0] === size}
                   onPreview={() => onPreview({ size })}
                   onPick={() => pick({ size })}
                   wide
                 >
-                  {SIZE_NAMES[size]}
+                  {t(SIZE_NAMES[size][0], SIZE_NAMES[size][1])}
                 </Choice>
               ))}
             </PopoverContent>
@@ -755,30 +793,38 @@ export function ArrowBar({ edges, onStyle, onPreview, onAddLabel, onDelete }: Ar
       {onAddLabel && (
         <IconButton
           Icon={Type}
-          label="Add label"
+          label={t('Add label', '添加标签')}
           title={withShortcut('labelArrow')}
           onClick={onAddLabel}
         />
       )}
-      <IconButton Icon={Trash2} label="Delete" onClick={onDelete} />
+      <IconButton Icon={Trash2} label={t('Delete', '删除')} onClick={onDelete} />
     </div>
   )
 }
 
 type Menu = 'filter' | 'fill' | 'opacity' | 'outline' | 'size' | 'align' | 'react'
 
-const ALIGNMENTS: { how: Alignment; label: string; Icon: LucideIcon }[] = [
-  { how: 'left', label: 'Align left', Icon: AlignStartVertical },
-  { how: 'center', label: 'Align center', Icon: AlignCenterVertical },
-  { how: 'right', label: 'Align right', Icon: AlignEndVertical },
-  { how: 'top', label: 'Align top', Icon: AlignStartHorizontal },
-  { how: 'middle', label: 'Align middle', Icon: AlignCenterHorizontal },
-  { how: 'bottom', label: 'Align bottom', Icon: AlignEndHorizontal },
+const ALIGNMENTS: { how: Alignment; label: [string, string]; Icon: LucideIcon }[] = [
+  { how: 'left', label: ['Align left', '左对齐'], Icon: AlignStartVertical },
+  { how: 'center', label: ['Align center', '水平居中'], Icon: AlignCenterVertical },
+  { how: 'right', label: ['Align right', '右对齐'], Icon: AlignEndVertical },
+  { how: 'top', label: ['Align top', '顶对齐'], Icon: AlignStartHorizontal },
+  { how: 'middle', label: ['Align middle', '垂直居中'], Icon: AlignCenterHorizontal },
+  { how: 'bottom', label: ['Align bottom', '底对齐'], Icon: AlignEndHorizontal },
 ]
 
-const DISTRIBUTIONS: { how: Distribution; label: string; Icon: LucideIcon }[] = [
-  { how: 'horizontal', label: 'Distribute horizontally', Icon: AlignHorizontalSpaceBetween },
-  { how: 'vertical', label: 'Distribute vertically', Icon: AlignVerticalSpaceBetween },
+const DISTRIBUTIONS: { how: Distribution; label: [string, string]; Icon: LucideIcon }[] = [
+  {
+    how: 'horizontal',
+    label: ['Distribute horizontally', '水平分布'],
+    Icon: AlignHorizontalSpaceBetween,
+  },
+  {
+    how: 'vertical',
+    label: ['Distribute vertically', '垂直分布'],
+    Icon: AlignVerticalSpaceBetween,
+  },
 ]
 
 // The slider moves the selection for this person only; letting go saves it as one undo step.
@@ -791,6 +837,7 @@ function OpacitySlider({
   onSlide: (opacity: number) => void
   onPick: (opacity: number) => void
 }) {
+  const t = useT()
   const [value, setValue] = useState(start)
   // An undo while the popover is open moves the selection under the slider.
   const [was, setWas] = useState(start)
@@ -801,7 +848,7 @@ function OpacitySlider({
   return (
     <div className="flex items-center gap-3">
       <Slider
-        aria-label="Opacity"
+        aria-label={t('Opacity', '不透明度')}
         min={10}
         max={100}
         step={5}

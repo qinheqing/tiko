@@ -7,6 +7,7 @@ import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useT } from '@/lib/i18n'
 
 // The password just typed on the sign-in screen, kept in memory only, so the first admin is
 // not asked for it twice. A reload forgets it and the form asks for it.
@@ -16,14 +17,15 @@ export function rememberSignIn(password: string) {
   signedInWith = password
 }
 
-function message(error: Error) {
+function message(error: Error, t: (en: string, zh: string) => string) {
   if (error instanceof ApiError && error.code === 'invalid_credentials')
-    return 'The current password is wrong.'
+    return t('The current password is wrong.', '当前密码错误。')
   return error.message
 }
 
 /** The first admin's only screen until they replace the password from the log or a file. */
 export function NewPassword({ username, onDone }: { username: string; onDone: () => void }) {
+  const t = useT()
   const [current, setCurrent] = useState(signedInWith ?? '')
   const askCurrent = signedInWith === null
   const [next, setNext] = useState('')
@@ -51,17 +53,21 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
         tiko
       </p>
       <div className="flex flex-col gap-1">
-        <h2 className="text-[15px] font-medium">Set your own password</h2>
+        <h2 className="text-[15px] font-medium">
+          {t('Set your own password', '设置你自己的密码')}
+        </h2>
         <p className="text-muted-foreground text-[13px]">
-          The password you signed in with sits in a log, a file or a hosting variable. Pick a new
-          one to open tiko.
+          {t(
+            'The password you signed in with sits in a log, a file or a hosting variable. Pick a new one to open tiko.',
+            '你刚用来登录的密码保存在日志、文件或托管环境变量中。请设置一个新密码来打开 tiko。',
+          )}
         </p>
       </div>
       {/* Lets password managers file the new password under the right account. */}
       <input type="text" value={username} autoComplete="username" readOnly hidden />
       {askCurrent && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="first-current">Current password</Label>
+          <Label htmlFor="first-current">{t('Current password', '当前密码')}</Label>
           <Input
             id="first-current"
             type="password"
@@ -78,7 +84,7 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="first-new">New password</Label>
+        <Label htmlFor="first-new">{t('New password', '新密码')}</Label>
         <Input
           id="first-new"
           type="password"
@@ -93,10 +99,12 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
           required
           autoFocus={!askCurrent}
         />
-        <p className="text-muted-foreground text-[13px]">At least 10 characters.</p>
+        <p className="text-muted-foreground text-[13px]">
+          {t('At least 10 characters.', '至少 10 个字符。')}
+        </p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="first-again">Repeat the new password</Label>
+        <Label htmlFor="first-again">{t('Repeat the new password', '再次输入新密码')}</Label>
         <Input
           id="first-again"
           type="password"
@@ -110,13 +118,17 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
           required
           aria-invalid={mismatch || undefined}
         />
-        {mismatch && <p className="text-destructive text-[13px]">The passwords do not match.</p>}
+        {mismatch && (
+          <p className="text-destructive text-[13px]">
+            {t('The passwords do not match.', '两次输入的密码不一致。')}
+          </p>
+        )}
       </div>
       <Button type="submit" disabled={change.isPending || mismatch || !next || !again}>
         <KeyRound strokeWidth={1.75} />
-        Set password
+        {t('Set password', '设置密码')}
       </Button>
-      {change.isError && <p className="text-destructive text-sm">{message(change.error)}</p>}
+      {change.isError && <p className="text-destructive text-sm">{message(change.error, t)}</p>}
       <Button
         type="button"
         variant="link"
@@ -124,7 +136,7 @@ export function NewPassword({ username, onDone }: { username: string; onDone: ()
         onClick={() => leave.mutate()}
         disabled={leave.isPending}
       >
-        Sign out
+        {t('Sign out', '退出登录')}
       </Button>
     </form>
   )

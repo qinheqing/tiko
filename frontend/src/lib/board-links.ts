@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n'
 import { goTo, setElement } from '@/lib/navigation'
 
 /** Where an address of this tiko leads: a board or its public page, and one element there. */
@@ -90,7 +91,10 @@ const SHOWN = 32
 /** An address as people say it: the site and the end of the path, or what it opens in tiko. */
 export function shortAddress(href: string): string {
   const own = parseBoardLink(href)
-  if (own) return own.element ? 'Link to an element' : 'Link to a board'
+  if (own)
+    return own.element
+      ? t('Link to an element', '指向元素的链接')
+      : t('Link to a board', '指向画板的链接')
   const url = new URL(href)
   const host = url.host.replace(/^www\./, '')
   const rest = decoded(url.pathname + url.search + url.hash).replace(/\/$/, '')

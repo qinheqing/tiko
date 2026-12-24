@@ -6,6 +6,7 @@ import { ICONS, iconNamed } from '@/canvas/nodes/TaskBits'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useT } from '@/lib/i18n'
 import { toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { Group } from '@/settings/sections/Section'
@@ -64,6 +65,7 @@ function IconPicker({
 
 /** Icons for task types the built-in ones do not know, such as a team's own Hypothesis. */
 export function TypeIcons({ settings }: { settings: Settings }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: (type_icons: Record<string, string>) => saveSettings({ type_icons }),
@@ -84,10 +86,12 @@ export function TypeIcons({ settings }: { settings: Settings }) {
     Object.fromEntries(Object.entries(icons).filter(([k]) => k !== key))
 
   return (
-    <Group title="Task type icons">
+    <Group title={t('Task type icons', '任务类型图标')}>
       <p className="text-muted-foreground text-[13px]">
-        Cards and Gantt rows show a task type with this icon, such as your own Hypothesis or
-        Initiative. Type the name as your tracker shows it; case does not matter.
+        {t(
+          'Cards and Gantt rows show a task type with this icon, such as your own Hypothesis or Initiative. Type the name as your tracker shows it; case does not matter.',
+          '卡片和甘特图行会用此图标显示任务类型，例如你们自己的 Hypothesis 或 Initiative。请按跟踪器中显示的名称填写，不区分大小写。',
+        )}
       </p>
       {Object.keys(icons).length > 0 && (
         <ul className="flex flex-col gap-1.5">
@@ -97,7 +101,7 @@ export function TypeIcons({ settings }: { settings: Settings }) {
               <li key={type} className="flex items-center gap-2">
                 <IconPicker
                   value={chosen}
-                  label={`Icon for ${type}`}
+                  label={t('Icon for {type}', '{type} 的图标').replace('{type}', type)}
                   disabled={save.isPending}
                   onPick={(next) => save.mutate({ ...icons, [type]: next })}
                 />
@@ -106,7 +110,7 @@ export function TypeIcons({ settings }: { settings: Settings }) {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove ${type}`}
+                  aria-label={t('Remove {type}', '移除 {type}').replace('{type}', type)}
                   disabled={save.isPending}
                   onClick={() => save.mutate(without(type))}
                 >
@@ -117,10 +121,14 @@ export function TypeIcons({ settings }: { settings: Settings }) {
         </ul>
       )}
       <form onSubmit={add} className="flex items-center gap-2">
-        <IconPicker value={icon} label="Icon for the new type" onPick={setIcon} />
+        <IconPicker
+          value={icon}
+          label={t('Icon for the new type', '新类型的图标')}
+          onPick={setIcon}
+        />
         <Input
-          aria-label="Task type"
-          placeholder="Task type, such as Hypothesis"
+          aria-label={t('Task type', '任务类型')}
+          placeholder={t('Task type, such as Hypothesis', '任务类型，例如 Hypothesis')}
           value={name}
           maxLength={60}
           onChange={(event) => setName(event.target.value)}
@@ -132,7 +140,7 @@ export function TypeIcons({ settings }: { settings: Settings }) {
           variant="outline"
           disabled={!typed || full || save.isPending}
         >
-          {typed in icons ? 'Change' : 'Add'}
+          {typed in icons ? t('Change', '更改') : t('Add', '添加')}
         </Button>
       </form>
     </Group>

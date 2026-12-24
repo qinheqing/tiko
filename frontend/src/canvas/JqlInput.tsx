@@ -11,6 +11,7 @@ import { useDebounced } from '@/lib/useDebounced'
 import { getJqlValues, getJqlVocabulary, searchTasks, type JqlVocabulary } from '@/api/tasks'
 import { Textarea } from '@/components/ui/textarea'
 import { applySuggestion, jqlContext, rank, type JqlContext } from '@/lib/jql'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Scroller } from '@/components/Scroller'
 
@@ -110,6 +111,7 @@ export function JqlInput({
   source,
   ...props
 }: Props) {
+  const t = useT()
   const input = useRef<HTMLTextAreaElement>(null)
   const [cursor, setCursor] = useState(value.length)
   const [highlight, setHighlight] = useState(0)
@@ -252,7 +254,7 @@ export function JqlInput({
           <ul
             id="jql-suggestions"
             role="listbox"
-            aria-label={picking ? 'Recent inputs' : 'Suggestions'}
+            aria-label={picking ? t('Recent inputs', '最近输入') : t('Suggestions', '建议')}
           >
             {items.map((item, i) => (
               <li

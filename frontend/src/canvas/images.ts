@@ -1,4 +1,6 @@
 /** Picture types a board takes; the server reads each for what it is. */
+import { t } from '@/lib/i18n'
+
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
 export const MAX_IMAGE_MB = 25
 /** Widths of the copies the server makes; past the widest, the original. */
@@ -33,9 +35,13 @@ export function sortFiles(files: File[]) {
   for (const given of files) {
     const file = typed(given)
     if (!isImageType(file.type))
-      refused.push(`${file.name || 'File'}: only PNG, JPEG, WebP and GIF`)
+      refused.push(
+        `${file.name || t('File', '文件')}: ${t('only PNG, JPEG, WebP and GIF', '仅支持 PNG、JPEG、WebP 和 GIF')}`,
+      )
     else if (file.size > MAX_IMAGE_MB * 1024 * 1024)
-      refused.push(`${file.name || 'Picture'}: over ${MAX_IMAGE_MB} MB`)
+      refused.push(
+        `${file.name || t('Picture', '图片')}: ${t('over {n} MB', '超过 {n} MB').replace('{n}', String(MAX_IMAGE_MB))}`,
+      )
     else pictures.push(file)
   }
   return { pictures, refused }

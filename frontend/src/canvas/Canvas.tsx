@@ -131,6 +131,7 @@ import type {
   TimerData,
 } from '@/canvas/types'
 import { newId } from '@/lib/id'
+import { useT } from '@/lib/i18n'
 import { STICKY_MAX_CHARS } from '@/canvas/fit'
 import { SHAPE_MIN, SHAPE_SIZE, type ShapeKind } from '@/canvas/shapes'
 import { ShapeNode } from '@/canvas/nodes/ShapeNode'
@@ -249,15 +250,27 @@ const NEW_NODES = {
   code: { width: 480, height: undefined, data: { text: '', language: 'plain' } },
 } as const
 
-const LIVE_NOTICE: Partial<Record<LiveStatus, string>> = {
-  unavailable: 'Live connection unavailable. Viewing the last saved version.',
-  reconnecting: 'Reconnecting…',
-  unsaved: 'Not saved yet. Changes are kept in this tab.',
-  full: 'This board is full right now.',
-  outdated: 'A new version of tiko is out. Reload to keep editing.',
-}
+const LIVE_NOTICE = (
+  t: (en: string, zh: string) => string,
+): Partial<Record<LiveStatus, string>> => ({
+  unavailable: t(
+    'Live connection unavailable. Viewing the last saved version.',
+    '实时连接不可用。正在显示上次保存的版本。',
+  ),
+  reconnecting: t('Reconnecting…', '正在重新连接……'),
+  unsaved: t('Not saved yet. Changes are kept in this tab.', '尚未保存。更改仅保留在此标签页中。'),
+  full: t('This board is full right now.', '此画板目前已满。'),
+  outdated: t(
+    'A new version of tiko is out. Reload to keep editing.',
+    'tiko 已发布新版本。请重新加载以继续编辑。',
+  ),
+})
 const NO_ICONS: Record<string, string> = {}
-const GUEST_FULL = 'Many people are viewing this board. It updates every few seconds.'
+const GUEST_FULL = (t: (en: string, zh: string) => string) =>
+  t(
+    'Many people are viewing this board. It updates every few seconds.',
+    '正在查看此画板的人很多。画布每隔几秒更新一次。',
+  )
 
 export function BoardCanvas({
   board,
@@ -271,6 +284,7 @@ export function BoardCanvas({
   /** Set when the board is shown by its public link: view-only, no socket, no people. */
   guest?: Guest
 }) {
+  const t = useT()
   const me =
     useQuery({ queryKey: ['auth'], queryFn: getAuthStatus, enabled: !guest }).data?.me ?? undefined
   const planningData = usePlanningQuery(!guest).data
@@ -311,7 +325,7 @@ export function BoardCanvas({
     me,
     guest && `${guest.token}/live/${guest.room}`,
   )
-  const liveNotice = guest && live.status === 'full' ? GUEST_FULL : LIVE_NOTICE[live.status]
+  const liveNotice = guest && live.status === 'full' ? GUEST_FULL(t) : LIVE_NOTICE(t)[live.status]
   const onLive = guest?.onLive
   useEffect(() => onLive?.(live.status === 'live'), [onLive, live.status])
   const { nodes, setNodes, onNodesChange, edges, setEdges, onEdgesChange } = live
@@ -668,8 +682,10 @@ export function BoardCanvas({
         const { pictures, refused } = sortFiles([picked])
         const picture = pictures.length ? await readPicture(pictures[0]).catch(() => null) : null
         if (refused.length || !picture)
-          toast.error('Not added', {
-            description: refused[0] ?? `${picked.name}: cannot be read`,
+          toast.error(t('Not added', '未添加'), {
+            description:
+              refused[0] ??
+              t('{name}: cannot be read', '{name}：无法读取').replace('{name}', picked.name),
             duration: ERROR_MS,
           })
         const node = getNodes().find((n) => n.id === id)
@@ -682,7 +698,7 @@ export function BoardCanvas({
         uploads.add(id, pictures[0], look, picture.still)
       },
     }),
-    [guestToken, board.id, uploads, getNodes, patchData, updateNode],
+    [guestToken, board.id, uploads, getNodes, patchData, updateNode, t],
   )
   const boardPeople = useQuery({
     queryKey: ['board-people', board.id],
@@ -718,11 +734,17 @@ export function BoardCanvas({
     const read = await mapLimited(pictures, 2, (file) => readPicture(file).catch(() => null))
     const ready = pictures.flatMap((file, i) => {
       const picture = read[i]
-      if (!picture) refused.push(`${file.name || 'Picture'}: cannot be read`)
+      if (!picture)
+        refused.push(
+          t('{name}: cannot be read', '{name}：无法读取').replace(
+            '{name}',
+            file.name || t('Picture', '图片'),
+          ),
+        )
       return picture ? [{ file, picture }] : []
     })
     if (refused.length)
-      toast.error('Not added', { description: refused.join('\n'), duration: ERROR_MS })
+      toast.error(t('Not added', '未添加'), { description: refused.join('\n'), duration: ERROR_MS })
     if (!ready.length || !uploads) return
     const sizes = ready.map(({ picture }) => placedSize(picture.width, picture.height))
     const corners = rowAround(screenToFlowPosition(screen), sizes)
@@ -764,8 +786,9 @@ export function BoardCanvas({
       data = { w: 256, h: 256, color: STICKER_TONE, moving: true, sticker: choice.code }
     } else {
       const file = await linkPackSticker(board.id, choice.pack.id).catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : 'The sticker is not available'
-        toast.error('Not added', { description: message, duration: ERROR_MS })
+        const message =
+          error instanceof Error ? error.message : t('The sticker is not available', '贴纸不可用')
+        toast.error(t('Not added', '未添加'), { description: message, duration: ERROR_MS })
         return null
       })
       if (!file) return
@@ -813,13 +836,17 @@ export function BoardCanvas({
     saveToPack(file).then(
       () => {
         void queryClient.invalidateQueries({ queryKey: PACK_KEY })
-        toast.success('Saved to stickers', {
-          description: 'Everyone in the workspace finds it in the sticker panel.',
+        toast.success(t('Saved to stickers', '已保存到贴纸'), {
+          description: t(
+            'Everyone in the workspace finds it in the sticker panel.',
+            '工作区中的每个人都能在贴纸面板中找到它。',
+          ),
         })
       },
       (error: unknown) =>
-        toast.error('Not saved', {
-          description: error instanceof Error ? error.message : 'Try again in a moment.',
+        toast.error(t('Not saved', '未保存'), {
+          description:
+            error instanceof Error ? error.message : t('Try again in a moment.', '请稍后重试。'),
           duration: ERROR_MS,
         }),
     )
@@ -876,16 +903,19 @@ export function BoardCanvas({
       : [
           {
             id: 'paste-code',
-            title: 'Paste as code',
-            group: 'Commands',
+            title: t('Paste as code', '粘贴为代码'),
+            group: 'Commands' as const,
             Icon: Code,
             shortcut: 'pasteCode',
             run: () =>
               void navigator.clipboard.readText().then(
                 (text) => addCode(text, viewportCenter()),
                 () =>
-                  toast.error('Not pasted', {
-                    description: 'The browser did not allow the clipboard. Press ⇧⌘V instead.',
+                  toast.error(t('Not pasted', '未粘贴'), {
+                    description: t(
+                      'The browser did not allow the clipboard. Press ⇧⌘V instead.',
+                      '浏览器未允许访问剪贴板。请改按 ⇧⌘V。',
+                    ),
                   }),
               ),
           },
@@ -940,16 +970,25 @@ export function BoardCanvas({
           insert(snippet, { x: target.x - origin.x, y: target.y - origin.y })
         } else if (paste.kind === 'refs') {
           if (paste.more)
-            toast(`Adding the first ${MAX_REFS} tasks`, {
-              description: `Paste the rest separately: up to ${MAX_REFS} at a time.`,
-            })
+            toast(
+              t('Adding the first {n} tasks', '正在添加前 {n} 个任务').replace(
+                '{n}',
+                String(MAX_REFS),
+              ),
+              {
+                description: t(
+                  'Paste the rest separately: up to {n} at a time.',
+                  '其余部分请单独粘贴：每次最多 {n} 个。',
+                ).replace('{n}', String(MAX_REFS)),
+              },
+            )
           void resolveAll(paste.refs).then(({ tasks: found, failed }) => {
             if (found.length > 0) {
               addCards(found, screen)
               didOnboarding('paste_link')
             }
             if (failed.length > 0)
-              toast.error('Not added', {
+              toast.error(t('Not added', '未添加'), {
                 description: failed.map((f) => `${f.ref}: ${f.message}`).join('\n'),
                 duration: ERROR_MS,
               })
@@ -1394,8 +1433,11 @@ export function BoardCanvas({
       if (staying.length && ofSelection)
         toast(
           staying.some(inVote)
-            ? 'Elements in a vote stay until it ends'
-            : 'Locked elements stay. Unlock them to delete them.',
+            ? t('Elements in a vote stay until it ends', '投票中的元素会保留到投票结束')
+            : t(
+                'Locked elements stay. Unlock them to delete them.',
+                '锁定的元素会保留。请先解锁再删除。',
+              ),
         )
       if (!doomed.length && !doomedEdges.length) return false
       const split = cutting.current ? null : splitDeletion(doomed, doomedEdges)
@@ -1415,7 +1457,7 @@ export function BoardCanvas({
       if (!split && orphans.length === 0 && doomed.length === asked.length) return true
       return { nodes: [...plan.nodes, ...orphans], edges: plan.edges }
     },
-    [setNodes, getNodes, getEdges],
+    [setNodes, getNodes, getEdges, t],
   )
 
   const surface = (
@@ -1556,16 +1598,16 @@ export function BoardCanvas({
               <ControlButton
                 className="react-flow__controls-fitview"
                 onClick={() => fit(FIT_BOARD)}
-                title="Fit view"
-                aria-label="Fit view"
+                title={t('Fit view', '适应画布')}
+                aria-label={t('Fit view', '适应画布')}
               >
                 <Maximize style={{ fill: 'none' }} />
               </ControlButton>
               {canGoBack && (
                 <ControlButton
                   onClick={goBack}
-                  title="Back to where you were (B)"
-                  aria-label="Back to where you were"
+                  title={t('Back to where you were (B)', '回到之前的位置 (B)')}
+                  aria-label={t('Back to where you were', '回到之前的位置')}
                 >
                   <ArrowLeft />
                 </ControlButton>
@@ -1573,8 +1615,12 @@ export function BoardCanvas({
               <ControlButton
                 className="max-sm:hidden"
                 onClick={toggleMinimap}
-                title={minimapShown ? 'Hide minimap' : 'Show minimap'}
-                aria-label={minimapShown ? 'Hide minimap' : 'Show minimap'}
+                title={
+                  minimapShown ? t('Hide minimap', '隐藏小地图') : t('Show minimap', '显示小地图')
+                }
+                aria-label={
+                  minimapShown ? t('Hide minimap', '隐藏小地图') : t('Show minimap', '显示小地图')
+                }
                 aria-pressed={minimapShown}
               >
                 {/* xyflow fills control icons; a closed outline must stay an outline. */}
@@ -1804,6 +1850,7 @@ export function BoardCanvas({
 }
 
 export default function Canvas({ boardId }: { boardId: string }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const board = useQuery({
     queryKey: ['board', boardId],
@@ -1827,8 +1874,11 @@ export default function Canvas({ boardId }: { boardId: string }) {
   useEffect(() => {
     // The id keeps it to one toast when the effect runs twice.
     if (lost)
-      toast('You no longer have access to this board.', { id: 'board-lost', duration: ERROR_MS })
-  }, [lost])
+      toast(t('You no longer have access to this board.', '你已无权访问此画板。'), {
+        id: 'board-lost',
+        duration: ERROR_MS,
+      })
+  }, [lost, t])
 
   if (board.isPending) return <Skeleton className="absolute inset-0" />
   if (board.isError) {
@@ -1843,7 +1893,9 @@ export default function Canvas({ boardId }: { boardId: string }) {
     <ReactFlowProvider>
       {accessChanged && viewer && (
         <Alert ref={topOverlay} className="absolute top-4 left-1/2 z-10 w-96 -translate-x-1/2">
-          <AlertDescription>You can only view this board now.</AlertDescription>
+          <AlertDescription>
+            {t('You can only view this board now.', '你现在只能查看此画板。')}
+          </AlertDescription>
         </Alert>
       )}
       <BoardCanvas

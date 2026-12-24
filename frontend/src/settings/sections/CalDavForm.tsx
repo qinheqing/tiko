@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { useT } from '@/lib/i18n'
 import { toastError } from '@/lib/toast'
 
 const CALDAV_GUIDE = 'https://docs.tiko.run/caldav/'
@@ -23,10 +24,24 @@ function normalized(address: string) {
   return text.includes('://') ? text : `https://${text}`
 }
 
-const HINT = {
-  none: 'Not connected. CalDAV cards show only their list until you connect.',
-  set: 'Your password is stored. Leave it blank to keep it, unless you change the address or user name.',
-  unreadable: 'Your stored account no longer works here: the secret key changed. Enter it again.',
+function hint(t: (en: string, zh: string) => string, state: CalDavAccount['state']) {
+  switch (state) {
+    case 'none':
+      return t(
+        'Not connected. CalDAV cards show only their list until you connect.',
+        '尚未连接。连接前，CalDAV 卡片只显示所属列表。',
+      )
+    case 'set':
+      return t(
+        'Your password is stored. Leave it blank to keep it, unless you change the address or user name.',
+        '密码已保存。留空即可沿用，除非你更改了地址或用户名。',
+      )
+    default:
+      return t(
+        'Your stored account no longer works here: the secret key changed. Enter it again.',
+        '已保存的账户在此已失效：密钥已更改。请重新输入。',
+      )
+  }
 }
 
 // Cards and the card tool read through the person's account, so open boards read again.
@@ -40,6 +55,7 @@ function useAccountChanged() {
 }
 
 function ListSwitches() {
+  const t = useT()
   const queryClient = useQueryClient()
   const lists = useQuery({ queryKey: ['caldav', 'lists'], queryFn: getCalDavLists })
   const hide = useMutation({
@@ -47,7 +63,10 @@ function ListSwitches() {
     onSuccess: (next) => queryClient.setQueryData(['caldav', 'lists'], next),
     onError: toastError,
   })
-  if (lists.isPending) return <p className="text-muted-foreground text-[13px]">Loading lists…</p>
+  if (lists.isPending)
+    return (
+      <p className="text-muted-foreground text-[13px]">{t('Loading lists…', '正在加载列表……')}</p>
+    )
   if (lists.isError) return <p className="text-destructive text-[13px]">{lists.error.message}</p>
   const toggle = (list: TaskList, shown: boolean) => {
     const hidden = lists.data.filter((l) => (l.id === list.id ? !shown : !l.shown)).map((l) => l.id)
@@ -56,7 +75,10 @@ function ListSwitches() {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-muted-foreground text-[13px]">
-        Task lists in the card tool. Lists switched off stay hidden.
+        {t(
+          'Task lists in the card tool. Lists switched off stay hidden.',
+          '卡片工具中的任务列表。关闭的列表保持隐藏。',
+        )}
       </p>
       <ul className="flex flex-col gap-1.5">
         {lists.data.map((list) => (
@@ -85,6 +107,7 @@ function ListSwitches() {
 }
 
 function AccountForm({ account }: { account: CalDavAccount }) {
+  const t = useT()
   const [address, setAddress] = useState(account.address ?? '')
   const [username, setUsername] = useState(account.username ?? '')
   const [password, setPassword] = useState('')
@@ -99,7 +122,9 @@ function AccountForm({ account }: { account: CalDavAccount }) {
     onSuccess: (next) => {
       setPassword('')
       changed()
-      toast.success(`Connected as ${next.display_name}`)
+      toast.success(
+        t('Connected as {name}', '已连接，身份：{name}').replace('{name}', next.display_name),
+      )
     },
   })
   const remove = useMutation({
@@ -107,7 +132,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
     onSuccess: () => {
       setPassword('')
       changed()
-      toast.success('CalDAV account removed')
+      toast.success(t('CalDAV account removed', 'CalDAV 账户已移除'))
     },
     onError: toastError,
   })
@@ -124,19 +149,21 @@ function AccountForm({ account }: { account: CalDavAccount }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-muted-foreground text-[13px]">
-        Tasks from Nextcloud, Radicale or another CalDAV server, including the ones you add in
-        Thunderbird or Apple Reminders. tiko only reads them.{' '}
+        {t(
+          'Tasks from Nextcloud, Radicale or another CalDAV server, including the ones you add in Thunderbird or Apple Reminders. tiko only reads them.',
+          '来自 Nextcloud、Radicale 或其他 CalDAV 服务器的任务，包括你在 Thunderbird 或 Apple 提醒事项中添加的。tiko 只读取它们。',
+        )}{' '}
         <a
           href={CALDAV_GUIDE}
           target="_blank"
           rel="noreferrer"
           className="text-primary underline-offset-2 hover:underline"
         >
-          How to connect
+          {t('How to connect', '如何连接')}
         </a>
       </p>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="caldav-address">Server address</Label>
+        <Label htmlFor="caldav-address">{t('Server address', '服务器地址')}</Label>
         <Input
           id="caldav-address"
           value={address}
@@ -147,7 +174,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="caldav-username">User name</Label>
+        <Label htmlFor="caldav-username">{t('User name', '用户名')}</Label>
         <Input
           id="caldav-username"
           value={username}
@@ -157,7 +184,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="caldav-password">App password</Label>
+        <Label htmlFor="caldav-password">{t('App password', '应用专用密码')}</Label>
         <Input
           id="caldav-password"
           type="password"
@@ -166,7 +193,11 @@ function AccountForm({ account }: { account: CalDavAccount }) {
           autoComplete="off"
         />
         <p className="text-muted-foreground text-[13px]">
-          {HINT[account.state]} tiko stores it encrypted and never shows it again.
+          {hint(t, account.state)}{' '}
+          {t(
+            'tiko stores it encrypted and never shows it again.',
+            'tiko 会加密存储，之后不再显示。',
+          )}
         </p>
       </div>
       {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
@@ -176,7 +207,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
           size="sm"
           disabled={save.isPending || !address.trim() || !username.trim() || needsPassword}
         >
-          {save.isPending ? 'Connecting…' : 'Connect'}
+          {save.isPending ? t('Connecting…', '正在连接……') : t('Connect', '连接')}
         </Button>
         {account.state !== 'none' && (
           <Button
@@ -186,7 +217,7 @@ function AccountForm({ account }: { account: CalDavAccount }) {
             disabled={remove.isPending}
             onClick={() => remove.mutate()}
           >
-            Remove account
+            {t('Remove account', '移除账户')}
           </Button>
         )}
       </div>
@@ -196,8 +227,9 @@ function AccountForm({ account }: { account: CalDavAccount }) {
 }
 
 export function CalDavForm() {
+  const t = useT()
   const account = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
-  if (account.isPending) return <p className="text-muted-foreground">Loading…</p>
+  if (account.isPending) return <p className="text-muted-foreground">{t('Loading…', '加载中……')}</p>
   if (account.isError)
     return <p className="text-destructive text-[13px]">{account.error.message}</p>
   // Keyed by the stored account, so the fields follow a removal or a new connection.

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ExpandedContext } from '@/modules/expanded'
 import { ModuleHostContext } from '@/modules/host-context'
 import { findModule, parseContent } from '@/modules/registry'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { usePlanning } from '@/planning/context'
 
@@ -28,6 +29,7 @@ const typing = (target: EventTarget | null) =>
 /** A module over the dimmed board at full size; it edits the same block the board shows. */
 export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
   const host = useContext(ModuleHostContext)
+  const t = useT()
   const planning = usePlanning()
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const [box, setBox] = useState<Box>({ width: 0, height: 0 })
@@ -84,8 +86,8 @@ export function ModuleExpanded({ node, readOnly, onChange, onClose }: Props) {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Collapse"
-            title="Collapse (Esc)"
+            aria-label={t('Collapse', '收起')}
+            title={`${t('Collapse', '收起')} (Esc)`}
             className="ml-auto"
             onClick={onClose}
           >

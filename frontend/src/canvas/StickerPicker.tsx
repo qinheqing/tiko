@@ -42,25 +42,32 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useReducedMotion } from '@/lib/motion'
 import { SHORTCUTS, withShortcut } from '@/lib/shortcuts'
 import { ERROR_MS } from '@/lib/toast'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 // How long the pointer rests on a sticker before it plays.
 const REST_MS = 200
 const RECENT = 'Recent'
 const WORKSPACE = 'Workspace'
+const RECENT_ZH = '最近'
+const WORKSPACE_ZH = '工作区'
 // The sections of the built-in set, in the order the panel shows them.
-const SECTIONS: { name: string; Icon: LucideIcon }[] = [
-  { name: 'Smileys and emotions', Icon: Smile },
-  { name: 'People', Icon: Hand },
-  { name: 'Animals and nature', Icon: PawPrint },
-  { name: 'Food and drink', Icon: Pizza },
-  { name: 'Activities and events', Icon: PartyPopper },
-  { name: 'Travel and places', Icon: Plane },
-  { name: 'Objects', Icon: Lightbulb },
-  { name: 'Symbols', Icon: Heart },
-  { name: 'Flags', Icon: Flag },
+const SECTIONS: { name: string; zh: string; Icon: LucideIcon }[] = [
+  { name: 'Smileys and emotions', zh: '表情与情绪', Icon: Smile },
+  { name: 'People', zh: '人物', Icon: Hand },
+  { name: 'Animals and nature', zh: '动物与自然', Icon: PawPrint },
+  { name: 'Food and drink', zh: '食物与饮品', Icon: Pizza },
+  { name: 'Activities and events', zh: '活动与事件', Icon: PartyPopper },
+  { name: 'Travel and places', zh: '旅行与地点', Icon: Plane },
+  { name: 'Objects', zh: '物品', Icon: Lightbulb },
+  { name: 'Symbols', zh: '符号', Icon: Heart },
+  { name: 'Flags', zh: '旗帜', Icon: Flag },
 ]
-const TABS = [{ name: RECENT, Icon: Clock }, { name: WORKSPACE, Icon: Users }, ...SECTIONS]
+const TABS: { name: string; zh: string; Icon: LucideIcon }[] = [
+  { name: RECENT, zh: RECENT_ZH, Icon: Clock },
+  { name: WORKSPACE, zh: WORKSPACE_ZH, Icon: Users },
+  ...SECTIONS,
+]
 
 function Cell({
   src,
@@ -81,6 +88,7 @@ function Cell({
   onDropped: (choice: StickerChoice) => void
   onRemove?: () => void
 }) {
+  const t = useT()
   // One sticker plays at a time, the one the pointer rests on: the panel stays light however
   // many it shows, and a pointer passing over it loads nothing.
   const [live, setLive] = useState(false)
@@ -129,8 +137,11 @@ function Cell({
       {onRemove && (
         <button
           type="button"
-          title="Remove from the workspace's stickers"
-          aria-label={`Remove ${name} from the workspace's stickers`}
+          title={t("Remove from the workspace's stickers", '从工作区贴纸中移除')}
+          aria-label={t(
+            "Remove {n} from the workspace's stickers",
+            '从工作区贴纸中移除 {n}',
+          ).replace('{n}', name)}
           onClick={onRemove}
           className="bg-card absolute -top-1 -right-1 hidden rounded-full border p-0.5 shadow-sm group-focus-within:block group-hover:block"
         >
@@ -156,6 +167,7 @@ export function StickerPicker({
   onOpenChange: (open: boolean) => void
   onPick: (choice: StickerChoice) => void
 }) {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [recent, setRecent] = useState(readRecentStickers)
   const [tab, setTab] = useState(() => (recent.length ? RECENT : SECTIONS[0].name))
@@ -172,7 +184,7 @@ export function StickerPicker({
     mutationFn: removeFromPack,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PACK_KEY }),
     onError: (error) =>
-      toast.error('Not removed', { description: error.message, duration: ERROR_MS }),
+      toast.error(t('Not removed', '未能移除'), { description: error.message, duration: ERROR_MS }),
   })
 
   const remember = (choice: StickerChoice) => {
@@ -244,8 +256,8 @@ export function StickerPicker({
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2" />
           <Input
             className="pl-8"
-            placeholder="Search stickers"
-            aria-label="Search stickers"
+            placeholder={t('Search stickers', '搜索贴纸')}
+            aria-label={t('Search stickers', '搜索贴纸')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             autoFocus
@@ -253,13 +265,13 @@ export function StickerPicker({
         </div>
         {!text && (
           <div role="tablist" className="flex justify-between border-b px-2 py-1">
-            {TABS.map(({ name, Icon }) => (
+            {TABS.map(({ name, zh, Icon }) => (
               <button
                 key={name}
                 type="button"
                 role="tab"
-                title={name}
-                aria-label={name}
+                title={t(name, zh)}
+                aria-label={t(name, zh)}
                 aria-selected={tab === name}
                 onClick={() => setTab(name)}
                 className={cn(
@@ -277,27 +289,37 @@ export function StickerPicker({
         {/* A fixed height: the panel keeps its size whatever a section holds. */}
         <div className="h-80 overflow-y-auto p-2">
           {catalog.isError ? (
-            <Note>Stickers did not load. Close the panel and open it again.</Note>
+            <Note>
+              {t(
+                'Stickers did not load. Close the panel and open it again.',
+                '贴纸未能加载。请关闭面板后重新打开。',
+              )}
+            </Note>
           ) : showPack && pack.isPending ? (
-            <Note>Loading the workspace's stickers…</Note>
+            <Note>{t("Loading the workspace's stickers…", '正在加载工作区贴纸……')}</Note>
           ) : showPack && pack.isError ? (
             <Note>
-              The workspace's stickers did not load.{' '}
+              {t("The workspace's stickers did not load. ", '工作区贴纸未能加载。')}{' '}
               <button
                 type="button"
                 className="text-primary underline-offset-2 hover:underline"
                 onClick={() => void pack.refetch()}
               >
-                Try again
+                {t('Try again', '重试')}
               </button>
             </Note>
           ) : showPack && packed.length === 0 ? (
             <Note>
-              Select a picture on the board and pick <b>Save to stickers</b>. Everyone in the
-              workspace finds it here.
+              {t('Select a picture on the board and pick ', '选中画板上的图片，然后选择 ')}
+              <b>{t('Save to stickers', '保存为贴纸')}</b>
+              {t('. Everyone in the workspace finds it here.', '，工作区所有人都能在这里找到它。')}
             </Note>
           ) : !showPack && !builtIn.length && catalog.isSuccess ? (
-            <Note>{text ? 'No stickers match.' : 'Stickers you add show here.'}</Note>
+            <Note>
+              {text
+                ? t('No stickers match.', '没有匹配的贴纸。')
+                : t('Stickers you add show here.', '你添加的贴纸会显示在这里。')}
+            </Note>
           ) : (
             <div className="grid grid-cols-6 content-start gap-1">
               {showPack && packed.map(packCell)}

@@ -16,6 +16,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { parsePeople, type TableRow } from '@/lib/peopleTable'
+import { useT } from '@/lib/i18n'
 import { toastError } from '@/lib/toast'
 
 const SHOWN = 8
@@ -23,15 +24,17 @@ const SHOWN = 8
 type Draft = { people: TableRow[]; archive_missing: boolean }
 
 function Names({ title, names }: { title: string; names: string[] }) {
+  const t = useT()
   if (!names.length) return null
   const more = names.length - SHOWN
   return (
     <p className="text-[13px]">
       <span className="font-medium">
-        {title} {names.length}:
+        {title} {names.length}
+        {t(':', '：')}
       </span>{' '}
       {names.slice(0, SHOWN).join(', ')}
-      {more > 0 ? ` and ${more} more` : ''}
+      {more > 0 ? ` ${t('and {n} more', '以及另外 {n} 人').replace('{n}', String(more))}` : ''}
     </p>
   )
 }
@@ -39,6 +42,7 @@ function Names({ title, names }: { title: string; names: string[] }) {
 /** Import…: a CSV file or a pasted table, a preview, then the same change. Archiving people who
  * are not in the table is an admin's: the list is the whole workspace's. */
 export function ImportPeople({ admin }: { admin: boolean }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -58,7 +62,12 @@ export function ImportPeople({ admin }: { admin: boolean }) {
     onSuccess: (done) => {
       void queryClient.invalidateQueries({ queryKey: ['planning'] })
       const { added, changed, archived } = done.counts
-      toast(`Imported: ${added} added, ${changed} changed, ${archived} archived`)
+      toast(
+        t('Imported: {a} added, {c} changed, {r} archived', '已导入：新增 {a}，变更 {c}，归档 {r}')
+          .replace('{a}', String(added))
+          .replace('{c}', String(changed))
+          .replace('{r}', String(archived)),
+      )
       setOpen(false)
       setText('')
       setChecked(null)
@@ -80,21 +89,22 @@ export function ImportPeople({ admin }: { admin: boolean }) {
     <>
       <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
         <Upload className="size-4" />
-        Import…
+        {t('Import…', '导入……')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Import people</DialogTitle>
+            <DialogTitle>{t('Import people', '导入成员')}</DialogTitle>
             <DialogDescription>
-              One row per person: the name, then teams separated by ";". A first row with the
-              headings name and teams is optional. People with the same name get the table's teams;
-              new names are added.
+              {t(
+                'One row per person: the name, then teams separated by ";". A first row with the headings name and teams is optional. People with the same name get the table\'s teams; new names are added.',
+                '每人一行：先写姓名，再用“;”分隔团队。可在首行写上 name 和 teams 表头，也可省略。同名的人会更新为表中的团队，新的名字会被添加。',
+              )}
             </DialogDescription>
           </DialogHeader>
           <Textarea
-            aria-label="People table"
-            placeholder={'Ann Lee,Payments\nBob Kim,Core;Web'}
+            aria-label={t('People table', '成员表格')}
+            placeholder={t('Ann Lee,Payments\nBob Kim,Core;Web', '李明,支付\n王芳,核心;网站')}
             value={text}
             onChange={(event) => edit(event.target.value)}
             rows={7}
@@ -106,13 +116,14 @@ export function ImportPeople({ admin }: { admin: boolean }) {
                 type="file"
                 accept=".csv,.tsv,.txt,text/csv"
                 className="sr-only"
-                aria-label="CSV file"
+                aria-label={t('CSV file', 'CSV 文件')}
                 onChange={(event) => void file(event)}
               />
-              Choose a CSV file
+              {t('Choose a CSV file', '选择 CSV 文件')}
             </label>
             <span className="text-muted-foreground text-[13px]">
-              {table?.error ?? (table ? `${table.rows.length} people` : '')}
+              {table?.error ??
+                (table ? t('{n} people', '{n} 人').replace('{n}', String(table.rows.length)) : '')}
             </span>
           </div>
           {admin && (
@@ -126,20 +137,28 @@ export function ImportPeople({ admin }: { admin: boolean }) {
                 }}
               />
               <Label htmlFor="import-archive" className="font-normal">
-                Archive people added by hand who are not in the table
+                {t(
+                  'Archive people added by hand who are not in the table',
+                  '归档手动添加且不在表中的成员',
+                )}
               </Label>
             </div>
           )}
           {check.isError && <p className="text-destructive text-[13px]">{check.error.message}</p>}
           {preview && (
             <div className="bg-accent/60 flex flex-col gap-1 rounded-md border p-3">
-              {nothing && <p className="text-[13px]">Nothing would change.</p>}
-              <Names title="Added" names={preview.added} />
-              <Names title="Changed" names={preview.changed} />
-              <Names title="Archived" names={preview.archived} />
+              {nothing && (
+                <p className="text-[13px]">{t('Nothing would change.', '没有任何变更。')}</p>
+              )}
+              <Names title={t('Added', '新增')} names={preview.added} />
+              <Names title={t('Changed', '变更')} names={preview.changed} />
+              <Names title={t('Archived', '归档')} names={preview.archived} />
               {preview.counts.owned_elsewhere > 0 && (
                 <p className="text-muted-foreground text-[13px]">
-                  {preview.counts.owned_elsewhere} come from a webhook and stay as they are.
+                  {t(
+                    '{n} come from a webhook and stay as they are.',
+                    '其中 {n} 人来自 Webhook，保持不变。',
+                  ).replace('{n}', String(preview.counts.owned_elsewhere))}
                 </p>
               )}
             </div>
@@ -151,7 +170,7 @@ export function ImportPeople({ admin }: { admin: boolean }) {
                 disabled={apply.isPending || Boolean(nothing)}
                 onClick={() => apply.mutate(checked!.sent)}
               >
-                Import
+                {t('Import', '导入')}
               </Button>
             ) : (
               <Button
@@ -159,7 +178,7 @@ export function ImportPeople({ admin }: { admin: boolean }) {
                 disabled={!table?.rows.length || check.isPending}
                 onClick={() => check.mutate(draft)}
               >
-                Check
+                {t('Check', '检查')}
               </Button>
             )}
           </DialogFooter>

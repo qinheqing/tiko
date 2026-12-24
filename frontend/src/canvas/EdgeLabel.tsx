@@ -4,6 +4,7 @@ import { LABEL_MAX, LABEL_WIDTH, editedLabel, farBar, type Size } from '@/canvas
 import { LabelEditing } from '@/canvas/label-editing'
 import { FarContext, useReadOnly } from '@/canvas/readonly'
 import { fillCss, textPx } from '@/canvas/selection-props'
+import { useT } from '@/lib/i18n'
 import type { AppEdge, EdgeLabel } from '@/canvas/types'
 
 const LABEL_Z = 1_000_000
@@ -133,6 +134,7 @@ function LabelField({
   label: EdgeLabel | undefined
   onDone: (text: string) => void
 }) {
+  const t = useT()
   const [draft, setDraft] = useState(label?.text ?? '')
   const done = useRef(false)
   const latest = useRef({ draft, onDone, typed: false })
@@ -151,15 +153,15 @@ function LabelField({
     <div ref={boxRef} className="grid" style={{ ...labelLook(label), pointerEvents: 'auto' }}>
       {/* The hidden copy sizes the field to its text, wrapping at the label's width. */}
       <span aria-hidden className="invisible col-start-1 row-start-1">
-        {draft || 'Label'}{' '}
+        {draft || t('Label', '标签')}{' '}
       </span>
       <textarea
         autoFocus
         rows={1}
         value={draft}
         maxLength={LABEL_MAX}
-        placeholder="Label"
-        aria-label="Arrow label"
+        placeholder={t('Label', '标签')}
+        aria-label={t('Arrow label', '连线标签')}
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {

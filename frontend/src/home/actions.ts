@@ -9,11 +9,12 @@ import {
   type BoardSummary,
 } from '@/api/boards'
 import { keepReport } from '@/board/import-report'
+import { t } from '@/lib/i18n'
 import { goTo } from '@/lib/navigation'
 import { holdTourOn } from '@/onboarding/start'
 import { toastError } from '@/lib/toast'
 
-export const UNTITLED = 'Untitled board'
+const untitled = () => t('Untitled board', '未命名画板')
 
 // The new board is in the list before the address names it, so the app never takes it for gone.
 function addToList(queryClient: QueryClient, board: BoardSummary) {
@@ -27,7 +28,7 @@ function addToList(queryClient: QueryClient, board: BoardSummary) {
 export function useNewBoard() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => createBoard(UNTITLED),
+    mutationFn: () => createBoard(untitled()),
     onSuccess: (board) => {
       addToList(queryClient, board)
       holdTourOn(board.id)

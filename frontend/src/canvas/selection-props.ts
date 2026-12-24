@@ -6,6 +6,7 @@ import {
   type Stroke,
   type TextSize,
 } from '@/canvas/types'
+import { t } from '@/lib/i18n'
 
 export type Fill = (typeof SHAPE_COLORS)[number]
 
@@ -19,7 +20,11 @@ const FILLS: Partial<Record<string, readonly Fill[]>> = {
 const PLAIN: Partial<Record<Fill, string>> = { none: 'none', surface: 'var(--card)' }
 export const fillCss = (fill: string) => PLAIN[fill as Fill] ?? `var(--sticky-${fill})`
 export const fillLabel = (fill: Fill) =>
-  fill === 'none' ? 'no fill' : fill === 'surface' ? 'plain fill' : `${fill} fill`
+  fill === 'none'
+    ? t('no fill', '无填充')
+    : fill === 'surface'
+      ? t('plain fill', '素色填充')
+      : t('{fill} fill', '{fill}色填充').replace('{fill}', fill)
 // "No fill" is drawn as a struck-through swatch.
 export const NO_FILL =
   'linear-gradient(to top right, var(--card) 44%, var(--destructive) 44% 56%, var(--card) 56%)'
@@ -118,16 +123,21 @@ export function withStyle(node: AppNode, style: Style): AppNode {
 
 export type Kind = Exclude<NonNullable<AppNode['type']>, 'anchor'>
 
-export const KIND_NAMES: Record<Kind, [one: string, many: string]> = {
-  task_card: ['Task card', 'Task cards'],
-  frame: ['Frame', 'Frames'],
-  sticky: ['Sticky note', 'Sticky notes'],
-  shape: ['Shape', 'Shapes'],
-  text: ['Text', 'Texts'],
-  code: ['Code block', 'Code blocks'],
-  image: ['Image', 'Images'],
-  module: ['Module', 'Modules'],
-  timer: ['Reminder', 'Reminders'],
+export const KIND_NAMES: Record<Kind, [en: [string, string], zh: string]> = {
+  task_card: [['Task card', 'Task cards'], '任务卡片'],
+  frame: [['Frame', 'Frames'], '框架'],
+  sticky: [['Sticky note', 'Sticky notes'], '便签'],
+  shape: [['Shape', 'Shapes'], '形状'],
+  text: [['Text', 'Texts'], '文本'],
+  code: [['Code block', 'Code blocks'], '代码块'],
+  image: [['Image', 'Images'], '图片'],
+  module: [['Module', 'Modules'], '模块'],
+  timer: [['Reminder', 'Reminders'], '提醒'],
+}
+
+export function kindNames(kind: Kind): [one: string, many: string] {
+  const [en, zh] = KIND_NAMES[kind]
+  return [t(en[0], zh), t(en[1], zh)]
 }
 
 /** How many nodes of each type, in the order the types first appear. */
@@ -143,7 +153,9 @@ export function kindCounts(nodes: AppNode[]): { kind: Kind; count: number }[] {
 /** "Sticky note", "3 sticky notes" or, for several types, "5 objects". */
 export function selectionLabel(nodes: AppNode[]) {
   const kinds = kindCounts(nodes)
-  if (kinds.length !== 1) return `${nodes.length} objects`
-  const [one, many] = KIND_NAMES[kinds[0].kind]
-  return nodes.length === 1 ? one : `${nodes.length} ${many.toLowerCase()}`
+  if (kinds.length !== 1) return t('{n} objects', '{n} 个对象').replace('{n}', String(nodes.length))
+  const [one, many] = kindNames(kinds[0].kind)
+  return nodes.length === 1
+    ? one
+    : t(`{n} ${many.toLowerCase()}`, `{n} 个${many}`).replace('{n}', String(nodes.length))
 }

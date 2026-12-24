@@ -5,9 +5,11 @@ import { updateMe, type Me } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useT } from '@/lib/i18n'
 import { SectionHeader } from '@/settings/sections/Section'
 
 export function Profile({ me }: { me: Me }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [name, setName] = useState(me.name)
   const [username, setUsername] = useState(me.username)
@@ -20,7 +22,7 @@ export function Profile({ me }: { me: Me }) {
         signed_in: true,
         me: saved,
       }))
-      toast.success('Profile saved')
+      toast.success(t('Profile saved', '个人资料已保存'))
     },
   })
   const submit = (event: FormEvent) => {
@@ -30,9 +32,12 @@ export function Profile({ me }: { me: Me }) {
   const changed = name.trim() !== me.name || username.trim() !== me.username
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <SectionHeader title="Profile" description="How other people see you in tiko." />
+      <SectionHeader
+        title={t('Profile', '个人资料')}
+        description={t('How other people see you in tiko.', '别人在 tiko 中看到的你。')}
+      />
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="account-name">Name</Label>
+        <Label htmlFor="account-name">{t('Name', '姓名')}</Label>
         <Input
           id="account-name"
           value={name}
@@ -42,7 +47,7 @@ export function Profile({ me }: { me: Me }) {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="account-username">Username</Label>
+        <Label htmlFor="account-username">{t('Username', '用户名')}</Label>
         <Input
           id="account-username"
           value={username}
@@ -55,13 +60,16 @@ export function Profile({ me }: { me: Me }) {
           required
         />
         <p className="text-muted-foreground text-[13px]">
-          You sign in with it. Letters, digits, dot, dash and underscore.
+          {t(
+            'You sign in with it. Letters, digits, dot, dash and underscore.',
+            '用它登录。可用字母、数字、点、短横线和下划线。',
+          )}
         </p>
       </div>
       {save.isError && <p className="text-destructive text-[13px]">{save.error.message}</p>}
       <div>
         <Button type="submit" size="sm" disabled={save.isPending || !changed}>
-          Save profile
+          {t('Save profile', '保存个人资料')}
         </Button>
       </div>
     </form>

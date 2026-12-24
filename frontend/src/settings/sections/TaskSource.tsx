@@ -23,13 +23,17 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SectionHeader } from '@/settings/sections/Section'
+import { useT } from '@/lib/i18n'
 import { TypeIcons } from '@/settings/sections/TypeIcons'
 import { openSettings } from '@/settings/store'
 
 function ServerNote({ name }: { name: string }) {
+  const t = useT()
   return (
     <p className="text-muted-foreground text-[13px]">
-      Set by the server with <code className="font-mono text-[12px]">{name}</code>.
+      {t('Set by the server with', '由服务器通过')}{' '}
+      <code className="font-mono text-[12px]">{name}</code>
+      {t('.', '。')}
     </p>
   )
 }
@@ -47,12 +51,13 @@ function StartField({
   value: string
   onChange: (id: string) => void
 }) {
+  const t = useT()
   // Kept per site, so fields of a site left a moment ago are never offered for the new one.
   const fields = useQuery({ queryKey: ['jira-date-fields', site], queryFn: getJiraDateFields })
   const chosen = fields.data?.find((field) => field.id === value)
   return (
     <div className="flex flex-col gap-1.5">
-      <Label id="start-field-label">Start date field</Label>
+      <Label id="start-field-label">{t('Start date field', '开始日期字段')}</Label>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -61,7 +66,9 @@ function StartField({
             className="w-fit"
             aria-labelledby="start-field-label start-field-value"
           >
-            <span id="start-field-value">{value ? (chosen?.name ?? value) : 'Auto'}</span>
+            <span id="start-field-value">
+              {value ? (chosen?.name ?? value) : t('Auto', '自动')}
+            </span>
             <ChevronDown strokeWidth={1.75} />
           </Button>
         </DropdownMenuTrigger>
@@ -76,7 +83,7 @@ function StartField({
             value={value || AUTO}
             onValueChange={(id) => onChange(id === AUTO ? '' : id)}
           >
-            <DropdownMenuRadioItem value={AUTO}>Auto</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value={AUTO}>{t('Auto', '自动')}</DropdownMenuRadioItem>
             {fields.data?.map((field) => (
               <DropdownMenuRadioItem key={field.id} value={field.id} title={field.name}>
                 <span className="min-w-0 flex-1 truncate">{field.name}</span>
@@ -89,9 +96,16 @@ function StartField({
         </DropdownMenuContent>
       </DropdownMenu>
       <p className="text-muted-foreground text-[13px]">
-        Auto takes the first filled field named Start date or Target start, so projects that use
-        either work. Due dates always come from Due date.
-        {fields.isError && ' Connect your own token in My tracker to pick another field.'}
+        {t(
+          'Auto takes the first filled field named Start date or Target start, so projects that use either work. Due dates always come from Due date.',
+          '“自动”会取 Start date 或 Target start 中第一个已填写的字段，因此两种用法都能工作。截止日期始终取自 Due date。',
+        )}
+        {fields.isError &&
+          ' ' +
+            t(
+              'Connect your own token in My tracker to pick another field.',
+              '请在“我的跟踪器”中连接你自己的令牌，以选择其他字段。',
+            )}
       </p>
     </div>
   )
@@ -107,12 +121,13 @@ function ChildLinks({
   value: string[]
   onChange: (ids: string[]) => void
 }) {
+  const t = useT()
   const types = useQuery({ queryKey: ['jira-link-types', site], queryFn: getJiraLinkTypes })
   const names = new Map(types.data?.map((type) => [type.id, type.name]))
   const shown = value.map((id) => names.get(id) ?? id).join(', ')
   return (
     <div className="flex flex-col gap-1.5">
-      <Label id="child-links-label">Links that count as children</Label>
+      <Label id="child-links-label">{t('Links that count as children', '视为子任务的链接')}</Label>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -122,7 +137,7 @@ function ChildLinks({
             aria-labelledby="child-links-label child-links-value"
           >
             <span id="child-links-value" className="truncate">
-              {shown || 'None'}
+              {shown || t('None', '无')}
             </span>
             <ChevronDown strokeWidth={1.75} />
           </Button>
@@ -158,14 +173,23 @@ function ChildLinks({
         </DropdownMenuContent>
       </DropdownMenu>
       <p className="text-muted-foreground text-[13px]">
-        A task linked this way comes under its task when it is added to a Gantt, like a child issue.
-        {types.isError && ' Connect your own token in My tracker to pick link types.'}
+        {t(
+          'A task linked this way comes under its task when it is added to a Gantt, like a child issue.',
+          '以这种方式链接的任务添加到甘特图时会排在其所属任务之下，如同子任务。',
+        )}
+        {types.isError &&
+          ' ' +
+            t(
+              'Connect your own token in My tracker to pick link types.',
+              '请在“我的跟踪器”中连接你自己的令牌，以选择链接类型。',
+            )}
       </p>
     </div>
   )
 }
 
 function TaskSourceForm({ settings }: { settings: Settings }) {
+  const t = useT()
   const providerLocked = settings.locked.includes('provider')
   const urlLocked = settings.locked.includes('jira_base_url')
   const queryClient = useQueryClient()
@@ -195,7 +219,7 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
       void queryClient.invalidateQueries({ queryKey: ['board'] })
       void queryClient.invalidateQueries({ queryKey: ['refresh'] })
       void queryClient.invalidateQueries({ queryKey: ['tracker'] })
-      toast.success('Settings saved')
+      toast.success(t('Settings saved', '设置已保存'))
     },
   })
 
@@ -207,7 +231,7 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium">Source</legend>
+        <legend className="mb-2 font-medium">{t('Source', '来源')}</legend>
         <RadioGroup
           value={provider}
           onValueChange={(value) => setProvider(value as Settings['provider'])}
@@ -215,18 +239,22 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
         >
           <div className="flex items-center gap-2">
             <RadioGroupItem value="demo" id="provider-demo" />
-            <Label htmlFor="provider-demo">Demo tasks (DEMO-1 to DEMO-12)</Label>
+            <Label htmlFor="provider-demo">
+              {t('Demo tasks (DEMO-1 to DEMO-12)', '演示任务（DEMO-1 至 DEMO-12）')}
+            </Label>
           </div>
           <div className="flex items-center gap-2">
             <RadioGroupItem value="jira" id="provider-jira" />
-            <Label htmlFor="provider-jira">Jira Cloud, Data Center or Server</Label>
+            <Label htmlFor="provider-jira">
+              {t('Jira Cloud, Data Center or Server', 'Jira Cloud、Data Center 或 Server')}
+            </Label>
           </div>
         </RadioGroup>
         {providerLocked && <ServerNote name="TIKO_TRACKER" />}
       </fieldset>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="refresh-interval">Refresh every, seconds</Label>
+        <Label htmlFor="refresh-interval">{t('Refresh every, seconds', '刷新间隔（秒）')}</Label>
         <Input
           id="refresh-interval"
           type="number"
@@ -239,7 +267,10 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
           className="w-28"
         />
         <p className="text-muted-foreground text-[13px]">
-          30 to 300. One request to Jira per open board each time.
+          {t(
+            '30 to 300. One request to Jira per open board each time.',
+            '30 至 300。每次刷新向 Jira 发送请求，每个打开的画板一次。',
+          )}
         </p>
       </div>
 
@@ -248,12 +279,15 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
         {!settings.secret_key_configured && (
           <Alert>
             <AlertDescription>
-              Set TIKO_SECRET_KEY in .env and restart tiko so people can store their tokens.
+              {t(
+                'Set TIKO_SECRET_KEY in .env and restart tiko so people can store their tokens.',
+                '请在 .env 中设置 TIKO_SECRET_KEY 并重启 tiko，这样大家才能保存自己的令牌。',
+              )}
             </AlertDescription>
           </Alert>
         )}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="jira-url">Base URL</Label>
+          <Label htmlFor="jira-url">{t('Base URL', '基础地址')}</Label>
           <Input
             id="jira-url"
             type="url"
@@ -268,22 +302,28 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
           {urlLocked && <ServerNote name="JIRA_BASE_URL" />}
           {settings.jira.kind && baseUrl.trim() === settings.jira.base_url && (
             <p className="text-muted-foreground text-[13px]">
-              {settings.jira.kind === 'cloud' ? 'Jira Cloud' : 'Jira Data Center or Server'}, as the
-              site reports.
+              {settings.jira.kind === 'cloud'
+                ? t('Jira Cloud, as the site reports.', 'Jira Cloud（站点自报）')
+                : t(
+                    'Jira Data Center or Server, as the site reports.',
+                    'Jira Data Center 或 Server（站点自报）',
+                  )}
             </p>
           )}
         </div>
         <p className="text-muted-foreground text-[13px]">
-          Each person connects their own token in{' '}
+          {t('Each person connects their own token in', '每个人在')}{' '}
           <button
             type="button"
             className="text-primary hover:underline"
             onClick={() => openSettings('tracker')}
           >
-            My tracker
+            {t('My tracker', '我的跟踪器')}
           </button>
-          , so cards show what their own Jira access allows. Moving to another URL asks everyone to
-          enter their token again.
+          {t(
+            ', so cards show what their own Jira access allows. Moving to another URL asks everyone to enter their token again.',
+            '中连接自己的令牌，因此卡片只显示其 Jira 权限允许查看的内容。更换地址后，所有人都需要重新输入令牌。',
+          )}
         </p>
         {sameSite && (
           <StartField
@@ -308,7 +348,7 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
       )}
       <div>
         <Button type="submit" size="sm" disabled={save.isPending}>
-          Save settings
+          {t('Save settings', '保存设置')}
         </Button>
       </div>
     </form>
@@ -316,14 +356,18 @@ function TaskSourceForm({ settings }: { settings: Settings }) {
 }
 
 export function TaskSource() {
+  const t = useT()
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings })
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader
-        title="Task source"
-        description="Where cards get their task data, for everyone on this tiko."
+        title={t('Task source', '任务来源')}
+        description={t(
+          'Where cards get their task data, for everyone on this tiko.',
+          '卡片从哪里获取任务数据，对此 tiko 的所有人生效。',
+        )}
       />
-      {settings.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {settings.isPending && <p className="text-muted-foreground">{t('Loading…', '加载中……')}</p>}
       {settings.isError && (
         <Alert variant="destructive">
           <AlertDescription>{settings.error.message}</AlertDescription>

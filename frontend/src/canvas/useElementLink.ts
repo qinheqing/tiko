@@ -2,6 +2,7 @@ import { useStore, useStoreApi } from '@xyflow/react'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import type { AppNode } from '@/canvas/types'
+import { t } from '@/lib/i18n'
 import { boardHref, clearElement, useAddressElement } from '@/lib/navigation'
 
 // The element may be newer than the saved board: the live one gets this long to bring it.
@@ -12,10 +13,15 @@ export async function copyElementLink(board: string, element: string) {
   const link = new URL(boardHref(board, element), window.location.origin).href
   try {
     await navigator.clipboard.writeText(link)
-    toast.success('Link copied', { description: 'It opens the board at this element.' })
+    toast.success(t('Link copied', '链接已复制'), {
+      description: t('It opens the board at this element.', '打开后会定位到画板中的这个元素。'),
+    })
   } catch {
     // tiko opened by an IP address over HTTP has no clipboard.
-    toast.error('Could not copy. Copy the link by hand:', { description: link, duration: 20_000 })
+    toast.error(t('Could not copy. Copy the link by hand:', '无法复制，请手动复制链接：'), {
+      description: link,
+      duration: 20_000,
+    })
   }
 }
 
@@ -55,8 +61,14 @@ export function useElementLink(
       if (latest.current.exists(target)) return latest.current.move(target)
       toast(
         synced
-          ? 'The element this link points at is not on the board any more'
-          : 'The element this link points at is not in the last saved version of the board',
+          ? t(
+              'The element this link points at is not on the board any more',
+              '链接指向的元素已不在画板上',
+            )
+          : t(
+              'The element this link points at is not in the last saved version of the board',
+              '链接指向的元素不在画板最后保存的版本中',
+            ),
       )
       clearElement()
     }, WAIT_MS)

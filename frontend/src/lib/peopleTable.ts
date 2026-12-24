@@ -3,6 +3,8 @@
 export type TableRow = { name: string; teams: string[] }
 export type Table = { rows: TableRow[]; error?: string }
 
+import { t } from '@/lib/i18n'
+
 const DELIMITERS = ['\t', ';', ','] as const
 
 /** Splits CSV text into records, with quoted fields that may hold delimiters and line breaks;
@@ -63,13 +65,17 @@ export function parsePeople(text: string): Table {
         (a, b) => first.indexOf(a) - first.indexOf(b),
       )[0] ?? ',')
   const found = records(clean, delimiter)
-  if (!found) return { rows: [], error: 'A quote is never closed.' }
+  if (!found) return { rows: [], error: t('A quote is never closed.', '有引号未闭合。') }
   const [head] = found
-  if (!head) return { rows: [], error: 'The table is empty.' }
+  if (!head) return { rows: [], error: t('The table is empty.', '表格为空。') }
   const columns = head.map((cell) => cell.trim().toLowerCase())
   const headed = columns.includes('name') || columns.includes('teams')
   const name = headed ? columns.indexOf('name') : 0
-  if (name < 0) return { rows: [], error: 'The first row needs a column named "name".' }
+  if (name < 0)
+    return {
+      rows: [],
+      error: t('The first row needs a column named "name".', '第一行需要名为“name”的列。'),
+    }
   const teams = columns.indexOf('teams')
   // Teams are split by `;`, or by `,` when `;` already splits the columns.
   const between = delimiter === ';' ? ',' : ';'

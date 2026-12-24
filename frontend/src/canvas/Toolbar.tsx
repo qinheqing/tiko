@@ -35,6 +35,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { t, useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { ModulePicker } from '@/modules/ModulePicker'
 import { MODULES } from '@/modules/registry'
@@ -59,11 +60,11 @@ const TOOLS: { tool: Exclude<Tool, 'shape'>; Icon: LucideIcon }[] = [
 
 // Tools that place an element; the palette offers them as "Add …".
 const PLACE_COMMANDS = [
-  { tool: 'sticky', title: 'Add sticky note', Icon: StickyNote },
-  { tool: 'text', title: 'Add text', Icon: Type },
-  { tool: 'code', title: 'Add code', Icon: Code },
-  { tool: 'frame', title: 'Add frame', Icon: Frame },
-  { tool: 'timer', title: 'Add reminder', Icon: AlarmClock },
+  { tool: 'sticky', title: ['Add sticky note', '添加便签'], Icon: StickyNote },
+  { tool: 'text', title: ['Add text', '添加文本'], Icon: Type },
+  { tool: 'code', title: ['Add code', '添加代码'], Icon: Code },
+  { tool: 'frame', title: ['Add frame', '添加框架'], Icon: Frame },
+  { tool: 'timer', title: ['Add reminder', '添加提醒'], Icon: AlarmClock },
 ] as const
 
 // Input with a JQL operator that is not just keys and links is a query; a lone typo stays a key.
@@ -84,10 +85,27 @@ const LINEAR_VIEW = /^https?:\/\/linear\.app\/[\w-]+\/view\/\S+$/i
 
 function matchCount(total: number | null, estimated: boolean, more: boolean) {
   if (total === null) {
-    return more ? `More than ${COUNTED} tasks match, the first ${MAX_REFS} are added.` : ''
+    return more
+      ? t(
+          'More than {n} tasks match, the first {m} are added.',
+          '匹配的任务超过 {n} 个，将添加前 {m} 个。',
+        )
+          .replace('{n}', String(COUNTED))
+          .replace('{m}', String(MAX_REFS))
+      : ''
   }
-  const tasks = `${estimated ? 'About ' : ''}${total} ${total === 1 ? 'task matches' : 'tasks match'}`
-  return `${tasks}${total > MAX_REFS ? `, the first ${MAX_REFS} are added` : ''}.`
+  const tasks = estimated
+    ? t('About {n} tasks match', '约 {n} 个任务匹配').replace('{n}', String(total))
+    : total === 1
+      ? t('1 task matches', '1 个任务匹配')
+      : t('{n} tasks match', '{n} 个任务匹配').replace('{n}', String(total))
+  return (
+    tasks +
+    (total > MAX_REFS
+      ? t(', the first {m} are added', '，将添加前 {m} 个').replace('{m}', String(MAX_REFS))
+      : '') +
+    t('.', '。')
+  )
 }
 
 function isQuery(input: string, source?: string) {
@@ -122,6 +140,7 @@ export function AddCardForm({
   /** Suggestions open under the field, for a form that opens downwards. */
   listBelow?: boolean
 }) {
+  const t = useT()
   const [input, setInput] = useState('')
   const [recent, setRecent] = useState(() => readRecentInputs(source))
   const resolve = useMutation({
@@ -152,23 +171,45 @@ export function AddCardForm({
   const found = resolve.data?.total
   const added = resolve.data?.tasks.length ?? 0
   const errors = tooMany
-    ? [`Up to ${MAX_REFS} cards at a time.`]
+    ? [
+        t('Up to {n} cards at a time.', '一次最多添加 {n} 张卡片。').replace(
+          '{n}',
+          String(MAX_REFS),
+        ),
+      ]
     : resolve.isError
       ? [errorMessage(resolve.error)]
       : found === 0
-        ? ['No tasks match this query.']
+        ? [t('No tasks match this query.', '没有任务匹配此查询。')]
         : resolve.data?.more && found == null
-          ? [`Added ${added}; more match. Narrow the query to add the rest.`]
+          ? [
+              t(
+                'Added {n}; more match. Narrow the query to add the rest.',
+                '已添加 {n} 个，还有更多匹配结果。请缩小查询范围以添加其余任务。',
+              ).replace('{n}', String(added)),
+            ]
           : found != null && found > added
             ? [
-                `Added ${added} of ${resolve.data?.estimated ? 'about ' : ''}${found}. Narrow the query to add the rest.`,
+                resolve.data?.estimated
+                  ? t(
+                      'Added {a} of about {b}. Narrow the query to add the rest.',
+                      '已添加 {a} 个，共约 {b} 个。请缩小查询范围以添加其余任务。',
+                    )
+                      .replace('{a}', String(added))
+                      .replace('{b}', String(found))
+                  : t(
+                      'Added {a} of {b}. Narrow the query to add the rest.',
+                      '已添加 {a} 个，共 {b} 个。请缩小查询范围以添加其余任务。',
+                    )
+                      .replace('{a}', String(added))
+                      .replace('{b}', String(found)),
               ]
             : (resolve.data?.failed.map((f) => `${f.ref}: ${f.message}`) ?? [])
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
       <label htmlFor="card-ref" className="sr-only">
-        Issue keys, links or JQL
+        {t('Issue keys, links or JQL', '任务键、链接或 JQL')}
       </label>
       <JqlInput
         id="card-ref"
@@ -202,17 +243,20 @@ export function AddCardForm({
         >
           {!jql ? (
             hasRange(input) ? (
-              `${keys} ${keys === 1 ? 'card' : 'cards'} from the range.`
+              t('{n} {cards} from the range.', '范围内的 {n} {cards2}。')
+                .replace('{n}', String(keys))
+                .replace('{cards}', keys === 1 ? 'card' : 'cards')
+                .replace('{cards2}', t('cards', '张卡片'))
             ) : (
               <>
-                Keys, links or a query.{' '}
+                {t('Keys, links or a query. ', '任务键、链接或查询。')}{' '}
                 <a
                   href={WHAT_YOU_CAN_ADD}
                   target="_blank"
                   rel="noreferrer"
                   className="text-primary underline-offset-2 hover:underline"
                 >
-                  What you can add
+                  {t('What you can add', '可添加的内容')}
                 </a>
               </>
             )
@@ -220,9 +264,9 @@ export function AddCardForm({
             errorMessage(count.error)
           ) : count.data !== undefined ? (
             matchCount(count.data.total, count.data.estimated, count.data.more) ||
-            `Query, up to ${MAX_REFS} tasks.`
+            t('Query, up to {n} tasks.', '查询，最多 {n} 个任务。').replace('{n}', String(MAX_REFS))
           ) : (
-            `${source === 'linear' ? 'Query' : 'JQL query'}, up to ${MAX_REFS} tasks.`
+            `${source === 'linear' ? t('Query', '查询') : t('JQL query', 'JQL 查询')}${t(', up to {n} tasks.', '，最多 {n} 个任务。').replace('{n}', String(MAX_REFS))}`
           )}
         </p>
       )}
@@ -242,11 +286,12 @@ export function CardSources({
   onDone: () => void
   listBelow?: boolean
 }) {
+  const t = useT()
   const caldav = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
   const tracker = useQuery({ queryKey: ['tracker'], queryFn: getTracker })
   const [tab, setTab] = useState<CardTab>('keys')
   const tabs: [CardTab, string][] = [
-    ['keys', 'Keys and queries'],
+    ['keys', t('Keys and queries', '任务键与查询')],
     ...(tracker.data?.tokens.linear === 'set' ? [['linear', 'Linear'] as [CardTab, string]] : []),
     ...(caldav.data?.state === 'set' ? [['caldav', 'CalDAV'] as [CardTab, string]] : []),
   ]
@@ -258,7 +303,7 @@ export function CardSources({
       size="sm"
       value={tab}
       onValueChange={(value) => value && setTab(value as CardTab)}
-      aria-label="Add cards from"
+      aria-label={t('Add cards from', '添加卡片来源')}
     >
       {tabs.map(([value, label]) => (
         <ToggleGroupItem key={value} value={value} className="px-3 text-[13px]">
@@ -329,6 +374,7 @@ export function Toolbar({
   onImages,
   onSticker,
 }: Props) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const { input: imagePicker, open: pickImages } = useImagePicker(onImages)
   const [shapesOpen, setShapesOpen] = useState(false)
@@ -352,7 +398,7 @@ export function Toolbar({
   useCommands([
     ...PLACE_COMMANDS.map(({ tool: value, title, Icon }) => ({
       id: `tool:${value}`,
-      title,
+      title: t(title[0], title[1]),
       group: 'Commands' as const,
       Icon,
       shortcut: value,
@@ -360,7 +406,7 @@ export function Toolbar({
     })),
     ...SHAPES.map(({ kind, name }) => ({
       id: `shape:${kind}`,
-      title: `Add ${name.toLowerCase()}`,
+      title: t('Add {n}', '添加{n}').replace('{n}', name.toLowerCase()),
       group: 'Commands' as const,
       Icon: Shapes,
       keywords: 'shape',
@@ -368,7 +414,7 @@ export function Toolbar({
     })),
     {
       id: 'tool:image',
-      title: 'Add image',
+      title: t('Add image', '添加图片'),
       group: 'Commands',
       Icon: ImagePlus,
       shortcut: 'image',
@@ -377,7 +423,7 @@ export function Toolbar({
     },
     {
       id: 'tool:sticker',
-      title: 'Add sticker',
+      title: t('Add sticker', '添加贴纸'),
       group: 'Commands',
       Icon: Sticker,
       shortcut: 'sticker',
@@ -386,7 +432,7 @@ export function Toolbar({
     },
     {
       id: 'tool:card',
-      title: 'Add task card',
+      title: t('Add task card', '添加任务卡片'),
       group: 'Commands',
       Icon: TicketPlus,
       shortcut: 'card',
@@ -395,7 +441,7 @@ export function Toolbar({
     },
     {
       id: 'tool:module',
-      title: 'Add module',
+      title: t('Add module', '添加模块'),
       group: 'Commands',
       Icon: LayoutTemplate,
       shortcut: 'module',
@@ -403,7 +449,7 @@ export function Toolbar({
     },
     ...MODULES.map((def) => ({
       id: `module:${def.kind}`,
-      title: `Add ${def.name}`,
+      title: t('Add {n}', '添加{n}').replace('{n}', def.name),
       group: 'Commands' as const,
       Icon: def.Icon,
       keywords: 'module',

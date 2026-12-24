@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { t } from '@/lib/i18n'
 
 const apiErrorSchema = z.object({
   error: z.looseObject({ code: z.string(), message: z.string() }),
@@ -52,7 +53,13 @@ export async function fetchJson<T>(path: string, schema: z.ZodType<T>, init?: Re
           retryAfter,
           parsed.data.error,
         )
-      : new ApiError('http_error', `request failed with status ${response.status}`)
+      : new ApiError(
+          'http_error',
+          t('request failed with status {status}', '请求失败，状态码 {status}').replace(
+            '{status}',
+            String(response.status),
+          ),
+        )
   }
   return schema.parse(body)
 }

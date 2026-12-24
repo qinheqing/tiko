@@ -22,6 +22,7 @@ import { TopBar } from '@/board/TopBar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useT } from '@/lib/i18n'
 import { Home } from '@/home/Home'
 import {
   goTo,
@@ -73,6 +74,7 @@ export default function App() {
     () => true,
     () => false,
   )
+  const t = useT()
   const boardId = useAddressBoard()
   const renameOnOpen = useRenameOnOpen()
   const focusVisible = useFocusVisible()
@@ -133,7 +135,10 @@ export default function App() {
     // A board never opened here shows the no-access screen and keeps its address instead.
     if (!missing || !boardId || !opened.current.has(boardId)) return
     // The canvas says the same with this id when it finds out first.
-    toast('You no longer have access to this board.', { id: 'board-lost', duration: ERROR_MS })
+    toast(t('You no longer have access to this board.', '你已无权访问此画板。'), {
+      id: 'board-lost',
+      duration: ERROR_MS,
+    })
     goTo(null, { replace: true })
   }, [missing, boardId])
 
@@ -180,7 +185,7 @@ export default function App() {
               className="absolute top-4 left-4"
               onClick={() => setSigningIn(false)}
             >
-              Back to the board
+              {t('Back to the board', '返回画板')}
             </Button>
           </>
         ) : checking ? (

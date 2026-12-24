@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useDebounced } from '@/lib/useDebounced'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n'
 
 const SEARCH_DELAY_MS = 300
 const ALL = 'all'
@@ -48,6 +49,7 @@ export function CalDavPicker({
   onAdd: (tasks: Task[]) => void
   onDone: () => void
 }) {
+  const t = useT()
   const me = useQuery({ queryKey: ['caldav'], queryFn: getCalDav })
   const lists = useQuery({ queryKey: ['caldav', 'lists'], queryFn: getCalDavLists })
   const shown = lists.data?.filter((list) => list.shown) ?? []
@@ -66,13 +68,20 @@ export function CalDavPicker({
   })
 
   if (lists.isPending)
-    return <p className="text-muted-foreground p-1 text-[13px]">Loading lists…</p>
+    return (
+      <p className="text-muted-foreground p-1 text-[13px]">
+        {t('Loading lists…', '正在加载列表……')}
+      </p>
+    )
   if (lists.isError)
     return <p className="text-destructive p-1 text-[13px]">{errorMessage(lists.error)}</p>
   if (shown.length === 0)
     return (
       <p className="text-muted-foreground p-1 text-[13px]">
-        No task lists are switched on in Settings → My tracker.
+        {t(
+          'No task lists are switched on in Settings → My tracker.',
+          '没有在“设置 → 我的 tracker”中开启任务列表。',
+        )}
       </p>
     )
 
@@ -100,7 +109,7 @@ export function CalDavPicker({
         <div className="relative flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
           <Input
-            aria-label="Search tasks"
+            aria-label={t('Search tasks', '搜索任务')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -110,7 +119,7 @@ export function CalDavPicker({
               else if (found.length === 1 && asked === query.trim() && !tasks.isPlaceholderData)
                 add(found)
             }}
-            placeholder="Search by title"
+            placeholder={t('Search by title', '按标题搜索')}
             className="h-8 pl-7 text-[13px]"
             autoFocus
             spellCheck={false}
@@ -123,16 +132,18 @@ export function CalDavPicker({
               variant="outline"
               size="sm"
               className="h-8 max-w-36 gap-1.5 px-2 text-[13px]"
-              aria-label="Task list"
+              aria-label={t('Task list', '任务列表')}
             >
               {current && <Dot color={current.color} />}
-              <span className="truncate">{current?.name ?? 'All lists'}</span>
+              <span className="truncate">{current?.name ?? t('All lists', '全部列表')}</span>
               <ChevronDown className="size-3.5 shrink-0" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
             <DropdownMenuRadioGroup value={listId} onValueChange={setListId}>
-              <DropdownMenuRadioItem value={ALL}>All lists</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value={ALL}>
+                {t('All lists', '全部列表')}
+              </DropdownMenuRadioItem>
               <DropdownMenuSeparator />
               {shown.map((list) => (
                 <DropdownMenuRadioItem key={list.id} value={list.id}>
@@ -145,13 +156,21 @@ export function CalDavPicker({
         </DropdownMenu>
       </div>
       <div className="max-h-64 overflow-y-auto">
-        {tasks.isPending && <p className="text-muted-foreground p-1 text-[13px]">Loading tasks…</p>}
+        {tasks.isPending && (
+          <p className="text-muted-foreground p-1 text-[13px]">
+            {t('Loading tasks…', '正在加载任务……')}
+          </p>
+        )}
         {tasks.isError && (
           <p className="text-destructive p-1 text-[13px]">{errorMessage(tasks.error)}</p>
         )}
         {tasks.isSuccess && found.length === 0 && (
           <p className="text-muted-foreground p-1 text-[13px]">
-            {asked ? 'No tasks match.' : done ? 'No tasks here.' : 'No open tasks here.'}
+            {asked
+              ? t('No tasks match.', '没有匹配的任务。')
+              : done
+                ? t('No tasks here.', '这里没有任务。')
+                : t('No open tasks here.', '这里没有未完成的任务。')}
           </p>
         )}
         <ul className="flex flex-col">
@@ -177,13 +196,16 @@ export function CalDavPicker({
       </div>
       {more > 0 && (
         <p className="text-muted-foreground text-[13px]">
-          And {more} more. Type a few words of the title to find the one you need.
+          {t(
+            'And {n} more. Type a few words of the title to find the one you need.',
+            '还有 {n} 个。输入标题中的几个字即可找到需要的任务。',
+          ).replace('{n}', String(more))}
         </p>
       )}
       <div className="flex items-center gap-2">
         <Switch id="caldav-done" checked={done} onCheckedChange={setDone} />
         <Label htmlFor="caldav-done" className="font-normal">
-          Show done
+          {t('Show done', '显示已完成')}
         </Label>
         <div className="ml-auto flex gap-1">
           <Button
@@ -194,7 +216,9 @@ export function CalDavPicker({
             disabled={found.length === 0 || tasks.isPlaceholderData}
             onClick={() => add(found)}
           >
-            {found.length > 1 ? `Add these ${found.length}` : 'Add this'}
+            {found.length > 1
+              ? t('Add these {n}', '添加这 {n} 个').replace('{n}', String(found.length))
+              : t('Add this', '添加此任务')}
           </Button>
           <Button
             type="button"
@@ -202,7 +226,9 @@ export function CalDavPicker({
             disabled={ticked.size === 0}
             onClick={() => add([...ticked.values()])}
           >
-            {ticked.size > 0 ? `Add ${ticked.size}` : 'Add'}
+            {ticked.size > 0
+              ? t('Add {n}', '添加 {n} 个').replace('{n}', String(ticked.size))
+              : t('Add', '添加')}
           </Button>
         </div>
       </div>

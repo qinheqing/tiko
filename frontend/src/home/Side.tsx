@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from 'cn'
 import { samePlace, type Place } from './list'
 import { useCreateFolder, useDeleteFolder, useRenameFolder } from './organize'
+import { useT } from '@/lib/i18n'
 
 /** What a dragged card or row carries: the board's id. */
 export const BOARD_DRAG = 'application/x-tiko-board'
@@ -40,6 +41,7 @@ type Props = {
 
 /** Home's side: every board, the starred ones, the person's folders and the trash. */
 export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
+  const t = useT()
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const create = useCreateFolder()
@@ -61,7 +63,7 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
       variant="ghost"
       size="icon"
       className={cn('size-6 shrink-0', className)}
-      aria-label="New folder"
+      aria-label={t('New folder', '新建文件夹')}
       onClick={() => setAdding(true)}
     >
       <Plus strokeWidth={1.75} />
@@ -70,13 +72,20 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
 
   return (
     <nav
-      aria-label="Places"
+      aria-label={t('Places', '位置')}
       className="-mx-4 flex shrink-0 items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:sticky md:top-32 md:mx-0 md:w-[200px] md:flex-col md:items-stretch md:self-start md:overflow-visible md:px-0"
     >
-      {entry('all', 'All boards', <LayoutDashboard strokeWidth={1.75} />, counts.all)}
-      {entry('starred', 'Starred', <Star strokeWidth={1.75} />, counts.starred)}
+      {entry(
+        'all',
+        t('All boards', '全部画板'),
+        <LayoutDashboard strokeWidth={1.75} />,
+        counts.all,
+      )}
+      {entry('starred', t('Starred', '已加星标'), <Star strokeWidth={1.75} />, counts.starred)}
       <div className="hidden items-center justify-between pt-4 pb-1 pl-2 md:flex">
-        <span className="text-muted-foreground text-[12px] font-medium">Folders</span>
+        <span className="text-muted-foreground text-[12px] font-medium">
+          {t('Folders', '文件夹')}
+        </span>
         {plus('')}
       </div>
       {folders.map((folder) =>
@@ -84,7 +93,7 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
           <FolderField
             key={folder.id}
             initial={folder.name}
-            label="Folder name"
+            label={t('Folder name', '文件夹名称')}
             onSave={(name) => name !== folder.name && rename.mutate({ id: folder.id, name })}
             onDone={() => setRenaming(null)}
           />
@@ -104,17 +113,17 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
                     variant="ghost"
                     size="icon"
                     className="size-6 md:hidden md:group-focus-within:flex md:group-hover:flex md:data-[state=open]:flex"
-                    aria-label={`Actions for ${folder.name}`}
+                    aria-label={t('Actions for {n}', '{n} 的操作').replace('{n}', folder.name)}
                   >
                     <MoreHorizontal strokeWidth={1.75} />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-40">
                   <DropdownMenuItem onSelect={() => setRenaming(folder.id)}>
-                    Rename
+                    {t('Rename', '重命名')}
                   </DropdownMenuItem>
                   <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate(folder.id)}>
-                    Delete folder
+                    {t('Delete folder', '删除文件夹')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -125,14 +134,14 @@ export function Side({ place, onPlace, folders, counts, onDropBoard }: Props) {
       {adding && (
         <FolderField
           initial=""
-          label="New folder name"
+          label={t('New folder name', '新文件夹名称')}
           onSave={(name) => create.mutate(name)}
           onDone={() => setAdding(false)}
         />
       )}
       {!adding && plus('size-8 border md:hidden')}
       <div className="hidden pt-3 md:block" />
-      {entry('trash', 'Trash', <Trash2 strokeWidth={1.75} />, counts.trash)}
+      {entry('trash', t('Trash', '回收站'), <Trash2 strokeWidth={1.75} />, counts.trash)}
     </nav>
   )
 }

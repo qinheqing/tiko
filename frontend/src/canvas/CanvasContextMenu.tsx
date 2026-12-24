@@ -27,6 +27,7 @@ import { keepOpenWhileSuggesting } from '@/canvas/JqlInput'
 import { keepOpenWhileAsking } from '@/canvas/prefixQuestion'
 import { useImagePicker } from '@/canvas/ImagePicker'
 import { CardSources } from '@/canvas/Toolbar'
+import { useT } from '@/lib/i18n'
 import { MODULES } from '@/modules/registry'
 
 export type MenuTarget = { kind: 'pane'; point: XYPosition } | { kind: 'selection' }
@@ -52,12 +53,12 @@ type Props = {
   children: ReactNode
 }
 
-const PLACE: { tool: PlaceTool; label: string; Icon: typeof Frame }[] = [
-  { tool: 'frame', label: 'Add frame', Icon: Frame },
-  { tool: 'sticky', label: 'Add sticky note', Icon: StickyNote },
-  { tool: 'text', label: 'Add text', Icon: Type },
-  { tool: 'code', label: 'Add code', Icon: Code },
-  { tool: 'timer', label: 'Add reminder', Icon: AlarmClock },
+const PLACE: { tool: PlaceTool; label: [string, string]; Icon: typeof Frame }[] = [
+  { tool: 'frame', label: ['Add frame', '添加框架'], Icon: Frame },
+  { tool: 'sticky', label: ['Add sticky note', '添加便签'], Icon: StickyNote },
+  { tool: 'text', label: ['Add text', '添加文本'], Icon: Type },
+  { tool: 'code', label: ['Add code', '添加代码'], Icon: Code },
+  { tool: 'timer', label: ['Add reminder', '添加提醒'], Icon: AlarmClock },
 ]
 
 const CANVAS_TARGETS =
@@ -78,6 +79,7 @@ export function CanvasContextMenu({
   onAddTimer,
   children,
 }: Props) {
+  const t = useT()
   // Screen point where "Add task card" opens its input; the card lands there too.
   const [cardAt, setCardAt] = useState<XYPosition | null>(null)
   // The menu traps focus while open, so the chosen action runs once it has closed;
@@ -117,12 +119,12 @@ export function CanvasContextMenu({
             <>
               <ContextMenuItem onSelect={later(() => setCardAt(target.point))}>
                 <TicketPlus strokeWidth={1.75} />
-                Add task card
+                {t('Add task card', '添加任务卡片')}
               </ContextMenuItem>
               {PLACE.map(({ tool, label, Icon }) => (
                 <ContextMenuItem key={tool} onSelect={later(() => onPlace(tool, target.point))}>
                   <Icon strokeWidth={1.75} />
-                  {label}
+                  {t(...label)}
                 </ContextMenuItem>
               ))}
               <ContextMenuItem
@@ -133,12 +135,12 @@ export function CanvasContextMenu({
                 }}
               >
                 <ImagePlus strokeWidth={1.75} />
-                Add image
+                {t('Add image', '添加图片')}
               </ContextMenuItem>
               {MODULES.map(({ kind, name, Icon }) => (
                 <ContextMenuItem key={kind} onSelect={later(() => onAddModule(kind, target.point))}>
                   <Icon strokeWidth={1.75} />
-                  Add {name}
+                  {t('Add {n}', '添加{n}').replace('{n}', name)}
                 </ContextMenuItem>
               ))}
             </>
@@ -148,37 +150,37 @@ export function CanvasContextMenu({
               {cards.expanded > 0 && (
                 <ContextMenuItem onSelect={() => onCollapse(true)}>
                   <Minimize2 strokeWidth={1.75} />
-                  {cards.expanded > 1 ? 'Collapse cards' : 'Collapse card'}
+                  {t(cards.expanded > 1 ? 'Collapse cards' : 'Collapse card', '收起卡片')}
                 </ContextMenuItem>
               )}
               {cards.collapsed > 0 && (
                 <ContextMenuItem onSelect={() => onCollapse(false)}>
                   <Maximize2 strokeWidth={1.75} />
-                  {cards.collapsed > 1 ? 'Expand cards' : 'Expand card'}
+                  {t(cards.collapsed > 1 ? 'Expand cards' : 'Expand card', '展开卡片')}
                 </ContextMenuItem>
               )}
               {onAddTimer && (
                 <ContextMenuItem onSelect={later(onAddTimer)}>
                   <AlarmClock strokeWidth={1.75} />
-                  Add reminder
+                  {t('Add reminder', '添加提醒')}
                 </ContextMenuItem>
               )}
               {onCopyLink && (
                 <ContextMenuItem onSelect={onCopyLink}>
                   <Link strokeWidth={1.75} />
-                  Copy link
+                  {t('Copy link', '复制链接')}
                 </ContextMenuItem>
               )}
               {lock && (
                 <ContextMenuItem onSelect={lock.toggle}>
                   {lock.locked ? <LockOpen strokeWidth={1.75} /> : <Lock strokeWidth={1.75} />}
-                  {lock.locked ? 'Unlock' : 'Lock'}
+                  {lock.locked ? t('Unlock', '解锁') : t('Lock', '锁定')}
                 </ContextMenuItem>
               )}
               {onDelete && (
                 <ContextMenuItem variant="destructive" onSelect={later(onDelete)}>
                   <Trash2 strokeWidth={1.75} />
-                  Delete
+                  {t('Delete', '删除')}
                 </ContextMenuItem>
               )}
             </>

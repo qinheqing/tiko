@@ -8,6 +8,7 @@ import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useT } from '@/lib/i18n'
 
 export type InviteLink = { kind: 'invite' | 'reset'; token: string }
 
@@ -46,12 +47,13 @@ function Field({
   )
 }
 
-function asRole(info: InviteInfo) {
-  return info.role === 'admin' ? ' as an admin' : ''
+function asRole(info: InviteInfo, t: (en: string, zh: string) => string) {
+  return info.role === 'admin' ? t(' as an admin', '（管理员）') : ''
 }
 
 /** Signed in already: the invite takes the account the person has. */
 function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const join = useMutation({ mutationFn: () => joinInvite(token), onSuccess: leave })
   const other = useMutation({
@@ -61,10 +63,12 @@ function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me
   if (me.workspace) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-[14px]">You are already in a workspace.</p>
+        <p className="text-[14px]">
+          {t('You are already in a workspace.', '你已在一个工作区中。')}
+        </p>
         <div>
           <Button variant="outline" size="sm" onClick={leave}>
-            Open tiko
+            {t('Open tiko', '打开 tiko')}
           </Button>
         </div>
       </div>
@@ -73,21 +77,26 @@ function JoinForm({ token, info, me }: { token: string; info: InviteInfo; me: Me
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground text-[14px]">
-        You are invited to a workspace{asRole(info)}. Join as {me.name}?
+        {t(
+          'You are invited to a workspace{role}. Join as {name}?',
+          '你被邀请加入一个工作区{role}。以 {name} 的身份加入？',
+        )
+          .replace('{role}', asRole(info, t))
+          .replace('{name}', me.name)}
       </p>
       <Button disabled={join.isPending} onClick={() => join.mutate()}>
-        Join
+        {t('Join', '加入')}
       </Button>
       {join.isError && <p className="text-destructive text-sm">{join.error.message}</p>}
       <p className="text-muted-foreground text-center text-[13px]">
-        Not {me.name}?{' '}
+        {t('Not {name}?', '不是 {name}？').replace('{name}', me.name)}{' '}
         <Button
           variant="link"
           className="h-auto p-0 text-[13px]"
           disabled={other.isPending}
           onClick={() => other.mutate()}
         >
-          Sign out
+          {t('Sign out', '退出登录')}
         </Button>
       </p>
     </div>
@@ -103,6 +112,7 @@ function AcceptForm({
   info: InviteInfo
   onSignIn: () => void
 }) {
+  const t = useT()
   const [username, setUsername] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -123,14 +133,20 @@ function AcceptForm({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-muted-foreground text-[14px]">
         {isInvite
-          ? `You are invited to tiko${asRole(info)}. Pick how you sign in.`
-          : `Set a new password for ${info.username}.`}
+          ? t(
+              'You are invited to tiko{role}. Pick how you sign in.',
+              '你被邀请加入 tiko{role}。请选择你的登录信息。',
+            ).replace('{role}', asRole(info, t))
+          : t('Set a new password for {name}.', '为 {name} 设置新密码。').replace(
+              '{name}',
+              String(info.username),
+            )}
       </p>
       {isInvite && (
         <>
           <Field
             id="invite-name"
-            label="Name"
+            label={t('Name', '姓名')}
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="name"
@@ -140,8 +156,11 @@ function AcceptForm({
           />
           <Field
             id="invite-username"
-            label="Username"
-            hint="Letters, digits, dot, dash and underscore."
+            label={t('Username', '用户名')}
+            hint={t(
+              'Letters, digits, dot, dash and underscore.',
+              '可用字母、数字、点、短横线和下划线。',
+            )}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             autoComplete="username"
@@ -158,8 +177,8 @@ function AcceptForm({
       )}
       <Field
         id="invite-password"
-        label={isInvite ? 'Password' : 'New password'}
-        hint="At least 10 characters."
+        label={isInvite ? t('Password', '密码') : t('New password', '新密码')}
+        hint={t('At least 10 characters.', '至少 10 个字符。')}
         type="password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
@@ -170,19 +189,19 @@ function AcceptForm({
         autoFocus={!isInvite}
       />
       <Button type="submit" disabled={accept.isPending}>
-        {isInvite ? 'Join tiko' : 'Set password'}
+        {isInvite ? t('Join tiko', '加入 tiko') : t('Set password', '设置密码')}
       </Button>
       {accept.isError && <p className="text-destructive text-sm">{accept.error.message}</p>}
       {isInvite && (
         <p className="text-muted-foreground text-center text-[13px]">
-          Already have an account?{' '}
+          {t('Already have an account?', '已有账户？')}{' '}
           <Button
             type="button"
             variant="link"
             className="h-auto p-0 text-[13px]"
             onClick={onSignIn}
           >
-            Sign in
+            {t('Sign in', '登录')}
           </Button>
         </p>
       )}
@@ -192,6 +211,7 @@ function AcceptForm({
 
 /** The page an invite or password reset link opens, before or instead of signing in. */
 export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [signingIn, setSigningIn] = useState(false)
   const info = useQuery({
@@ -227,14 +247,16 @@ export function AcceptInvite({ link, auth }: { link: InviteLink; auth: Auth }) {
         tiko
       </p>
       {(info.isPending || (invite && auth.isPending)) && (
-        <p className="text-muted-foreground text-[14px]">Checking the link…</p>
+        <p className="text-muted-foreground text-[14px]">
+          {t('Checking the link…', '正在检查链接……')}
+        </p>
       )}
       {info.isError && !usedByMe && (
         <div className="flex flex-col gap-3">
           <p className="text-[14px]">{info.error.message}</p>
           <div>
             <Button variant="outline" size="sm" onClick={leave}>
-              Go to sign in
+              {t('Go to sign in', '前往登录')}
             </Button>
           </div>
         </div>

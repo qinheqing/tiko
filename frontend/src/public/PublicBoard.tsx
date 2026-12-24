@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FocusCapsule } from '@/focus/FocusCapsule'
 import { setFocusVisible, useFocusVisible } from '@/focus/store'
+import { useT } from '@/lib/i18n'
 import { useTheme } from '@/lib/theme'
 import { setSearchOpen } from '@/search/palette'
 import { topOverlay } from '@/lib/overlays'
@@ -25,6 +26,7 @@ const LIVE_WAIT_MS = 5000
 const isGone = (error: unknown) => error instanceof ApiError && error.code === 'not_found'
 
 function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) {
+  const t = useT()
   const { resolved, setTheme } = useTheme()
   const focusVisible = useFocusVisible()
   const dark = resolved === 'dark'
@@ -44,15 +46,20 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
       </a>
       <span className="max-w-64 truncate px-1 text-[14px]">{name}</span>
       <Badge variant="outline" className="text-muted-foreground mx-1">
-        View only
+        {t('View only', '仅查看')}
       </Badge>
-      <Button variant="ghost" size="icon" aria-label="Search" onClick={() => setSearchOpen(true)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('Search', '搜索')}
+        onClick={() => setSearchOpen(true)}
+      >
         <Search className="size-[18px]" strokeWidth={1.75} />
       </Button>
       <Button
         variant="ghost"
         size="icon"
-        aria-label="Focus timer"
+        aria-label={t('Focus timer', '专注计时器')}
         aria-pressed={focusVisible}
         onClick={() => setFocusVisible(!focusVisible)}
       >
@@ -61,7 +68,11 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
       <Button
         variant="ghost"
         size="icon"
-        aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+        aria-label={
+          dark
+            ? t('Switch to light theme', '切换到浅色主题')
+            : t('Switch to dark theme', '切换到深色主题')
+        }
         onClick={() => setTheme(dark ? 'light' : 'dark')}
       >
         {dark ? (
@@ -72,7 +83,7 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
       </Button>
       {onSignIn && (
         <Button variant="ghost" size="sm" className="text-[14px] font-normal" onClick={onSignIn}>
-          Sign in
+          {t('Sign in', '登录')}
         </Button>
       )}
     </div>
@@ -82,6 +93,7 @@ function PublicBar({ name, onSignIn }: { name: string; onSignIn?: () => void }) 
 /** A board opened by its public link: anyone can look, nobody can change it. Without
  * `onSignIn` the person is signed in already and has no access of their own. */
 export default function PublicBoard({ token, onSignIn }: { token: string; onSignIn?: () => void }) {
+  const t = useT()
   const focusVisible = useFocusVisible()
   const [live, setLive] = useState(false)
   const [waited, setWaited] = useState(false)
@@ -161,9 +173,12 @@ export default function PublicBoard({ token, onSignIn }: { token: string; onSign
     return (
       <div className="absolute top-1/2 left-1/2 flex w-96 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 text-center">
         <Emblem className="size-8" />
-        <p className="text-[14px]">This board is not available.</p>
+        <p className="text-[14px]">{t('This board is not available.', '此画板不可用。')}</p>
         <p className="text-muted-foreground text-[13px]">
-          The link was turned off, or the board was deleted.
+          {t(
+            'The link was turned off, or the board was deleted.',
+            '链接已被关闭，或画板已被删除。',
+          )}
         </p>
       </div>
     )

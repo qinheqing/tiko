@@ -9,20 +9,27 @@ import { Emblem } from '@/components/Emblem'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useT } from '@/lib/i18n'
 import { openFirstBoard } from '@/lib/navigation'
 
 const FIRST_PASSWORD_GUIDE = 'https://docs.tiko.run/security/#the-first-password'
 
-function message(error: Error) {
+function message(error: Error, t: (en: string, zh: string) => string) {
   if (!(error instanceof ApiError)) return error.message
-  if (error.code === 'invalid_credentials') return 'Wrong username or password.'
-  if (error.code === 'account_disabled') return 'This account is disabled. Ask your admin.'
+  if (error.code === 'invalid_credentials')
+    return t('Wrong username or password.', '用户名或密码错误。')
+  if (error.code === 'account_disabled')
+    return t('This account is disabled. Ask your admin.', '此账户已被禁用，请联系管理员。')
   if (error.code === 'too_many_attempts')
-    return `Too many wrong passwords. Try again in ${error.retryAfter ?? 60} s.`
+    return t(
+      'Too many wrong passwords. Try again in {n} s.',
+      '密码错误次数过多，请在 {n} 秒后重试。',
+    ).replace('{n}', String(error.retryAfter ?? 60))
   return error.message
 }
 
 export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; demo?: boolean }) {
+  const t = useT()
   const login = useMutation({
     mutationFn: signIn,
     onSuccess: (_, credentials) => {
@@ -58,7 +65,7 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
         tiko
       </p>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sign-in-username">Username</Label>
+        <Label htmlFor="sign-in-username">{t('Username', '用户名')}</Label>
         <Input
           id="sign-in-username"
           name="username"
@@ -71,7 +78,7 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sign-in-password">Password</Label>
+        <Label htmlFor="sign-in-password">{t('Password', '密码')}</Label>
         <Input
           id="sign-in-password"
           type="password"
@@ -83,23 +90,23 @@ export function SignIn({ onSignedIn, demo = false }: { onSignedIn: () => void; d
       </div>
       <Button type="submit" disabled={login.isPending}>
         <LogIn strokeWidth={1.75} />
-        Sign in
+        {t('Sign in', '登录')}
       </Button>
-      {login.isError && <p className="text-destructive text-sm">{message(login.error)}</p>}
+      {login.isError && <p className="text-destructive text-sm">{message(login.error, t)}</p>}
       {!demo && (
         <p className="text-muted-foreground mt-2 text-center text-[13px]">
           <Button asChild variant="link" className="h-auto p-0 text-[13px]">
             <a href={FIRST_PASSWORD_GUIDE} target="_blank" rel="noreferrer">
-              First time here?
+              {t('First time here?', '第一次使用？')}
             </a>
           </Button>
         </p>
       )}
       {demo && (
         <p className="text-muted-foreground mt-2 text-center text-[13px]">
-          Just looking?{' '}
+          {t('Just looking?', '只是看看？')}{' '}
           <Button asChild variant="link" className="h-auto p-0 text-[13px]">
-            <a href="/demo">Try the demo</a>
+            <a href="/demo">{t('Try the demo', '试用演示')}</a>
           </Button>
         </p>
       )}
