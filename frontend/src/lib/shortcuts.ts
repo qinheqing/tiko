@@ -42,7 +42,14 @@ export const SHORTCUTS = {
   commands: shortcut('mod+p, mod+shift+p', 'Commands', '命令', 'General'),
   settings: shortcut('mod+comma', 'Settings', '设置', 'General'),
   // On Home, where no board takes the search keys.
-  findBoard: shortcut('slash, mod+k', 'Find a board on Home', '在首页查找画板', 'General', '/', '/'),
+  findBoard: shortcut(
+    'slash, mod+k',
+    'Find a board on Home',
+    '在首页查找画板',
+    'General',
+    '/',
+    '/',
+  ),
   // Handled by the search palette; listed so the help dialog and the palette show it.
   selectMatches: shortcut('mod+enter', 'Select all search results', '选中全部搜索结果', 'General'),
   select: shortcut('v', 'Select', '选择工具', 'Tools'),
