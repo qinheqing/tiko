@@ -17,6 +17,7 @@ import * as music from './music'
 import { updateTimer, useFocus } from './store'
 import { describe, formatClock, pause, play, view, type Mode } from './timer'
 import { tone } from './tone'
+import { useT } from '@/lib/i18n'
 import { topOverlay } from '@/lib/overlays'
 
 const ICONS: Record<Mode, typeof Timer> = {
@@ -32,9 +33,10 @@ const DECK_BUTTON =
   'text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground grid size-[26px] shrink-0 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
 export function FocusCapsule() {
+  const t = useT()
   const { settings, timer, now } = useFocus()
   const v = view(timer, settings, now)
-  const t = tone(v.mode, v.progress)
+  const color = tone(v.mode, v.progress)
   const label = describe(timer, settings, v.mode)
   const Icon = ICONS[v.mode]
   const running = timer.status === 'running'
@@ -54,9 +56,9 @@ export function FocusCapsule() {
   }
 
   const dialStyle = {
-    '--focus-h': t.hue.toFixed(1),
-    '--focus-h2': t.hue2.toFixed(1),
-    '--focus-c': t.chroma.toFixed(4),
+    '--focus-h': color.hue.toFixed(1),
+    '--focus-h2': color.hue2.toFixed(1),
+    '--focus-c': color.chroma.toFixed(4),
   } as CSSProperties
 
   return (
@@ -64,7 +66,7 @@ export function FocusCapsule() {
       <PopoverAnchor asChild>
         <section
           ref={topOverlay}
-          aria-label="Focus timer"
+          aria-label={t('Focus timer', '专注计时器')}
           data-tour="focus"
           className="focus-capsule bg-card absolute top-4 left-1/2 z-10 w-[264px] -translate-x-1/2 rounded-t-[26px] rounded-b-xl border shadow-md"
         >
@@ -88,7 +90,10 @@ export function FocusCapsule() {
               <span
                 className="font-mono text-[28px] leading-none font-medium tracking-[-0.02em] tabular-nums"
                 role="timer"
-                aria-label={`${formatClock(v.remaining)} left`}
+                aria-label={t('{clock} left', '剩余 {clock}').replace(
+                  '{clock}',
+                  formatClock(v.remaining),
+                )}
               >
                 {formatClock(v.remaining)}
               </span>
@@ -111,7 +116,7 @@ export function FocusCapsule() {
             <button
               type="button"
               onClick={onPlay}
-              aria-label={running ? 'Pause' : 'Start'}
+              aria-label={running ? t('Pause', '暂停') : t('Start', '开始')}
               data-tour="focus-start"
               className="grid size-[34px] place-items-center justify-self-end rounded-full bg-(--focus-ink) text-(--focus-fill) transition-opacity outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
@@ -133,12 +138,17 @@ export function FocusCapsule() {
               <i />
             </span>
             <span className="ml-1.5 min-w-0 flex-1 truncate text-[12px]">
-              {track.title} <span className="text-muted-foreground">· {track.author}</span>
+              {t(track.title, track.zh ?? track.title)}{' '}
+              <span className="text-muted-foreground">
+                · {t(track.author, track.author === 'Your file' ? '你的文件' : track.author)}
+              </span>
             </span>
             <button
               type="button"
               onClick={music.toggle}
-              aria-label={player.playing ? 'Pause music' : 'Play music'}
+              aria-label={
+                player.playing ? t('Pause music', '暂停音乐') : t('Play music', '播放音乐')
+              }
               className={DECK_BUTTON}
             >
               {player.playing ? (
@@ -150,13 +160,17 @@ export function FocusCapsule() {
             <button
               type="button"
               onClick={music.next}
-              aria-label="Next track"
+              aria-label={t('Next track', '下一曲')}
               className={DECK_BUTTON}
             >
               <SkipForward className="size-3.5" strokeWidth={1.75} />
             </button>
             <PopoverTrigger asChild>
-              <button type="button" aria-label="Focus settings" className={DECK_BUTTON}>
+              <button
+                type="button"
+                aria-label={t('Focus settings', '专注设置')}
+                className={DECK_BUTTON}
+              >
                 <SlidersHorizontal className="size-[15px]" strokeWidth={1.75} />
               </button>
             </PopoverTrigger>

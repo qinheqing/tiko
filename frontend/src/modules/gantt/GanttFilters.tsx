@@ -11,7 +11,7 @@ import {
   PERSON,
   sameFilters,
   STATUS,
-  STATUSES,
+  statusOptions,
   TEAM,
   toggleFilter,
   withFilters,
@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { toastError } from '@/lib/toast'
 import type { PlanningState } from '@/planning/context'
 import { Scroller } from '@/components/Scroller'
+import { useT } from '@/lib/i18n'
 
 type Props = {
   content: GanttContent
@@ -33,20 +34,21 @@ type Props = {
 
 /** Saved views as pills, the Gantt's filters as chips, "+ Filter" and "Save as view". */
 export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
+  const t = useT()
   const filters = content.filters ?? {}
   const keys = Object.keys(filters)
   const current = planning.views.find((view) => sameFilters(view.filters, filters))
   const nameOf = (key: string) =>
     key === PERSON
-      ? 'Person'
+      ? t('Person', '成员')
       : key === STATUS
-        ? 'Plan status'
-        : (planning.fields.find((f) => f.id === key)?.name ?? 'Unknown')
+        ? t('Plan status', '计划状态')
+        : (planning.fields.find((f) => f.id === key)?.name ?? t('Unknown', '未知'))
   const labelOf = (key: string, value: string) =>
     key === PERSON
-      ? (planning.people.find((p) => p.id === value)?.name ?? 'Unknown')
+      ? (planning.people.find((p) => p.id === value)?.name ?? t('Unknown', '未知'))
       : key === STATUS
-        ? (STATUSES.find((s) => s.value === value)?.label ?? value)
+        ? (statusOptions(t).find((s) => s.value === value)?.label ?? value)
         : value
   return (
     <Scroller
@@ -57,7 +59,7 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
     >
       {planning.views.length > 0 && (
         <>
-          <span className="text-muted-foreground">Views</span>
+          <span className="text-muted-foreground">{t('Views', '视图')}</span>
           {planning.views.map((view) => {
             const on = view === current
             return (
@@ -65,7 +67,11 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
                 key={view.id}
                 type="button"
                 aria-pressed={on}
-                title={on ? 'Show every task' : `Show ${view.name}`}
+                title={
+                  on
+                    ? t('Show every task', '显示所有任务')
+                    : t('Show {name}', '显示{name}').replace('{name}', view.name)
+                }
                 onClick={() => onChange(withFilters(content, on ? {} : view.filters))}
                 className={cn(
                   'bg-card hover:bg-accent shrink-0 rounded-full border px-2.5 leading-5',
@@ -92,13 +98,18 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
             start={key}
           >
             <button type="button" className="hover:underline">
-              <span className="text-muted-foreground">{nameOf(key)}:</span>{' '}
+              <span className="text-muted-foreground">
+                {t('{name}:', '{name}：').replace('{name}', nameOf(key))}
+              </span>{' '}
               {filters[key].map((value) => labelOf(key, value)).join(', ')}
             </button>
           </FilterPicker>
           <button
             type="button"
-            aria-label={`Remove the ${nameOf(key)} filter`}
+            aria-label={t('Remove the {name} filter', '移除{name}筛选').replace(
+              '{name}',
+              nameOf(key),
+            )}
             onClick={() => onChange(withFilters(content, without(filters, key)))}
             className="text-muted-foreground hover:text-foreground px-1"
           >
@@ -109,7 +120,7 @@ export function GanttFilters({ content, planning, taskOf, onChange }: Props) {
       <FilterPicker content={content} planning={planning} taskOf={taskOf} onChange={onChange}>
         <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
           <Plus className="size-3.5" />
-          Filter
+          {t('Filter', '筛选')}
         </Button>
       </FilterPicker>
       {keys.length > 0 && !current && <SaveView filters={filters} />}
@@ -131,11 +142,12 @@ function FilterPicker({
   start,
   children,
 }: Props & { start?: string; children: ReactNode }) {
+  const t = useT()
   const [key, setKey] = useState<string | null>(start ?? null)
   const choices = [
     ...planning.fields.filter((f) => !f.archived).map((f) => ({ id: f.id, name: f.name })),
-    { id: PERSON, name: 'Person' },
-    { id: STATUS, name: 'Plan status' },
+    { id: PERSON, name: t('Person', '成员') },
+    { id: STATUS, name: t('Plan status', '计划状态') },
   ]
   const chosen = content.filters?.[key ?? ''] ?? []
   const options = key ? filterOptions(content, planning, key, taskOf) : []
@@ -144,8 +156,8 @@ function FilterPicker({
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-56 p-2 text-[13px]">
         {key === null ? (
-          <div role="group" aria-label="Filter by" className="flex flex-col">
-            <div className="px-2 py-1 font-semibold">Filter by</div>
+          <div role="group" aria-label={t('Filter by', '筛选方式')} className="flex flex-col">
+            <div className="px-2 py-1 font-semibold">{t('Filter by', '筛选方式')}</div>
             {choices.map((choice) => (
               <button
                 key={choice.id}
@@ -163,7 +175,7 @@ function FilterPicker({
               {!start && (
                 <button
                   type="button"
-                  aria-label="Back to fields"
+                  aria-label={t('Back to fields', '返回字段列表')}
                   onClick={() => setKey(null)}
                   className="text-muted-foreground hover:text-foreground"
                 >
@@ -175,8 +187,8 @@ function FilterPicker({
             {options.length === 0 && (
               <p className="text-muted-foreground px-2 pb-1 text-[12px]">
                 {key === PERSON
-                  ? 'Nobody has a stage here yet.'
-                  : 'No values yet. Fill this column first.'}
+                  ? t('Nobody has a stage here yet.', '还没有人参与这里的阶段。')
+                  : t('No values yet. Fill this column first.', '还没有值，请先填写这一列。')}
               </p>
             )}
             <Scroller viewportClassName="flex max-h-60 flex-col">
@@ -196,13 +208,18 @@ function FilterPicker({
             </Scroller>
             {key === STATUS && (
               <p className="text-muted-foreground px-2 text-[12px]">
-                Shows the tasks that match, with the groups above them. Overdue means a task is not
-                done and it, or one of its open stages, ended before today.
+                {t(
+                  'Shows the tasks that match, with the groups above them. Overdue means a task is not done and it, or one of its open stages, ended before today.',
+                  '显示符合条件的任务及其上方的分组。逾期指任务未完成，且任务本身或其某个未完成阶段在今天之前就已结束。',
+                )}
               </p>
             )}
             {key === TEAM && (
               <p className="text-muted-foreground px-2 text-[12px]">
-                Also shows rows where a person of the team has a stage.
+                {t(
+                  'Also shows rows where a person of the team has a stage.',
+                  '也会显示团队中有成员参与阶段的行。',
+                )}
               </p>
             )}
           </div>
@@ -213,6 +230,7 @@ function FilterPicker({
 }
 
 function SaveView({ filters }: { filters: Record<string, string[]> }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -236,28 +254,31 @@ function SaveView({ filters }: { filters: Record<string, string[]> }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[12px]">
-          Save as view
+          {t('Save as view', '保存为视图')}
         </Button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-64 p-3 text-[13px]">
         <form onSubmit={save} className="flex flex-col gap-2">
-          <div className="font-semibold">Save as view</div>
+          <div className="font-semibold">{t('Save as view', '保存为视图')}</div>
           <div className="flex gap-1.5">
             <Input
               autoFocus
-              aria-label="View name"
-              placeholder="e.g. Web in Q4"
+              aria-label={t('View name', '视图名称')}
+              placeholder={t('e.g. Web in Q4', '例如：Web in Q4')}
               maxLength={40}
               value={name}
               onChange={(event) => setName(event.target.value)}
               className="h-8"
             />
             <Button type="submit" size="sm" disabled={!name.trim() || saving}>
-              Save
+              {t('Save', '保存')}
             </Button>
           </div>
           <p className="text-muted-foreground text-[12px]">
-            A view is a saved set of filters. Every board with a Gantt lists it.
+            {t(
+              'A view is a saved set of filters. Every board with a Gantt lists it.',
+              '视图是一组保存下来的筛选条件，所有含甘特图的画板都会列出它。',
+            )}
           </p>
         </form>
       </PopoverContent>

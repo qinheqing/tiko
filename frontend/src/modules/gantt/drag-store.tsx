@@ -4,6 +4,7 @@ import { INDENT } from '@/modules/gantt/drag'
 import type { Row } from '@/modules/gantt/rows'
 import type { TreeRow } from '@/modules/gantt/tree'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n'
 
 // The ghost shows this many rows, then a count of the rest.
 export const GHOST_ROWS = 5
@@ -122,6 +123,7 @@ export function Shift({
 
 /** Where the dragged rows will land, at the level they will take. */
 export function Placeholder() {
+  const t = useT()
   const place = useDrag((store) => store.layout?.placeholder ?? null, null)
   const animate = useDrag((store) => Boolean(store.layout?.animate), false)
   if (!place) return null
@@ -143,7 +145,7 @@ export function Placeholder() {
         transition: animate ? 'left 100ms ease-out' : undefined,
       }}
     >
-      {!place.fits && 'Too deep: 5 levels at most'}
+      {!place.fits && t('Too deep: 5 levels at most', '层级过深：最多 5 层')}
     </div>
   )
 }
@@ -153,6 +155,7 @@ export const DragGhost = forwardRef<
   HTMLDivElement,
   { labelOf: (row: Row) => string; height: number; width: number }
 >(function DragGhost({ labelOf, height, width }, ref) {
+  const t = useT()
   const ghost = useDrag((store) => store.ghost, null)
   if (!ghost) return null
   const extra = ghost.rows.length - GHOST_ROWS
@@ -175,11 +178,15 @@ export const DragGhost = forwardRef<
         </div>
       ))}
       {extra > 0 && (
-        <div className="text-muted-foreground px-2 py-1 text-[12px]">+ {extra} more</div>
+        <div className="text-muted-foreground px-2 py-1 text-[12px]">
+          + {t('{n} more', '还有 {n} 行').replace('{n}', String(extra))}
+        </div>
       )}
       {ghost.outside && (
         <div className="text-muted-foreground px-2 py-1 text-[12px]">
-          {ghost.count > 1 ? `${ghost.count} rows to the board` : 'Drop on the board'}
+          {ghost.count > 1
+            ? t('{n} rows to the board', '将 {n} 行移到画板').replace('{n}', String(ghost.count))
+            : t('Drop on the board', '拖放到画板')}
         </div>
       )}
     </div>

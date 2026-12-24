@@ -17,6 +17,7 @@ import { useZoom } from '@/modules/expanded'
 import { GUESS_EDGE, GUESS_FADE, type Guess } from '@/modules/gantt/follow'
 import { cn } from '@/lib/utils'
 import { useReadOnly } from '@/canvas/readonly'
+import { useT } from '@/lib/i18n'
 
 const BAR_COLOR = {
   new: 'bg-status-new text-status-new-foreground',
@@ -43,6 +44,7 @@ type Props = {
 
 /** A row's bar: drag the body to move it, an end to change that date, in whole days. */
 export function GanttBar({ span, axis, label, task, summary, guess, notes, done, onSpan }: Props) {
+  const t = useT()
   const getZoom = useZoom()
   const readOnly = useReadOnly()
   const drag = useRef<{ x: number; zoom: number; grip: Grip; span: Span } | null>(null)
@@ -54,7 +56,7 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
     const Icon = before ? ChevronLeft : ChevronRight
     return (
       <span
-        title={before ? 'Before the range' : 'After the range'}
+        title={before ? t('Before the range', '在范围之前') : t('After the range', '在范围之后')}
         className={cn('text-muted-foreground absolute top-[9px]', before ? 'left-0' : 'right-0')}
       >
         <Icon className="size-4" />
@@ -126,7 +128,7 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
       <>
         <div
           role="slider"
-          aria-label={`${label} summary`}
+          aria-label={t('{label} summary', '{label}（汇总）').replace('{label}', label)}
           aria-valuetext={formatSpan(span, countDays(axis, span))}
           onPointerDown={start('move')}
           {...handlers}
@@ -173,7 +175,7 @@ export function GanttBar({ span, axis, label, task, summary, guess, notes, done,
     <>
       <div
         role="slider"
-        aria-label={`${label} dates`}
+        aria-label={t('{label} dates', '{label}的日期').replace('{label}', label)}
         aria-valuetext={formatSpan(span, countDays(axis, span))}
         onPointerDown={start('move')}
         {...handlers}

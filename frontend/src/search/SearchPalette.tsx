@@ -27,13 +27,14 @@ import {
 import { TypeIcon } from '@/canvas/nodes/TaskBits'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
+import { useT } from '@/lib/i18n'
 import { formatShortcut, SHORTCUTS } from '@/lib/shortcuts'
 import { cn } from '@/lib/utils'
 import { findModule } from '@/modules/registry'
 import type { Command } from './commands'
 import type { Entry } from './index'
 import { highlight, snippet, type Range } from './match'
-import { dropLastToken, FIELD_TITLES, filterText, MARKERS, parseQuery, type Filter } from './query'
+import { dropLastToken, fieldTitles, filterText, MARKERS, parseQuery, type Filter } from './query'
 import { suggestionsFor, taskFacets, viewFor, type View } from './view'
 import { didOnboarding } from '@/onboarding/done'
 import { Scroller } from '@/components/Scroller'
@@ -185,6 +186,7 @@ type Props = {
 const PREVIEW_DELAY_MS = 120
 
 export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
+  const t = useT()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -197,7 +199,7 @@ export function SearchPalette({ open, onOpenChange, ...rest }: Props) {
         // Long words wrap or are cut inside; clip, not hidden, so nothing can scroll it sideways.
         className="top-[18%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-clip p-0 shadow-xl sm:max-w-[560px]"
       >
-        <DialogTitle className="sr-only">Search the board</DialogTitle>
+        <DialogTitle className="sr-only">{t('Search the board', '搜索画板')}</DialogTitle>
         <PaletteBody onClose={() => onOpenChange(false)} {...rest} />
       </DialogContent>
     </Dialog>
@@ -221,6 +223,8 @@ function PaletteBody({
   onSelectAll,
   onClose,
 }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const t = useT()
+  const titles = fieldTitles()
   const [text, setText] = useState(initialText)
   const [chips, setChips] = useState<Filter[]>([])
   const [active, setActive] = useState(0)
@@ -240,7 +244,10 @@ function PaletteBody({
   const suggestions = useMemo(() => suggestionsFor(facets, text), [facets, text])
   const rows = useMemo(() => (suggestions ? [] : rowsOf(view)), [view, suggestions])
   const commandGroups = (['Commands', 'Boards'] as const)
-    .map((title) => ({ title, commands: view.commands.filter((c) => c.group === title) }))
+    .map((group) => ({
+      title: t(group, group === 'Commands' ? '命令' : '画板'),
+      commands: view.commands.filter((c) => c.group === group),
+    }))
     .filter((group) => group.commands.length > 0)
   const count = suggestions ? suggestions.values.length : rows.length
   const input = useRef<HTMLInputElement>(null)
@@ -361,7 +368,9 @@ function PaletteBody({
               type="button"
               // Tab picks a suggested value in the palette, so it never stops on chips.
               tabIndex={-1}
-              aria-label={`Remove ${FIELD_TITLES[chip.field].toLowerCase()} ${chip.value}`}
+              aria-label={t('Remove {field} {value}', '移除{field}筛选 {value}')
+                .replace('{field}', titles[chip.field].toLowerCase())
+                .replace('{value}', chip.value)}
               className="text-muted-foreground hover:text-foreground rounded-sm p-0.5"
               onClick={() => removeChip(at)}
             >
@@ -373,14 +382,16 @@ function PaletteBody({
           ref={input}
           autoFocus
           role="combobox"
-          aria-label="Search the board"
+          aria-label={t('Search the board', '搜索画板')}
           aria-expanded={count > 0}
           aria-controls={listId}
           aria-activedescendant={count ? optionId(current) : undefined}
           autoComplete="off"
           spellCheck={false}
           placeholder={
-            chips.length ? 'Add words or filters…' : 'Search notes, cards, frames, reminders…'
+            chips.length
+              ? t('Add words or filters…', '添加关键词或筛选条件……')
+              : t('Search notes, cards, frames, reminders…', '搜索便签、卡片、框架、提醒……')
           }
           className="placeholder:text-muted-foreground h-10 min-w-40 flex-1 bg-transparent text-[15px] outline-none"
           value={text}
@@ -390,20 +401,21 @@ function PaletteBody({
       </div>
       {view.fallback && (
         <p className="text-muted-foreground truncate px-4 pt-2 text-[12px]">
-          Showing results for <span className="text-foreground">{view.fallback}</span>
+          {t('Showing results for', '显示的是以下关键词的结果：')}
+          <span className="text-foreground">{view.fallback}</span>
         </p>
       )}
       <Scroller
         viewportRef={list}
         id={listId}
         role="listbox"
-        aria-label={suggestions ? FIELD_TITLES[suggestions.field] : 'Results'}
+        aria-label={suggestions ? titles[suggestions.field] : t('Results', '结果')}
         viewportClassName="max-h-[min(60vh,420px)] p-1.5 empty:hidden"
       >
         {suggestions && suggestions.values.length > 0 && (
-          <div role="group" aria-label={FIELD_TITLES[suggestions.field]}>
+          <div role="group" aria-label={titles[suggestions.field]}>
             <div className="text-muted-foreground px-2.5 pt-2 pb-1 text-[12px]">
-              {FIELD_TITLES[suggestions.field]}
+              {titles[suggestions.field]}
             </div>
             {suggestions.values.map(({ value, count: tasks }, at) => (
               <Option
@@ -470,36 +482,59 @@ function PaletteBody({
         ))}
         {!suggestions && view.more > 0 && (
           <p className="text-muted-foreground px-2.5 py-1.5 text-[12px]">
-            {view.more} more. Type more to narrow down.
+            {t(
+              '{n} more. Type more to narrow down.',
+              '还有 {n} 条，输入更多关键词以缩小范围。',
+            ).replace('{n}', String(view.more))}
           </p>
         )}
       </Scroller>
       {count === 0 && (
         <p className="text-muted-foreground my-6 line-clamp-3 px-4 text-center text-[14px] [overflow-wrap:anywhere]">
           {suggestions
-            ? `No ${FIELD_TITLES[suggestions.field].toLowerCase()} on this board matches.`
+            ? t('No {field} on this board matches.', '此画板上没有匹配的{field}。').replace(
+                '{field}',
+                titles[suggestions.field].toLowerCase(),
+              )
             : typed
-              ? `Nothing on this board matches "${typed}".`
-              : 'Type to find sticky notes, cards, frames, reminders and Gantt rows.'}
+              ? t(
+                  'Nothing on this board matches "{text}".',
+                  '此画板上没有与“{text}”匹配的内容。',
+                ).replace('{text}', typed)
+              : t(
+                  'Type to find sticky notes, cards, frames, reminders and Gantt rows.',
+                  '输入以查找便签、卡片、框架、提醒和甘特图行。',
+                )}
         </p>
       )}
       {!typed && (
         <p className="text-muted-foreground border-t px-4 py-2 text-[12px]">
-          Filter with <code>@name</code>, <code>status:</code>, <code>type:</code>,{' '}
-          <code>priority:</code>. Start with <code>#</code> for frames, <code>&gt;</code> for
-          commands.
+          {t('Filter with ', '使用 ')}
+          <code>@name</code>
+          {t(', ', '、')}
+          <code>status:</code>
+          {t(', ', '、')}
+          <code>type:</code>
+          {t(', ', '、')}
+          <code>priority:</code>
+          {t('. Start with ', ' 筛选。以 ')}
+          <code>#</code>
+          {t(' for frames, ', ' 开头只看框架，以 ')}
+          <code>&gt;</code>
+          {t(' for commands.', ' 开头使用命令。')}
         </p>
       )}
       <div className="text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-[12px]">
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd> Move
+          <Kbd>↓</Kbd> {t('Move', '移动')}
         </span>
         <span className="flex items-center gap-1">
-          <Kbd>{suggestions ? 'Tab' : '↵'}</Kbd> {suggestions ? 'Add filter' : 'Open'}
+          <Kbd>{suggestions ? 'Tab' : '↵'}</Kbd>{' '}
+          {suggestions ? t('Add filter', '添加筛选') : t('Open', '打开')}
         </span>
         <span className="flex items-center gap-1">
-          <Kbd>Esc</Kbd> Close
+          <Kbd>Esc</Kbd> {t('Close', '关闭')}
         </span>
         {onSelectAll && view.targets.length > 0 && (
           <button
@@ -508,7 +543,7 @@ function PaletteBody({
             onMouseDown={(event) => event.preventDefault()}
             onClick={selectAll}
           >
-            Select all {view.targets.length}
+            {t('Select all', '全选')} {view.targets.length}
             <Kbd>{formatShortcut('selectMatches')[0].join('')}</Kbd>
           </button>
         )}

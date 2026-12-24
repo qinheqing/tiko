@@ -39,14 +39,18 @@ import { Switch } from '@/components/ui/switch'
 import { copyLink } from '@/lib/copy'
 import { toastError } from '@/lib/toast'
 import { boardHref } from '@/lib/navigation'
+import { useT } from '@/lib/i18n'
 
-const LABEL = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' } as const
 type EveryoneChoice = ShareRole | 'none'
-const EVERYONE: Record<EveryoneChoice, string> = {
-  none: 'No access',
-  viewer: 'Can view',
-  editor: 'Can edit',
-}
+const CHOICES = ['none', 'viewer', 'editor'] as const satisfies readonly EveryoneChoice[]
+const labelOf = (t: (en: string, zh: string) => string, choice: Member['role'] | 'none'): string =>
+  choice === 'none'
+    ? t('No access', '无权限')
+    : choice === 'owner'
+      ? t('Owner', '所有者')
+      : choice === 'editor'
+        ? t('Can edit', '可编辑')
+        : t('Can view', '可查看')
 
 function Initial({ name }: { name: string }) {
   return (
@@ -89,6 +93,7 @@ function MemberRow({
   member: Member
   manage: boolean
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['members', boardId] })
@@ -108,7 +113,12 @@ function MemberRow({
     onSuccess: () => {
       refresh()
       void queryClient.invalidateQueries({ queryKey: ['board', boardId] })
-      toast.success(`${member.user.name} now owns this board`)
+      toast.success(
+        t('{name} now owns this board', '{name} 现在是此画板的所有者').replace(
+          '{name}',
+          member.user.name,
+        ),
+      )
     },
     onError: toastError,
   })
@@ -120,20 +130,22 @@ function MemberRow({
         <span className="text-muted-foreground truncate text-[12px]">{member.user.username}</span>
       </div>
       {member.role === 'owner' || !manage ? (
-        <span className="text-muted-foreground text-[13px]">{LABEL[member.role]}</span>
+        <span className="text-muted-foreground text-[13px]">{labelOf(t, member.role)}</span>
       ) : (
-        <RoleMenu label={LABEL[member.role]}>
+        <RoleMenu label={labelOf(t, member.role)}>
           <DropdownMenuRadioGroup
             value={member.role}
             onValueChange={(role) => share.mutate(role as ShareRole)}
           >
-            <DropdownMenuRadioItem value="editor">Can edit</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="viewer">Can view</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="editor">{t('Can edit', '可编辑')}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="viewer">{t('Can view', '可查看')}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => transfer.mutate()}>Make owner</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => transfer.mutate()}>
+            {t('Make owner', '设为所有者')}
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate()}>
-            Remove access
+            {t('Remove access', '移除权限')}
           </DropdownMenuItem>
         </RoleMenu>
       )}
@@ -153,6 +165,7 @@ function AddPeople({
   /** Strangers share the instance: a person is found by their whole username only. */
   exact: boolean
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<ShareRole>('editor')
@@ -173,7 +186,7 @@ function AddPeople({
     mutationFn: (person: { id: string; name: string }) => shareBoard(boardId, person.id, role),
     onSuccess: (_, person) => {
       setQuery('')
-      toast.success(`Shared with ${person.name}`)
+      toast.success(t('Shared with {name}', '已与 {name} 共享').replace('{name}', person.name))
       void queryClient.invalidateQueries({ queryKey: ['members', boardId] })
     },
     onError: toastError,
@@ -192,17 +205,21 @@ function AddPeople({
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
             if (one && !share.isPending) share.mutate(matches[0])
           }}
-          placeholder={exact ? 'Add a person by their username' : 'Add people by name or username'}
-          aria-label="Add people"
+          placeholder={
+            exact
+              ? t('Add a person by their username', '按用户名添加成员')
+              : t('Add people by name or username', '按姓名或用户名添加成员')
+          }
+          aria-label={t('Add people', '添加成员')}
           // Members load after the dialog opens; typing goes here once the field is there.
           autoFocus
           autoComplete="off"
           spellCheck={false}
         />
-        <RoleMenu label={LABEL[role]}>
+        <RoleMenu label={labelOf(t, role)}>
           <DropdownMenuRadioGroup value={role} onValueChange={(next) => setRole(next as ShareRole)}>
-            <DropdownMenuRadioItem value="editor">Can edit</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="viewer">Can view</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="editor">{t('Can edit', '可编辑')}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="viewer">{t('Can view', '可查看')}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </RoleMenu>
       </div>
@@ -210,9 +227,11 @@ function AddPeople({
         <p className="text-destructive text-[13px]">{found.error.message}</p>
       )}
       {term && found.isSuccess && (
-        <ul className="rounded-md border p-1" aria-label="Matching people">
+        <ul className="rounded-md border p-1" aria-label={t('Matching people', '匹配的成员')}>
           {matches.length === 0 && (
-            <li className="text-muted-foreground px-2 py-1.5 text-[13px]">No one to add</li>
+            <li className="text-muted-foreground px-2 py-1.5 text-[13px]">
+              {t('No one to add', '没有可添加的人')}
+            </li>
           )}
           {matches.map((person) => (
             <li key={person.id}>
@@ -236,6 +255,7 @@ const COPIED_MS = 2000
 
 /** A read-only address with a Copy button; the field is there to copy by hand when the clipboard is not. */
 function CopyField({ url, label }: { url: string; label: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   const copy = async () => {
@@ -255,7 +275,7 @@ function CopyField({ url, label }: { url: string; label: string }) {
       />
       <Button variant="outline" size="sm" onClick={() => void copy()}>
         {copied ? <Check strokeWidth={1.75} /> : <Copy strokeWidth={1.75} />}
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? t('Copied', '已复制') : t('Copy', '复制')}
       </Button>
     </div>
   )
@@ -272,6 +292,7 @@ function PublicLink({
   isPublic: boolean
   token: string | null
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const allowed = useQuery({ queryKey: ['settings'], queryFn: getSettings }).data?.public_links
   const toggle = useMutation({
@@ -283,32 +304,45 @@ function PublicLink({
     onError: toastError,
   })
   return (
-    <section className="flex flex-col gap-2 border-t pt-3" aria-label="Public link">
+    <section
+      className="flex flex-col gap-2 border-t pt-3"
+      aria-label={t('Public link', '公开链接')}
+    >
       <div className="flex items-center gap-3">
         <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-full">
           <Globe className="text-muted-foreground size-4" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium">Public link</span>
+          <span className="font-medium">{t('Public link', '公开链接')}</span>
           <span className="text-muted-foreground text-[12px]">
             {allowed === false
-              ? 'An admin switched public links off on this tiko.'
-              : 'For people without an account: anyone with the link can view, no sign-in. Tracker tasks show only their key.'}
+              ? t(
+                  'An admin switched public links off on this tiko.',
+                  '管理员已在此 tiko 上关闭公开链接。',
+                )
+              : t(
+                  'For people without an account: anyone with the link can view, no sign-in. Tracker tasks show only their key.',
+                  '面向没有账号的人：任何拿到链接的人无需登录即可查看。跟踪器任务只显示其键名。',
+                )}
           </span>
         </div>
         {manage ? (
           <Switch
-            aria-label="Public link"
+            aria-label={t('Public link', '公开链接')}
             checked={isPublic}
             // Turning a link off stays possible while new ones are forbidden.
             disabled={toggle.isPending || (allowed === false && !isPublic)}
             onCheckedChange={(next) => toggle.mutate(next)}
           />
         ) : (
-          <span className="text-muted-foreground text-[13px]">{isPublic ? 'On' : 'Off'}</span>
+          <span className="text-muted-foreground text-[13px]">
+            {isPublic ? t('On', '已开启') : t('Off', '已关闭')}
+          </span>
         )}
       </div>
-      {manage && token && <CopyField url={publicUrl(token)} label="Public link address" />}
+      {manage && token && (
+        <CopyField url={publicUrl(token)} label={t('Public link address', '公开链接地址')} />
+      )}
     </section>
   )
 }
@@ -323,6 +357,7 @@ export function ShareDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const manage = board.my_role === 'owner'
   const members = useQuery({
@@ -346,27 +381,35 @@ export function ShareDialog({
         // The owner opens Share to add someone; the board link above is not where typing goes.
         onOpenAutoFocus={(event) => {
           const dialog = event.currentTarget as HTMLElement
-          const field = dialog.querySelector<HTMLElement>('input[aria-label="Add people"]')
+          const field = dialog.querySelector<HTMLElement>('input:not([readonly])')
           event.preventDefault()
           const target = field ?? dialog
           target.focus()
         }}
       >
         <DialogHeader>
-          <DialogTitle>Share {board.name}</DialogTitle>
+          <DialogTitle>
+            {t('Share {name}', '分享 {name}').replace('{name}', board.name)}
+          </DialogTitle>
           <DialogDescription>
             {manage
-              ? 'People you add find the board in their list.'
-              : 'Only the owner can change who has access.'}
+              ? t(
+                  'People you add find the board in their list.',
+                  '你添加的人会在其列表中看到此画板。',
+                )
+              : t('Only the owner can change who has access.', '只有所有者可以更改访问权限。')}
           </DialogDescription>
         </DialogHeader>
-        <section className="flex flex-col gap-1.5" aria-label="Board link">
+        <section className="flex flex-col gap-1.5" aria-label={t('Board link', '画板链接')}>
           <span className="text-muted-foreground text-[12px]">
-            Link to this board. It opens for the people who have access.
+            {t(
+              'Link to this board. It opens for the people who have access.',
+              '此画板的链接。拥有权限的人可以打开。',
+            )}
           </span>
           <CopyField
             url={`${window.location.origin}${boardHref(board.id)}`}
-            label="Board link address"
+            label={t('Board link address', '画板链接地址')}
           />
         </section>
         {manage && members.data && (
@@ -385,30 +428,36 @@ export function ShareDialog({
                   <Users className="text-muted-foreground size-4" strokeWidth={1.75} />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">Everyone in this workspace</span>
+                  <span className="font-medium">
+                    {t('Everyone in this workspace', '此工作区的所有人')}
+                  </span>
                   <span className="text-muted-foreground text-[12px]">
-                    Everyone in this workspace finds it in their list
+                    {t(
+                      'Everyone in this workspace finds it in their list',
+                      '此工作区的所有人都会在自己的列表中看到它',
+                    )}
                   </span>
                 </div>
                 {manage ? (
-                  <RoleMenu label={EVERYONE[everyoneRole]}>
+                  <RoleMenu label={labelOf(t, everyoneRole)}>
                     <DropdownMenuRadioGroup
                       value={everyoneRole}
                       onValueChange={(choice) => everyone.mutate(choice as EveryoneChoice)}
                     >
-                      {(Object.keys(EVERYONE) as EveryoneChoice[])
-                        // A role given before the demo was turned on can only be taken away.
-                        .filter((choice) => !demo || choice === 'none' || choice === everyoneRole)
-                        .map((choice) => (
-                          <DropdownMenuRadioItem key={choice} value={choice}>
-                            {EVERYONE[choice]}
-                          </DropdownMenuRadioItem>
-                        ))}
+                      {CHOICES.filter(
+                        (choice) =>
+                          // A role given before the demo was turned on can only be taken away.
+                          !demo || choice === 'none' || choice === everyoneRole,
+                      ).map((choice) => (
+                        <DropdownMenuRadioItem key={choice} value={choice}>
+                          {labelOf(t, choice)}
+                        </DropdownMenuRadioItem>
+                      ))}
                     </DropdownMenuRadioGroup>
                   </RoleMenu>
                 ) : (
                   <span className="text-muted-foreground text-[13px]">
-                    {EVERYONE[everyoneRole]}
+                    {labelOf(t, everyoneRole)}
                   </span>
                 )}
               </li>

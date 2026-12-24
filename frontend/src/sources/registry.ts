@@ -3,6 +3,9 @@ import githubMark from '@/sources/marks/github.svg'
 import jiraMark from '@/sources/marks/jira.svg'
 import linearMarkDark from '@/sources/marks/linear-dark.svg'
 import linearMark from '@/sources/marks/linear.svg'
+import { t } from '@/lib/i18n'
+
+type TokenSay = { label: Say; intro: Say; none: Say; guide: string; guideLabel: Say }
 
 /** What a person connects in My tracker when the tracker is read with one token of their own. */
 type TokenForm = {
@@ -15,6 +18,25 @@ type TokenForm = {
   /** A page that says which token to create, and the link's text. */
   guide: string
   guideLabel: string
+}
+
+type Say = [en: string, zh: string]
+
+// Each sentence is read in the language of the moment, as the form shows it.
+function tokenForm(form: TokenSay, base: object = {}): TokenForm {
+  const say = ([en, zh]: Say) => ({
+    get: () => t(en, zh),
+    enumerable: true,
+  })
+  return Object.defineProperties(
+    { ...base, guide: form.guide },
+    {
+      label: say(form.label),
+      intro: say(form.intro),
+      none: say(form.none),
+      guideLabel: say(form.guideLabel),
+    },
+  ) as TokenForm
 }
 
 type Source = {
@@ -52,17 +74,22 @@ const SOURCES: Record<string, Source> = {
     shortKey: (key) => key.slice(key.indexOf('/') + 1),
     keyPattern: { prefix: `${GITHUB_REPO}#`, number: '[1-9]\\d*' },
     linkPattern: `https?://(www\\.)?github\\.com/${GITHUB_REPO}/(issues|pull)/[1-9]\\d*([/?#]\\S*)?`,
-    token: {
-      label: 'GitHub token',
-      intro:
+    token: tokenForm({
+      label: ['GitHub token', 'GitHub 令牌'],
+      intro: [
         'With your own token you see issues and pull requests of private repositories it can read, ' +
-        'and your GitHub cards refresh on your own request limit. Other people on a board see a ' +
-        'private task only with a token of their own. A fine-grained token needs the repositories ' +
-        'picked and read-only access to Issues and Pull requests.',
-      none: 'No token yet. Public issues and pull requests work without one.',
+          'and your GitHub cards refresh on your own request limit. Other people on a board see a ' +
+          'private task only with a token of their own. A fine-grained token needs the repositories ' +
+          'picked and read-only access to Issues and Pull requests.',
+        '使用你自己的令牌，可以读取它有权限访问的私有仓库的议题和拉取请求，你的 GitHub 卡片也按你自己的请求额度刷新。画板上的其他人只有用自己的令牌才能看到私有任务。细粒度令牌需要勾选仓库，并对 Issues 和 Pull requests 授予只读权限。',
+      ],
+      none: [
+        'No token yet. Public issues and pull requests work without one.',
+        '还没有令牌。公开的议题和拉取请求无需令牌即可使用。',
+      ],
       guide: 'https://docs.tiko.run/github-issues/#your-own-token',
-      guideLabel: 'Which token to create',
-    },
+      guideLabel: ['Which token to create', '该创建哪种令牌'],
+    }),
   },
   caldav: {
     name: 'CalDAV',
@@ -80,15 +107,20 @@ const SOURCES: Record<string, Source> = {
     shortKey: (key) => key.slice(key.indexOf('/') + 1),
     keyPattern: { prefix: '[a-z0-9][a-z0-9-]*/[A-Z][A-Z0-9_]*-', number: '[1-9]\\d*' },
     linkPattern: `https?://linear\\.app/[A-Za-z0-9-]+/issue/${LINEAR_ID}([/?#]\\S*)?`,
-    token: {
-      label: 'Linear API key',
-      intro:
+    token: tokenForm({
+      label: ['Linear API key', 'Linear API 密钥'],
+      intro: [
         'With your own API key your Linear issues become live cards, read with what your key ' +
-        'can see in your workspace. Other people on a board see them only with a key of their own.',
-      none: 'No key yet. Linear cards show only their keys until you connect one.',
+          'can see in your workspace. Other people on a board see them only with a key of their own.',
+        '使用你自己的 API 密钥，你的 Linear 议议会成为实时卡片，读取范围以密钥在工作区中可见的内容为准。画板上的其他人只有用自己的密钥才能看到。',
+      ],
+      none: [
+        'No key yet. Linear cards show only their keys until you connect one.',
+        '还没有密钥。连接密钥之前，Linear 卡片只显示键。',
+      ],
       guide: 'https://docs.tiko.run/linear/#your-api-key',
-      guideLabel: 'How to create a key',
-    },
+      guideLabel: ['How to create a key', '如何创建密钥'],
+    }),
   },
   demo: { name: 'the demo tracker' },
 }

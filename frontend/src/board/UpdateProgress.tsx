@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { POLL_TIMEOUT_MS, type UpdateInfo } from '@/api/update'
 import { getVersion } from '@/api/version'
+import { t, useT } from '@/lib/i18n'
 
 export function reload() {
   window.location.reload()
@@ -55,14 +56,16 @@ export function UpdateSteps({
   status: NonNullable<UpdateInfo['status']>
   restarting: boolean
 }) {
+  const t = useT()
   if (restarting) {
-    return <span className="text-muted-foreground">Restarting tiko…</span>
+    return <span className="text-muted-foreground">{t('Restarting tiko…', '正在重启 tiko……')}</span>
   }
   const percent = status.total ? Math.round((100 * status.downloaded) / status.total) : 0
   return (
     <>
       <span className="text-muted-foreground">
-        Downloading the new version{status.total ? ` · ${percent}%` : '…'}
+        {t('Downloading the new version', '正在下载新版本')}
+        {status.total ? ` · ${percent}%` : t('…', '……')}
       </span>
       <div className="bg-muted h-1.5 overflow-hidden rounded-full">
         <div
@@ -87,11 +90,17 @@ export function UpdatedNotice() {
     if (!version) return
     if (first.current === null) first.current = version
     else if (version !== first.current) {
-      toast(`tiko was updated to v${version}`, {
-        id: 'tiko-updated',
-        duration: Infinity,
-        action: { label: 'Reload', onClick: reload },
-      })
+      toast(
+        t('tiko was updated to v{version}', 'tiko 已更新到 v{version}').replace(
+          '{version}',
+          version,
+        ),
+        {
+          id: 'tiko-updated',
+          duration: Infinity,
+          action: { label: t('Reload', '重新加载'), onClick: reload },
+        },
+      )
     }
   }, [version])
   return null

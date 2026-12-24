@@ -19,6 +19,7 @@ import {
 import { useZoom } from '@/modules/expanded'
 import { cn } from '@/lib/utils'
 import { toastError } from '@/lib/toast'
+import { useT } from '@/lib/i18n'
 
 type Props = {
   items: PlacedAway[]
@@ -38,6 +39,7 @@ const HATCH = {
 
 /** Who is away over this Gantt's range; drag across free days to mark someone else away. */
 export function TimeOffLane({ items, height, axis, people }: Props) {
+  const t = useT()
   const getZoom = useZoom()
   const [ghost, setGhost] = useState<Span | null>(null)
   const [asking, setAsking] = useState<Span | null>(null)
@@ -82,7 +84,7 @@ export function TimeOffLane({ items, height, axis, people }: Props) {
   return (
     <div
       data-gantt-timeoff
-      aria-label="Time off"
+      aria-label={t('Time off', '请假')}
       className="relative cursor-crosshair border-b"
       style={{ height }}
       onPointerDown={startDraw}
@@ -133,6 +135,7 @@ function AwayBar({
   open: boolean
   onOpen: (open: boolean) => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [removing, setRemoving] = useState(false)
   const bar = useRef<HTMLButtonElement>(null)
@@ -162,7 +165,9 @@ function AwayBar({
           <button
             ref={bar}
             type="button"
-            aria-label={`${person.name} is away ${dates}`}
+            aria-label={t('{name} is away {dates}', '{name}请假中：{dates}')
+              .replace('{name}', person.name)
+              .replace('{dates}', dates)}
             onPointerDown={(event) => {
               event.stopPropagation()
               wasOpen.current = open
@@ -191,7 +196,7 @@ function AwayBar({
         <DatesTip
           span={item.span}
           axis={axis}
-          note={`${person.name} · time off`}
+          note={`${person.name} · ${t('time off', '请假')}`}
           shown={false}
           left={box.left}
           right={box.left + box.width}
@@ -205,11 +210,15 @@ function AwayBar({
           }}
         >
           <div className="flex flex-col gap-2 text-[13px]">
-            <div className="font-semibold">{person.name} is away</div>
+            <div className="font-semibold">
+              {t('{name} is away', '{name}请假中').replace('{name}', person.name)}
+            </div>
             <div className="text-muted-foreground text-[12px] tabular-nums">{dates}</div>
             <p className="text-muted-foreground text-[12px]">
-              Time off belongs to the person, so it shows on every board where they have a stage.
-              Only the dates are kept.
+              {t(
+                'Time off belongs to the person, so it shows on every board where they have a stage. Only the dates are kept.',
+                '请假属于成员本人，因此在所有有该成员参与阶段的画板上都会显示。只保存日期。',
+              )}
             </p>
             <div className="flex justify-end">
               <Button
@@ -220,7 +229,7 @@ function AwayBar({
                 onClick={remove}
               >
                 <Trash2 className="size-3.5" />
-                Remove time off
+                {t('Remove time off', '移除请假')}
               </Button>
             </div>
           </div>
@@ -256,6 +265,7 @@ function WhoIsAway({
   people: Person[]
   onDone: () => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState(false)
@@ -281,14 +291,14 @@ function WhoIsAway({
 
   return (
     <div className="flex flex-col gap-2 text-[13px]">
-      <div className="font-semibold">Who is away?</div>
+      <div className="font-semibold">{t('Who is away?', '谁在请假？')}</div>
       <div className="text-muted-foreground text-[12px] tabular-nums">
         {formatSpan(span, countDays(axis, span))}
       </div>
       <Input
         autoFocus
-        aria-label="Find a person"
-        placeholder="Find a person"
+        aria-label={t('Find a person', '查找成员')}
+        placeholder={t('Find a person', '查找成员')}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -296,7 +306,7 @@ function WhoIsAway({
         }}
         className="h-8"
       />
-      <div role="listbox" aria-label="People" className="flex flex-col">
+      <div role="listbox" aria-label={t('People', '成员')} className="flex flex-col">
         {matches.map((person) => (
           <button
             key={person.id}
@@ -317,7 +327,10 @@ function WhoIsAway({
         ))}
         {matches.length === 0 && (
           <p className="text-muted-foreground px-2 py-1 text-[12px]">
-            Nobody by that name. Add people in Settings → Planning.
+            {t(
+              'Nobody by that name. Add people in Settings → Planning.',
+              '没有这个名字的成员。请在“设置 → 计划”中添加成员。',
+            )}
           </p>
         )}
       </div>

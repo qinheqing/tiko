@@ -7,6 +7,7 @@ import { CardSources } from '@/canvas/Toolbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useT } from '@/lib/i18n'
 
 type Props = {
   /** Called instead of opening when the plan has no room left. */
@@ -17,6 +18,7 @@ type Props = {
 
 /** One "Add" for the chart: a task from the tracker (keys, links or its query language) or a plain one. */
 export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<'tracker' | 'plain'>('tracker')
 
@@ -25,7 +27,7 @@ export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
       <PopoverTrigger asChild>
         <Button size="sm" variant={open ? 'secondary' : 'ghost'}>
           <Plus className="size-3.5" />
-          Add
+          {t('Add', '添加')}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -38,8 +40,8 @@ export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
         <div role="tablist" className="bg-muted flex gap-0.5 rounded-md p-0.5">
           {(
             [
-              ['tracker', 'From tracker'],
-              ['plain', 'Plain task'],
+              ['tracker', t('From tracker', '来自跟踪器')],
+              ['plain', t('Plain task', '普通任务')],
             ] as const
           ).map(([value, label]) => (
             <Button
@@ -71,6 +73,7 @@ export function GanttAdd({ onFull, onTasks, onPlain }: Props) {
 }
 
 function PlainForm({ onAdd }: { onAdd: (title: string) => void }) {
+  const t = useT()
   const [title, setTitle] = useState('')
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -79,7 +82,7 @@ function PlainForm({ onAdd }: { onAdd: (title: string) => void }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
       <label htmlFor="plain-task" className="sr-only">
-        Title
+        {t('Title', '标题')}
       </label>
       <Input
         id="plain-task"
@@ -87,11 +90,14 @@ function PlainForm({ onAdd }: { onAdd: (title: string) => void }) {
         maxLength={200}
         autoFocus
         autoComplete="off"
-        placeholder="Design review"
+        placeholder={t('Design review', '设计评审')}
         onChange={(event) => setTitle(event.target.value)}
       />
       <p className="text-muted-foreground text-[13px]">
-        Lives only on this board; dragged out, it becomes a sticky note.
+        {t(
+          'Lives only on this board; dragged out, it becomes a sticky note.',
+          '只存在于这个画板；拖出后会变成一条便签。',
+        )}
       </p>
     </form>
   )

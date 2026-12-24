@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { t } from '@/lib/i18n'
 
 /**
  * A plan's size limit: one live message stays under its 1 MB limit even when a whole plan is
@@ -22,8 +23,14 @@ export function planBytes(content: GanttContent) {
 export function overFull(before: GanttContent, after: GanttContent) {
   const size = planBytes(after)
   if (size <= MAX_PLAN_BYTES || size <= planBytes(before)) return false
-  toast(`This plan is full: ${MAX_PLAN_BYTES / 1024} KB. Remove rows or stages to add more.`, {
-    id: 'gantt-bytes-full',
-  })
+  toast(
+    t(
+      'This plan is full: {kb} KB. Remove rows or stages to add more.',
+      '这份计划已满（{kb} KB）。请移除一些行或阶段后再添加。',
+    ).replace('{kb}', String(MAX_PLAN_BYTES / 1024)),
+    {
+      id: 'gantt-bytes-full',
+    },
+  )
   return true
 }

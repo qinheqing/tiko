@@ -46,6 +46,8 @@ import type { RowView } from '@/modules/gantt/useRowWindow'
 import { Windowed } from '@/modules/gantt/Windowed'
 import { cn } from '@/lib/utils'
 import { toastError } from '@/lib/toast'
+import { useT } from '@/lib/i18n'
+import { fill } from '@/modules/text'
 
 type Props = {
   content: GanttContent
@@ -97,9 +99,13 @@ export function GanttColumns({
   sort = [],
   onSort,
 }: Props) {
+  const t = useT()
   const fieldOf = (id: string) => fields.find((f) => f.id === id)
-  const nameOf = (id: string) => fieldOf(id)?.name ?? 'Unknown'
-  const more = hidden === 1 ? '1 more column' : `${hidden} more columns`
+  const nameOf = (id: string) => fieldOf(id)?.name ?? t('Unknown', '未知')
+  const more =
+    hidden === 1
+      ? t('1 more column', '还有 1 列')
+      : t('{n} more columns', '还有 {n} 列').replace('{n}', String(hidden))
   const root = useRef<HTMLDivElement>(null)
   // Folding swaps the button for another one; a keyboard user keeps focus on the column.
   const refocus = useRef<string | null>(null)
@@ -124,7 +130,7 @@ export function GanttColumns({
           // A collapsed column is a spacer here; its strip is drawn over the whole block below.
           if (isCollapsed(content, id))
             return <div key={id} className="shrink-0" style={{ width: COLLAPSED_WIDTH }} />
-          const hint = `${nameOf(id)} · Collapse`
+          const hint = t('{name} · Collapse', '{name} · 折叠').replace('{name}', nameOf(id))
           return (
             <div
               key={id}
@@ -148,7 +154,10 @@ export function GanttColumns({
               </button>
               {onSort && <SortArrow name={nameOf(id)} field={id} keys={sort} onSort={onSort} />}
               <ColumnResizer
-                label={`Resize the ${nameOf(id)} column`}
+                label={t('Resize the {name} column', '调整“{name}”列的宽度').replace(
+                  '{name}',
+                  nameOf(id),
+                )}
                 width={columnWidth(content, id)}
                 min={COLUMN_WIDTHS.min}
                 max={COLUMN_WIDTHS.max}
@@ -161,8 +170,8 @@ export function GanttColumns({
         {hidden > 0 && (
           <button
             type="button"
-            aria-label={`${more} · Expand`}
-            title={`${more} · Expand`}
+            aria-label={t('{more} · Expand', '{more} · 展开').replace('{more}', more)}
+            title={t('{more} · Expand', '{more} · 展开').replace('{more}', more)}
             // Viewers expand too: the board turns their module body off, not this button.
             className="text-muted-foreground hover:text-foreground hover:bg-accent pointer-events-auto flex shrink-0 items-center justify-center border-r text-xs tabular-nums"
             style={{ width: MORE_COLUMNS_WIDTH }}
@@ -203,7 +212,9 @@ export function GanttColumns({
                   <Cell
                     key={id}
                     field={fieldOf(id)}
-                    label={`${nameOf(id)} of ${row.title || row.key || 'row'}`}
+                    label={t('{name} of {row}', '{row}的{name}')
+                      .replace('{name}', nameOf(id))
+                      .replace('{row}', row.title || row.key || t('row', '行'))}
                     value={own ? value : ''}
                     inherited={own ? '' : value}
                     width={columnWidth(content, id)}
@@ -222,7 +233,7 @@ export function GanttColumns({
       {shown.map((id, i) => {
         if (!isCollapsed(content, id)) return null
         const left = shown.slice(0, i).reduce((sum, c) => sum + columnWidth(content, c), 0)
-        const hint = `${nameOf(id)} · Expand`
+        const hint = t('{name} · Expand', '{name} · 展开').replace('{name}', nameOf(id))
         return (
           <button
             key={id}
@@ -252,13 +263,18 @@ export function GanttColumns({
 
 /** A tracker's value: read only, never a parent's (spec 061). */
 function TrackerCell({ field, items, width }: { field: Field; items: string[]; width: number }) {
+  const t = useT()
   const text = items
     .map((i) => trackerLabel(field, i))
     .map((i) => (i.length > MAX_VALUE ? `${i.slice(0, MAX_VALUE)}…` : i))
     .join(', ')
   return (
     <div
-      title={`${text ? `${text}. ` : ''}From ${sourceName(field.source ?? '')}: ${field.name}`}
+      title={fill(t('{text}From {source}: {name}', '{text}来自{source}：{name}'), {
+        text: text ? fill(t('{text}. ', '{text}。'), { text }) : '',
+        source: sourceName(field.source ?? ''),
+        name: field.name,
+      })}
       className="flex h-full cursor-default items-center justify-center truncate border-r px-1.5 text-center"
       style={{ width }}
     >
@@ -287,6 +303,7 @@ function Cell({
   onSave: (text: string) => void
 }) {
   // Null while not typing, so a value changed by someone else shows at once.
+  const t = useT()
   const [draft, setDraft] = useState<string | null>(null)
   const cancel = useRef(false)
   if (field?.type === 'list') {
@@ -320,7 +337,13 @@ function Cell({
     const ok = fits(field, next)
     if (!cancel.current && ok && next !== value) onSave(next)
     if (!ok && !cancel.current)
-      toastError(new Error(`${field?.name} takes a number, such as 3 or 2.5`))
+      toastError(
+        new Error(
+          fill(t('{name} takes a number, such as 3 or 2.5', '{name}只能填数字，例如 3 或 2.5'), {
+            name: field?.name ?? '',
+          }),
+        ),
+      )
     cancel.current = false
   }
   return (
@@ -352,6 +375,7 @@ function ColumnPicker({
   fields: Field[]
   onChange: (content: GanttContent) => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   // A field made after an await joins the plan as it is then, not as it was when asked.
   const latest = useRef(content)
@@ -374,8 +398,8 @@ function ColumnPicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Columns"
-          title="Show a field as a column"
+          aria-label={t('Columns', '列')}
+          title={t('Show a field as a column', '将字段显示为列')}
           className="text-muted-foreground hover:text-foreground hover:bg-accent flex shrink-0 items-center justify-center"
           style={{ width: ADD_COLUMN_WIDTH }}
         >
@@ -390,14 +414,14 @@ function ColumnPicker({
       >
         <div className="flex flex-col gap-1 text-[13px]">
           <div className="flex items-center justify-between px-2 py-1">
-            <span className="font-semibold">Columns</span>
+            <span className="font-semibold">{t('Columns', '列')}</span>
             <span className="text-muted-foreground text-[12px] tabular-nums">
               {columns.length} / {MAX_COLUMNS}
             </span>
           </div>
           {view === 'list' && (
             <>
-              <div role="group" aria-label="Fields" className="flex flex-col">
+              <div role="group" aria-label={t('Fields', '字段')} className="flex flex-col">
                 {fields
                   .filter((f) => !f.archived)
                   .map((f) => {
@@ -431,7 +455,7 @@ function ColumnPicker({
                   onClick={() => setView('new')}
                 >
                   <Plus className="size-3.5" />
-                  New field
+                  {t('New field', '新建字段')}
                 </Button>
                 <Button
                   type="button"
@@ -441,7 +465,7 @@ function ColumnPicker({
                   onClick={() => setView('tracker')}
                 >
                   <Plus className="size-3.5" />
-                  From tracker
+                  {t('From tracker', '来自跟踪器')}
                 </Button>
               </div>
             </>
@@ -487,6 +511,7 @@ function NewField({
   onCancel: () => void
   onAdd: (field: Field, active: boolean) => void
 }) {
+  const t = useT()
   const alive = useAlive()
   const [name, setName] = useState('')
   const [type, setType] = useState<FieldType>('text')
@@ -511,8 +536,8 @@ function NewField({
     <form onSubmit={create} className="flex flex-col gap-2 border-t px-1 pt-2">
       <Input
         autoFocus
-        aria-label="Name of the new field"
-        placeholder="Name, e.g. Quarter"
+        aria-label={t('Name of the new field', '新字段的名称')}
+        placeholder={t('Name, e.g. Quarter', '名称，例如：季度')}
         maxLength={40}
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -522,25 +547,25 @@ function NewField({
         type="single"
         size="sm"
         variant="outline"
-        aria-label="Type of the new field"
+        aria-label={t('Type of the new field', '新字段的类型')}
         value={type}
         onValueChange={(next) => next && setType(next as FieldType)}
         className="w-full"
       >
         <ToggleGroupItem value="text" className="flex-1">
-          Text
+          {t('Text', '文本')}
         </ToggleGroupItem>
         <ToggleGroupItem value="number" className="flex-1">
-          Number
+          {t('Number', '数字')}
         </ToggleGroupItem>
         <ToggleGroupItem value="list" className="flex-1">
-          List
+          {t('List', '列表')}
         </ToggleGroupItem>
       </ToggleGroup>
       {type === 'list' && (
         <Input
-          aria-label="Options of the new field"
-          placeholder="Options, e.g. Q1, Q2, Q3"
+          aria-label={t('Options of the new field', '新字段的选项')}
+          placeholder={t('Options, e.g. Q1, Q2, Q3', '选项，用逗号分隔，例如：Q1, Q2, Q3')}
           value={options}
           onChange={(event) => setOptions(event.target.value)}
           className="h-8"
@@ -548,10 +573,10 @@ function NewField({
       )}
       <div className="flex justify-end gap-1">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('Cancel', '取消')}
         </Button>
         <Button type="submit" size="sm" disabled={!ready}>
-          Add
+          {t('Add', '添加')}
         </Button>
       </div>
     </form>
@@ -572,6 +597,7 @@ function FromTracker({
   onAdd: (field: Field, active: boolean) => void
 }) {
   const alive = useAlive()
+  const t = useT()
   const [source, setSource] = useState('')
   const [query, setQuery] = useState('')
   const sources = useQuery({ queryKey: ['field-sources'], queryFn: listFieldSources })
@@ -590,11 +616,15 @@ function FromTracker({
     }
   }
   return (
-    <div role="group" aria-label="From tracker" className="flex flex-col gap-2 border-t px-1 pt-2">
+    <div
+      role="group"
+      aria-label={t('From tracker', '来自跟踪器')}
+      className="flex flex-col gap-2 border-t px-1 pt-2"
+    >
       {(sources.data?.length ?? 0) > 1 && (
         <div className="relative">
           <select
-            aria-label="Tracker"
+            aria-label={t('Tracker', '跟踪器')}
             value={picked}
             onChange={(event) => setSource(event.target.value)}
             className="bg-card text-foreground h-8 w-full appearance-none rounded-md border pr-7 pl-2"
@@ -613,9 +643,14 @@ function FromTracker({
       )}
       <Input
         autoFocus
-        aria-label="Find a tracker field"
+        aria-label={t('Find a tracker field', '查找跟踪器字段')}
         placeholder={
-          sources.data?.length === 1 ? `Find a field in ${sources.data[0].name}` : 'Find a field'
+          sources.data?.length === 1
+            ? t('Find a field in {name}', '在{name}中查找字段').replace(
+                '{name}',
+                sources.data[0].name,
+              )
+            : t('Find a field', '查找字段')
         }
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -634,19 +669,26 @@ function FromTracker({
             >
               <span className="truncate">{f.name}</span>
               <span className="text-muted-foreground truncate text-[11px]">
-                {have ? 'Already a field' : `${f.type} · ${f.id}`}
-                {!have && f.project ? ` · project ${f.project}` : ''}
+                {have
+                  ? t('Already a field', '已是字段')
+                  : `${f.type} · ${f.id}${
+                      !have && f.project
+                        ? ' · ' + t('project {name}', '项目 {name}').replace('{name}', f.project)
+                        : ''
+                    }`}
               </span>
             </button>
           )
         })}
         {found.data?.length === 0 && (
-          <p className="text-muted-foreground px-2 py-1 text-[12px]">No field matches.</p>
+          <p className="text-muted-foreground px-2 py-1 text-[12px]">
+            {t('No field matches.', '没有匹配的字段。')}
+          </p>
         )}
       </div>
       <div className="flex justify-start">
         <Button type="button" size="sm" variant="ghost" onClick={onBack}>
-          Back
+          {t('Back', '返回')}
         </Button>
       </div>
     </div>

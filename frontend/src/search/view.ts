@@ -1,5 +1,6 @@
 import { matchCommands, type Command } from './commands'
 import { search, type Entry } from './index'
+import { t } from '@/lib/i18n'
 import { otherLayout } from './layout'
 import { words } from './match'
 import {
@@ -94,8 +95,8 @@ export function viewFor(
     return {
       ...empty,
       groups: [
-        { title: 'Recent', entries: recentEntries },
-        { title: 'Frames', entries: frames },
+        { title: t('Recent', '最近'), entries: recentEntries },
+        { title: t('Frames', '框架'), entries: frames },
       ].filter((group) => group.entries.length > 0),
     }
   }

@@ -4,6 +4,7 @@ import { useUpdate } from '@/api/update'
 import { useVersion } from '@/api/version'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/lib/i18n'
 
 const CLOSED_AT = 'tiko.securityBannerClosedAt'
 const CLOSED_FOR_MS = 24 * 3600_000
@@ -18,6 +19,7 @@ function closedRecently(): boolean {
 
 /** For the server admin: a security release stays in view until the instance is updated. */
 export function UpdateBanner() {
+  const t = useT()
   const info = useVersion().data
   const [closed, setClosed] = useState(closedRecently)
   // The progress of the update takes this place while it runs.
@@ -36,17 +38,25 @@ export function UpdateBanner() {
     <div className="absolute bottom-16 left-4 z-10 w-80 max-w-[calc(100%-2rem)]">
       <Alert variant="destructive" className="shadow-md">
         <ShieldAlert />
-        <AlertTitle>Security update available</AlertTitle>
+        <AlertTitle>{t('Security update available', '有安全更新可用')}</AlertTitle>
         <AlertDescription>
           <span>
-            Update to v{info.latest.version} to get a security fix.{' '}
+            {t(
+              'Update to v{version} to get a security fix. ',
+              '更新到 v{version} 以获取安全修复。',
+            ).replace('{version}', info.latest.version)}
             <a href={info.latest.url} target="_blank" rel="noreferrer" className="underline">
-              See what's new
+              {t("See what's new", '查看更新内容')}
             </a>
           </span>
         </AlertDescription>
         <AlertAction>
-          <Button variant="ghost" size="icon-xs" aria-label="Remind me tomorrow" onClick={close}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('Remind me tomorrow', '明天再提醒我')}
+            onClick={close}
+          >
             <X />
           </Button>
         </AlertAction>

@@ -2,6 +2,7 @@ import type { Person, TimeOff } from '@/api/planning'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { formatDate, parseDay, type Span } from '@/modules/gantt/timeline'
 import type { PlanningState } from '@/planning/context'
+import { t } from '@/lib/i18n'
 
 export type Away = { person: Person; off: TimeOff; span: Span }
 export type PlacedAway = Away & { lane: number }
@@ -33,12 +34,18 @@ export function awayDuring(span: Span, ids: string[], people: Person[]): Away[] 
 export function offDates(off: TimeOff) {
   const start = parseDay(off.start)
   const end = parseDay(off.end)
-  return start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`
+  return start === end
+    ? formatDate(start)
+    : t('{from} – {to}', '{from} – {to}')
+        .replace('{from}', formatDate(start))
+        .replace('{to}', formatDate(end))
 }
 
 /** "Anna is away Mon Oct 5 – Fri Oct 9". */
 export function awayLine({ person, off }: Away) {
-  return `${person.name} is away ${offDates(off)}`
+  return t('{name} is away {dates}', '{name}请假中：{dates}')
+    .replace('{name}', person.name)
+    .replace('{dates}', offDates(off))
 }
 
 /**

@@ -2,6 +2,7 @@ import type { XYPosition } from '@xyflow/react'
 import { absolute, framesFirst } from '@/canvas/frames'
 import type { AppNode, TaskCardData, ModuleData } from '@/canvas/types'
 import { findModule } from '@/modules/registry'
+import { t } from '@/lib/i18n'
 
 export const TIMER_SIZE = 40
 const GAP = 6
@@ -67,18 +68,18 @@ export function holderLabel(node: { type?: string; data: unknown }): string | un
     case 'task_card':
       return (node.data as TaskCardData).key
     case 'sticky':
-      return 'a sticky note'
+      return t('a sticky note', '一个便签')
     case 'shape':
-      return 'a shape'
+      return t('a shape', '一个形状')
     case 'text':
-      return 'a text'
+      return t('a text', '一个文本')
     case 'code':
-      return 'a code block'
+      return t('a code block', '一个代码块')
     case 'image':
-      return 'an image'
+      return t('an image', '一张图片')
     case 'module': {
       const { kind, title } = node.data as ModuleData
-      return title || findModule(kind)?.name || 'a module'
+      return title || findModule(kind)?.name || t('a module', '一个模块')
     }
   }
   return undefined

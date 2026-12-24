@@ -1,4 +1,5 @@
 import { useStore, type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { ImageOff, ImagePlus, RotateCcw } from 'lucide-react'
 import { memo, useEffect, useState, type ReactNode } from 'react'
 import { fileUrl } from '@/api/files'
@@ -41,6 +42,7 @@ function useStale(waiting: boolean, since: string | undefined) {
 
 function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) {
   const readOnly = useReadOnly()
+  const t = useT()
   const { source, uploads, again } = useImages()
   const upload = useUpload(id)
   const onBoard = width ?? data.w
@@ -112,16 +114,16 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
             }
           />
         )}
-        {uploading && !local && !stale && <Note>Uploading…</Note>}
+        {uploading && !local && !stale && <Note>{t('Uploading…', '上传中……')}</Note>}
         {stale && (
           <Note>
-            Upload did not finish
+            {t('Upload did not finish', '上传未完成')}
             {!readOnly && again && (
               <>
                 {picker.input}
                 <Button size="sm" variant="secondary" className="nodrag" onClick={picker.open}>
                   <ImagePlus aria-hidden />
-                  Pick the file again
+                  {t('Pick the file again', '重新选择文件')}
                 </Button>
               </>
             )}
@@ -130,7 +132,7 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
         {broken && (
           <Note>
             <ImageOff className="size-5" aria-hidden />
-            Image not available
+            {t('Image not available', '图片不可用')}
             <Button
               size="sm"
               variant="secondary"
@@ -141,7 +143,7 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
               }}
             >
               <RotateCcw aria-hidden />
-              Try again
+              {t('Try again', '重试')}
             </Button>
           </Note>
         )}
@@ -155,7 +157,7 @@ function ImageNodeView({ id, data, selected, width }: NodeProps<ImageNodeType>) 
               onClick={() => uploads?.retry(id)}
             >
               <RotateCcw aria-hidden />
-              Retry
+              {t('Retry', '重试')}
             </Button>
           </Note>
         )}

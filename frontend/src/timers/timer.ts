@@ -1,20 +1,25 @@
 import type { Task } from '@/api/tasks'
 import type { TaskLink } from '@/canvas/tasks-context'
 import type { TimerData, TimerRepeat } from '@/canvas/types'
+import { t } from '@/lib/i18n'
 
 export const SOON_MS = 5 * 60_000
 export const DEFAULT_MS = 30 * 60_000
-export const REPEATS: { value: TimerRepeat | undefined; label: string }[] = [
-  { value: undefined, label: 'Once' },
-  { value: 'daily', label: 'Every day' },
-  { value: 'weekdays', label: 'Weekdays' },
-  { value: 'weekly', label: 'Every week' },
-]
+export function repeats(): { value: TimerRepeat | undefined; label: string }[] {
+  return [
+    { value: undefined, label: t('Once', '仅一次') },
+    { value: 'daily', label: t('Every day', '每天') },
+    { value: 'weekdays', label: t('Weekdays', '工作日') },
+    { value: 'weekly', label: t('Every week', '每周') },
+  ]
+}
 
-export const SNOOZES = [
-  { label: '+10 min', ms: 10 * 60_000 },
-  { label: '+1 hour', ms: 60 * 60_000 },
-]
+export function snoozes() {
+  return [
+    { label: t('+10 min', '+10 分钟'), ms: 10 * 60_000 },
+    { label: t('+1 hour', '+1 小时'), ms: 60 * 60_000 },
+  ]
+}
 
 export type TimerState = 'running' | 'soon' | 'fired' | 'done' | 'watching'
 
@@ -76,8 +81,12 @@ export function waitsForStatus(nodes: { type?: string; data: unknown }[]) {
 /** What a status timer waits for or saw. */
 export function describeWatch(watch: NonNullable<TimerData['watch']>) {
   return watch.changedTo
-    ? `${watch.key} moved to ${watch.changedTo}`
-    : `when ${watch.key} leaves ${watch.status}`
+    ? t(`{key} moved to {status}`, '{key} 的状态变为 {status}')
+        .replace('{key}', watch.key)
+        .replace('{status}', watch.changedTo)
+    : t('when {key} leaves {status}', '当 {key} 离开 {status} 时')
+        .replace('{key}', watch.key)
+        .replace('{status}', watch.status)
 }
 
 /** The first time of the series after now, counting from the set time. */

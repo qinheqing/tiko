@@ -53,6 +53,7 @@ import { useZoom } from '@/modules/expanded'
 import { cn } from '@/lib/utils'
 import { restoreFocusForKeyboard } from '@/lib/input-modality'
 import { toastError } from '@/lib/toast'
+import { useT } from '@/lib/i18n'
 
 type Props = {
   row: Row
@@ -251,6 +252,7 @@ function StageBar({
   onReopen,
 }: BarProps) {
   const getZoom = useZoom()
+  const t = useT()
   const readOnly = useReadOnly()
   const drag = useRef<{
     x: number
@@ -272,7 +274,10 @@ function StageBar({
   const days = countDays(axis, span)
   const width = box ? Math.max(box.width, 4) : 0
   const type = types.find((t) => t.id === stage.type)
-  const name = stage.type === '' ? 'No stage' : (type?.name ?? 'Unknown')
+  const name = stage.type === '' ? t('No stage', '无阶段') : (type?.name ?? t('Unknown', '未知'))
+  const flagLine = (flag: NonNullable<Stage['flag']>) =>
+    `${flag.kind === 'blocker' ? t('Blocker', '阻塞') : t('Risk', '风险')}${flag.reason ? `: ${flag.reason}` : ''}`
+  const rowName = row.title || row.key || t('row', '行')
   const named = stagePeople(stage.people, people)
   const names = named.map((p) => p.name).join(', ')
   // A done stage is hatched on its own; a done row hatches all of its stages.
@@ -359,12 +364,10 @@ function StageBar({
             tabIndex={0}
             aria-haspopup={readOnly ? undefined : 'dialog'}
             aria-expanded={readOnly ? undefined : open}
-            aria-label={`${name} stage of ${row.title || row.key || 'row'}`}
-            aria-description={[
-              formatSpan(span, days),
-              flag &&
-                `${flag.kind === 'blocker' ? 'Blocker' : 'Risk'}${flag.reason ? `: ${flag.reason}` : ''}`,
-            ]
+            aria-label={t('{stage} stage of {row}', '{row}的{stage}阶段')
+              .replace('{stage}', name)
+              .replace('{row}', rowName)}
+            aria-description={[formatSpan(span, days), flag && flagLine(flag)]
               .filter(Boolean)
               .join('. ')}
             onPointerDown={start('move')}
@@ -458,15 +461,7 @@ function StageBar({
           span={span}
           axis={axis}
           note={`${names ? `${name} · ${names}` : name} · ${label}`}
-          warnings={[
-            ...(flag
-              ? [
-                  `${flag.kind === 'blocker' ? 'Blocker' : 'Risk'}${flag.reason ? `: ${flag.reason}` : ''}`,
-                ]
-              : []),
-            ...away,
-            ...(notes ?? []),
-          ]}
+          warnings={[...(flag ? [flagLine(flag)] : []), ...away, ...(notes ?? [])]}
           shown={dragging}
           left={box.left}
           right={box.left + box.width}
@@ -516,9 +511,10 @@ function StageBar({
 
 /** The "!" before the type of a stage someone on it is away during. */
 function AwayMark() {
+  const t = useT()
   return (
     <span
-      aria-label="Someone is away"
+      aria-label={t('Someone is away', '有成员请假')}
       className="bg-destructive text-card mr-1 inline-grid size-3 shrink-0 place-items-center rounded-full text-[9px] leading-none font-bold"
     >
       !
@@ -538,6 +534,7 @@ function PeopleButton({
   className?: string
   inBar?: boolean
 }) {
+  const t = useT()
   // Not a press on the bar: no drag, no stage popover.
   const own = (event: PointerEvent) => event.stopPropagation()
   return (
@@ -545,7 +542,10 @@ function PeopleButton({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`${named.length} ${named.length === 1 ? 'person' : 'people'} on ${stage}`}
+          aria-label={t('{n} {who} on {stage}', '{stage}的{n}位成员')
+            .replace('{n}', String(named.length))
+            .replace('{who}', named.length === 1 ? 'person' : 'people')
+            .replace('{stage}', stage)}
           aria-hidden={inBar || undefined}
           tabIndex={inBar ? -1 : undefined}
           onPointerDown={own}
@@ -560,7 +560,9 @@ function PeopleButton({
         </button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-48 p-2 text-[13px]">
-        <div className="text-muted-foreground px-1 pb-1 text-[12px]">People on {stage}</div>
+        <div className="text-muted-foreground px-1 pb-1 text-[12px]">
+          {t('People on {stage}', '{stage}的成员').replace('{stage}', stage)}
+        </div>
         <ul>
           {named.map((p) => (
             <li key={p.id} className={cn('px-1 py-0.5', p.archived && 'opacity-60')}>
@@ -619,6 +621,7 @@ function StageForm({
   onReopen: (id: string) => void
   onClose: () => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
@@ -678,12 +681,12 @@ function StageForm({
   return (
     <div className="flex flex-col gap-2.5 text-[13px]">
       <div className="font-semibold">
-        Stage{' '}
+        {t('Stage', '阶段')}{' '}
         <span className="text-muted-foreground text-[12px] font-normal">
-          in {row.title || row.key}
+          {t('in {name}', '属于{name}').replace('{name}', (row.title || row.key) ?? '')}
         </span>
       </div>
-      <div role="group" aria-label="Stage type" className="flex flex-wrap gap-1">
+      <div role="group" aria-label={t('Stage type', '阶段类型')} className="flex flex-wrap gap-1">
         {active.map((t) => (
           <button
             key={t.id}
@@ -706,7 +709,7 @@ function StageForm({
             className="text-muted-foreground hover:text-foreground rounded-[4px] border border-dashed px-2 py-0.5 text-[12px]"
           >
             <Plus className="mr-0.5 inline size-3" />
-            New type
+            {t('New type', '新建类型')}
           </button>
         )}
       </div>
@@ -714,15 +717,15 @@ function StageForm({
         <form onSubmit={create} className="flex gap-1.5">
           <Input
             autoFocus
-            aria-label="New stage type"
-            placeholder="Type name, e.g. Testing"
+            aria-label={t('New stage type', '新的阶段类型')}
+            placeholder={t('Type name, e.g. Testing', '类型名称，例如：测试')}
             maxLength={40}
             value={name}
             onChange={(event) => setName(event.target.value)}
             className="h-8"
           />
           <Button type="submit" size="sm" disabled={!name.trim() || saving}>
-            Add
+            {t('Add', '添加')}
           </Button>
         </form>
       )}
@@ -735,7 +738,7 @@ function StageForm({
               onCheckedChange={(checked) => onDone(checked === true)}
               className="data-checked:border-status-done-foreground data-checked:bg-status-done-foreground size-3.5"
             />
-            Done
+            {t('Done', '已完成')}
           </label>
         )}
       </div>
@@ -753,7 +756,10 @@ function StageForm({
         onRemove={(id) => editPeople((ids) => ids.filter((other) => other !== id))}
       />
       <p className="text-muted-foreground text-[12px]">
-        Stage types are shared by every board. The task in the tracker stays as it is.
+        {t(
+          'Stage types are shared by every board. The task in the tracker stays as it is.',
+          '阶段类型由所有画板共享。跟踪器中的任务保持不变。',
+        )}
       </p>
       {stage.id !== BARE && (
         <div className="flex justify-end">
@@ -767,7 +773,7 @@ function StageForm({
             }}
           >
             <Trash2 className="size-3.5" />
-            Delete stage
+            {t('Delete stage', '删除阶段')}
           </Button>
         </div>
       )}
@@ -775,10 +781,10 @@ function StageForm({
   )
 }
 
-const KINDS: { kind: FlagKind | null; label: string }[] = [
-  { kind: null, label: 'None' },
-  { kind: 'risk', label: 'Risk' },
-  { kind: 'blocker', label: 'Blocker' },
+const KINDS: { kind: FlagKind | null; en: string; zh: string }[] = [
+  { kind: null, en: 'None', zh: '无' },
+  { kind: 'risk', en: 'Risk', zh: '风险' },
+  { kind: 'blocker', en: 'Blocker', zh: '阻塞' },
 ]
 
 /** Risk or blocker and why; the reason is kept on blur, Enter or when the popover closes. */
@@ -789,6 +795,7 @@ function FlagField({
   flag: Stage['flag']
   onFlag: (kind: FlagKind | null, reason: string) => void
 }) {
+  const t = useT()
   const kind = flag?.kind ?? null
   const [draft, setDraft] = useState(flag?.reason ?? '')
   const saved = (flag?.reason ?? '').trim()
@@ -813,11 +820,15 @@ function FlagField({
   useEffect(() => () => pending.current?.(), [])
   return (
     <div className="flex flex-col gap-1.5">
-      <div role="group" aria-label="Stage status" className="flex items-center gap-1">
-        <span className="text-muted-foreground mr-1 text-[12px]">Status</span>
+      <div
+        role="group"
+        aria-label={t('Stage status', '阶段状态')}
+        className="flex items-center gap-1"
+      >
+        <span className="text-muted-foreground mr-1 text-[12px]">{t('Status', '状态')}</span>
         {KINDS.map((option) => (
           <button
-            key={option.label}
+            key={option.kind ?? 'none'}
             type="button"
             aria-pressed={kind === option.kind}
             onClick={() => {
@@ -835,14 +846,22 @@ function FlagField({
           >
             {option.kind === 'risk' && <TriangleAlert className="text-warning size-3" />}
             {option.kind === 'blocker' && <OctagonAlert className="text-destructive size-3" />}
-            {option.label}
+            {t(option.en, option.zh)}
           </button>
         ))}
       </div>
       {kind && (
         <Input
-          aria-label={kind === 'blocker' ? 'Why is it blocked' : 'What is the risk'}
-          placeholder={kind === 'blocker' ? 'Why is it blocked?' : 'What is the risk?'}
+          aria-label={
+            kind === 'blocker'
+              ? t('Why is it blocked', '阻塞原因')
+              : t('What is the risk', '风险是什么')
+          }
+          placeholder={
+            kind === 'blocker'
+              ? t('Why is it blocked?', '为什么被阻塞？')
+              : t('What is the risk?', '有什么风险？')
+          }
           value={draft}
           onChange={(event) => {
             // Counted in code points, as the schema and the backend count, not UTF-16 units.

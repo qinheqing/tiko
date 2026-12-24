@@ -76,6 +76,7 @@ import { useNewBoard } from '@/home/actions'
 import { clearRename, goTo } from '@/lib/navigation'
 import { topOverlay } from '@/lib/overlays'
 import { Scroller } from '@/components/Scroller'
+import { useT } from '@/lib/i18n'
 
 // Boards owned by someone else name the owner, so shared ones stand apart from your own.
 function BoardItem({ board }: { board: BoardSummary }) {
@@ -96,12 +97,6 @@ function BoardItem({ board }: { board: BoardSummary }) {
   )
 }
 
-const themes = [
-  { value: 'light', label: 'Light', Icon: Sun },
-  { value: 'dark', label: 'Dark', Icon: Moon },
-  { value: 'system', label: 'System', Icon: Monitor },
-] as const
-
 type Props = {
   boards: BoardSummary[]
   /** Admins only: boards nobody shared with them. */
@@ -112,7 +107,13 @@ type Props = {
 }
 
 export function TopBar({ boards, others = [], current, renameOnOpen = false }: Props) {
+  const t = useT()
   const { theme, setTheme } = useTheme()
+  const themes = [
+    { value: 'light', label: t('Light', '浅色'), Icon: Sun },
+    { value: 'dark', label: t('Dark', '深色'), Icon: Moon },
+    { value: 'system', label: t('System', '跟随系统'), Icon: Monitor },
+  ] as const
   const focusVisible = useFocusVisible()
   const newBoard = useNewBoard()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -158,7 +159,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       ? [
           {
             id: 'app:timers',
-            title: 'Show reminders',
+            title: t('Show reminders', '显示提醒'),
             group: 'Commands' as const,
             Icon: AlarmClock,
             keywords: 'timers alarms',
@@ -168,7 +169,9 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       : []),
     {
       id: 'app:focus',
-      title: focusVisible ? 'Hide focus timer' : 'Show focus timer',
+      title: focusVisible
+        ? t('Hide focus timer', '隐藏专注计时器')
+        : t('Show focus timer', '显示专注计时器'),
       group: 'Commands',
       Icon: Timer,
       keywords: 'pomodoro music lofi',
@@ -176,7 +179,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
     },
     ...themes.map(({ value, label, Icon }) => ({
       id: `app:theme:${value}`,
-      title: `Switch to ${label.toLowerCase()} theme`,
+      title: t('Switch to {name} theme', '切换到{name}主题').replace('{name}', label.toLowerCase()),
       group: 'Commands' as const,
       Icon,
       keywords: 'appearance mode',
@@ -184,7 +187,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
     })),
     {
       id: 'app:shortcuts',
-      title: 'Keyboard shortcuts',
+      title: t('Keyboard shortcuts', '键盘快捷键'),
       group: 'Commands',
       Icon: Keyboard,
       shortcut: 'help',
@@ -193,7 +196,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
     },
     {
       id: 'app:settings',
-      title: 'Open settings',
+      title: t('Open settings', '打开设置'),
       group: 'Commands',
       Icon: Settings,
       shortcut: 'settings',
@@ -205,7 +208,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       : [
           {
             id: 'app:password',
-            title: 'Change password',
+            title: t('Change password', '修改密码'),
             group: 'Commands' as const,
             Icon: KeyRound,
             keywords: 'security account',
@@ -216,7 +219,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       ? [
           {
             id: 'app:share-board',
-            title: 'Share board',
+            title: t('Share board', '分享画板'),
             group: 'Commands' as const,
             Icon: Share2,
             keywords: 'access people members invite',
@@ -226,7 +229,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       : []),
     {
       id: 'app:new-board',
-      title: 'New board',
+      title: t('New board', '新建画板'),
       group: 'Commands',
       Icon: Plus,
       keywords: 'create add',
@@ -236,7 +239,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       ? [
           {
             id: 'app:home',
-            title: 'Go to Home',
+            title: t('Go to Home', '前往首页'),
             group: 'Commands' as const,
             Icon: House,
             keywords: 'all boards list',
@@ -248,7 +251,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       ? [
           {
             id: 'app:rename-board',
-            title: 'Rename board',
+            title: t('Rename board', '重命名画板'),
             group: 'Commands' as const,
             Icon: Pencil,
             run: () => setRenaming(true),
@@ -259,7 +262,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       .filter((board) => board.id !== current?.id)
       .map((board) => ({
         id: `board:${board.id}`,
-        title: `Go to board ${board.name}`,
+        title: t('Go to board {name}', '前往画板 {name}').replace('{name}', board.name),
         group: 'Boards' as const,
         Icon: LayoutDashboard,
         keywords: 'open switch',
@@ -274,7 +277,12 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Main menu" data-tour="main-menu">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('Main menu', '主菜单')}
+            data-tour="main-menu"
+          >
             <Menu className="size-[18px]" strokeWidth={1.75} />
           </Button>
         </DropdownMenuTrigger>
@@ -293,31 +301,31 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           {current && (
             <DropdownMenuItem onSelect={() => setSearchOpen(true)}>
               <Search strokeWidth={1.75} />
-              Search
+              {t('Search', '搜索')}
               <DropdownMenuShortcut>{formatShortcut('search')[0]}</DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
           {current && (
             <DropdownMenuItem onSelect={() => setSearchOpen(true, COMMANDS_PREFIX)}>
               <SquareChevronRight strokeWidth={1.75} />
-              Commands
+              {t('Commands', '命令')}
               <DropdownMenuShortcut>{formatShortcut('commands')[0]}</DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onSelect={() => openSettings()}>
             <Settings strokeWidth={1.75} />
-            Settings
+            {t('Settings', '设置')}
             <DropdownMenuShortcut>{formatShortcut('settings')[0]}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
             <Keyboard strokeWidth={1.75} />
-            Keyboard shortcuts
+            {t('Keyboard shortcuts', '键盘快捷键')}
             <DropdownMenuShortcut>{formatShortcut('help')[0]}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <SunMoon strokeWidth={1.75} />
-              Theme
+              {t('Theme', '主题')}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuRadioGroup
@@ -336,12 +344,12 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           {current && (
             <DropdownMenuItem onSelect={() => setTimerPanelOpen(true)}>
               <AlarmClock strokeWidth={1.75} />
-              Reminders
+              {t('Reminders', '提醒')}
             </DropdownMenuItem>
           )}
           <DropdownMenuCheckboxItem checked={focusVisible} onCheckedChange={setFocusVisible}>
             <Timer strokeWidth={1.75} />
-            Focus timer
+            {t('Focus timer', '专注计时器')}
           </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -349,7 +357,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             disabled={logout.isPending}
           >
             <LogOut strokeWidth={1.75} />
-            Sign out
+            {t('Sign out', '退出登录')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -358,22 +366,24 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       <Dialog open={leaving} onOpenChange={setLeaving}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Leave the demo?</DialogTitle>
+            <DialogTitle>{t('Leave the demo?', '退出演示？')}</DialogTitle>
             <DialogDescription>
-              Without an account your boards cannot be opened again after you sign out. They are
-              deleted in a week. Sign up first to keep them.
+              {t(
+                'Without an account your boards cannot be opened again after you sign out. They are deleted in a week. Sign up first to keep them.',
+                '没有账号，退出登录后你的画板将无法再次打开，并会在一周后删除。请先注册以保留它们。',
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setLeaving(false)}>
-              Cancel
+              {t('Cancel', '取消')}
             </Button>
             <Button
               variant="destructive"
               disabled={logout.isPending}
               onClick={() => logout.mutate()}
             >
-              Sign out
+              {t('Sign out', '退出登录')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -383,8 +393,8 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Home"
-          title="Home"
+          aria-label={t('Home', '首页')}
+          title={t('Home', '首页')}
           onClick={() => goTo(null)}
         >
           <House className="size-[18px]" strokeWidth={1.75} />
@@ -412,7 +422,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuLabel className="text-muted-foreground text-[12px] font-medium">
-                        Other boards
+                        {t('Other boards', '其他画板')}
                       </DropdownMenuLabel>
                       {others.map((board) => (
                         <BoardItem key={board.id} board={board} />
@@ -424,36 +434,36 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => goTo(null)}>
                 <LayoutGrid strokeWidth={1.75} />
-                All boards
+                {t('All boards', '全部画板')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => newBoard.mutate()} disabled={newBoard.isPending}>
                 <Plus strokeWidth={1.75} />
-                New board
+                {t('New board', '新建画板')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event(OPEN_VOTES_EVENT))}>
                 <Vote strokeWidth={1.75} />
-                Votes
+                {t('Votes', '投票')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => downloadBoard(current.id)}>
                 <Download strokeWidth={1.75} />
-                Export board
+                {t('Export board', '导出画板')}
               </DropdownMenuItem>
               {canEdit(current.my_role) && (
                 <DropdownMenuItem onSelect={() => setRenaming(true)}>
                   <Pencil strokeWidth={1.75} />
-                  Rename board
+                  {t('Rename board', '重命名画板')}
                 </DropdownMenuItem>
               )}
               {copies && copies.length > 0 && (
                 <DropdownMenuItem onSelect={() => setCopiesOpen(true)}>
                   <History strokeWidth={1.75} />
-                  Saved copies…
+                  {t('Saved copies…', '已保存副本……')}
                 </DropdownMenuItem>
               )}
               {current.my_role === 'owner' && (
                 <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(current)}>
                   <Trash2 strokeWidth={1.75} />
-                  Move to trash…
+                  {t('Move to trash…', '移入回收站……')}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -462,12 +472,12 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
       )}
       {current && current.my_role === 'viewer' && (
         <Badge variant="outline" className="text-muted-foreground mx-1">
-          View only
+          {t('View only', '仅可查看')}
         </Badge>
       )}
       {current?.public && (
         <Badge variant="outline" className="text-muted-foreground mx-1">
-          Public
+          {t('Public', '公开')}
         </Badge>
       )}
       {demoUntil && (
@@ -480,7 +490,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             onClick={() => setSigningUp(true)}
           >
             <UserPlus strokeWidth={1.75} />
-            Sign up to keep it
+            {t('Sign up to keep it', '注册以保留')}
           </Button>
         </>
       )}
@@ -502,7 +512,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
           onClick={() => window.dispatchEvent(new Event(OPEN_VOTES_EVENT))}
         >
           <Vote strokeWidth={1.75} />
-          Votes
+          {t('Votes', '投票')}
         </Button>
       )}
       {current && !demoUntil && (
@@ -514,7 +524,7 @@ export function TopBar({ boards, others = [], current, renameOnOpen = false }: P
             onClick={() => setSharing(true)}
           >
             <Share2 strokeWidth={1.75} />
-            Share
+            {t('Share', '分享')}
           </Button>
           <ShareDialog board={current} open={sharing} onOpenChange={setSharing} />
           <Faces people={people} />

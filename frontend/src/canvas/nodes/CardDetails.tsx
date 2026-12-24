@@ -1,4 +1,5 @@
 import { ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
+import { useT } from '@/lib/i18n'
 import type { Task } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
@@ -50,6 +51,7 @@ function trackerDate(iso: string) {
 
 /** Mini-card: who has the task, when it last moved, what its tracker adds, and a way there. */
 export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
+  const t = useT()
   const linkProps = useTaskLinkProps()
   const done = task.status_category === 'done'
   const updated = relativeTime(task.updated)
@@ -58,12 +60,19 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
   const rows: [string, string | null][] = [
     ...(caldav && !task.assignee_name
       ? []
-      : [['Assignee', task.assignee_name ?? 'Unassigned'] as [string, string]]),
+      : [
+          [t('Assignee', '负责人'), task.assignee_name ?? t('Unassigned', '未分配')] as [
+            string,
+            string,
+          ],
+        ]),
     // A tracker without priorities gets no empty row.
-    ...(task.priority_name ? [['Priority', task.priority_name] as [string, string]] : []),
-    ...(task.start ? [['Start', trackerDate(task.start)] as [string, string]] : []),
-    ...(task.due ? [['Due', trackerDate(task.due)] as [string, string]] : []),
-    ['Updated', updated],
+    ...(task.priority_name
+      ? [[t('Priority', '优先级'), task.priority_name] as [string, string]]
+      : []),
+    ...(task.start ? [[t('Start', '开始日期'), trackerDate(task.start)] as [string, string]] : []),
+    ...(task.due ? [[t('Due', '截止日期'), trackerDate(task.due)] as [string, string]] : []),
+    [t('Updated', '更新时间'), updated],
     ...(task.rows ?? []).map((row): [string, string] => [row.label, row.value]),
   ]
   const labels = task.labels ?? []
@@ -88,7 +97,7 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
             <dt className="text-muted-foreground">{label}</dt>
             <dd
               className={cn(!value && 'text-muted-foreground')}
-              title={label === 'Updated' && task.updated ? task.updated : undefined}
+              title={label === t('Updated', '更新时间') && task.updated ? task.updated : undefined}
             >
               {value ?? '—'}
             </dd>
@@ -96,7 +105,7 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
         ))}
       </dl>
       {labels.length > 0 && (
-        <ul aria-label="Labels" className="flex flex-wrap gap-1">
+        <ul aria-label={t('Labels', '标签')} className="flex flex-wrap gap-1">
           {labels.map((label) => (
             <LabelChip key={label.name} {...label} />
           ))}
@@ -105,7 +114,7 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
       <div className="flex items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={onToggleCollapsed}>
           {collapsed ? <Maximize2 strokeWidth={1.75} /> : <Minimize2 strokeWidth={1.75} />}
-          {collapsed ? 'Expand card' : 'Collapse card'}
+          {collapsed ? t('Expand card', '展开卡片') : t('Collapse card', '折叠卡片')}
         </Button>
         {/* Some trackers give no page for a task, as most CalDAV servers do. */}
         {task.url && (
@@ -114,11 +123,17 @@ export function CardDetails({ task, collapsed, onToggleCollapsed }: Props) {
             <a
               href={task.url}
               {...linkProps}
-              aria-label={`Open in ${sourceName(task.source)}`}
-              title={`Open in ${sourceName(task.source)}`}
+              aria-label={t('Open in {name}', '在{name}中打开').replace(
+                '{name}',
+                sourceName(task.source),
+              )}
+              title={t('Open in {name}', '在{name}中打开').replace(
+                '{name}',
+                sourceName(task.source),
+              )}
             >
               <SourceMark source={task.source} />
-              Open
+              {t('Open', '打开')}
               <ExternalLink strokeWidth={1.75} />
             </a>
           </Button>

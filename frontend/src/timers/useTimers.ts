@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/tasks'
 import { taskRef } from '@/canvas/tasks-context'
+import { t } from '@/lib/i18n'
 import type { AppNode, TimerData, TimerNode } from '@/canvas/types'
 import { chime, primeAudio } from '@/focus/alerts'
 import { alertKey, markNotified, notifyTimer, wasNotified } from './alerts'
@@ -74,13 +75,18 @@ export function useTimers(nodes: AppNode[], { tasks, onOpen, onChange }: Options
     if (late.length > 0) setMissed((count) => count + late.length)
     const live = fresh.filter((t) => t.at >= openedAt)
     if (live.length > 0) chime()
-    for (const t of live) {
+    for (const timer of live) {
       const body = [
-        t.holder && `On ${t.holder}`,
-        t.watch ? describeWatch(t.watch) : `Set for ${formatClock(t.at)}`,
+        timer.holder && t('On {holder}', '在 {holder} 上').replace('{holder}', timer.holder),
+        timer.watch
+          ? describeWatch(timer.watch)
+          : t('Set for {clock}', '定于 {clock}').replace('{clock}', formatClock(timer.at)),
       ]
-      notifyTimer(t.id, t.note || 'Reminder', body.filter(Boolean).join(' · '), () =>
-        onOpenRef.current(t.id),
+      notifyTimer(
+        timer.id,
+        timer.note || t('Reminder', '提醒'),
+        body.filter(Boolean).join(' · '),
+        () => onOpenRef.current(timer.id),
       )
     }
     // firedKey changes exactly when the set of timers that went off changes; openedAt never does.

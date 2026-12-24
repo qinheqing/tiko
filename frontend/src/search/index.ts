@@ -4,6 +4,7 @@ import { taskRef } from '@/canvas/tasks-context'
 import type { AppEdge, AppNode, FrameData, ModuleData } from '@/canvas/types'
 import { findModule, parseContent } from '@/modules/registry'
 import { holderLabel } from '@/timers/attach'
+import { t } from '@/lib/i18n'
 import { normalize, rank, type Searchable } from './match'
 import { compileFilters, FIELDS, passes, type Facets, type Filter } from './query'
 
@@ -51,7 +52,8 @@ type NewEntry = Omit<Entry, 'haystack' | 'head' | 'order' | 'key'> & {
   extra?: string[]
 }
 
-const UNTITLED_FRAME = 'Untitled frame'
+const untitledFrame = () => t('Untitled frame', '未命名框架')
+const inFrame = (title: string) => t('in {title}', '位于 {title}').replace('{title}', title)
 
 function join(...parts: (string | null | undefined)[]) {
   return parts.filter(Boolean).join(' · ')
@@ -85,7 +87,7 @@ export function buildIndex(
       up;
       up = up.parentId && byId.get(up.parentId)
     ) {
-      if (up.type === 'frame') return `in ${(up.data as FrameData).title || UNTITLED_FRAME}`
+      if (up.type === 'frame') return inFrame((up.data as FrameData).title || untitledFrame())
     }
     return undefined
   }
@@ -118,7 +120,7 @@ export function buildIndex(
         break
       }
       case 'frame':
-        push({ ...base, kind: 'frame', text: node.data.title || UNTITLED_FRAME })
+        push({ ...base, kind: 'frame', text: node.data.title || untitledFrame() })
         break
       case 'task_card': {
         const task = tasks[taskRef(node.data)]
@@ -127,7 +129,7 @@ export function buildIndex(
           ...base,
           kind: 'card',
           label: cardLabel(task?.source ?? node.data.source, node.data.key, task),
-          text: task && !live ? 'Not found' : (live?.summary ?? ''),
+          text: task && !live ? t('Not found', '未找到') : (live?.summary ?? ''),
           context: join(live?.status_name, live?.assignee_name, frameOf(node)),
           typeName: live?.type_name,
           ...taskFacets(task),
@@ -142,7 +144,7 @@ export function buildIndex(
             ...base,
             kind: 'timer',
             text: node.data.note,
-            context: on ? `on ${on}` : frameOf(node),
+            context: on ? t('on {name}', '在 {name} 上').replace('{name}', on) : frameOf(node),
           })
         }
         break
@@ -154,7 +156,8 @@ export function buildIndex(
   }
   for (const edge of edges) {
     const text = edge.data?.label?.text
-    if (text?.trim()) push({ id: edge.id, target: edge.id, kind: 'arrow', text, context: 'Arrow' })
+    if (text?.trim())
+      push({ id: edge.id, target: edge.id, kind: 'arrow', text, context: t('Arrow', '箭头') })
   }
   return entries
 }
@@ -167,7 +170,7 @@ function pushModule(
   push: (entry: NewEntry) => void,
 ) {
   const def = findModule(data.kind)
-  const name = data.title || def?.name || 'Module'
+  const name = data.title || def?.name || t('Module', '模块')
   push({
     id,
     target: id,
@@ -189,7 +192,7 @@ function pushModule(
       kind: item.kind,
       label: item.key && cardLabel(task?.source ?? item.source, item.key, task),
       text,
-      context: `in ${name}`,
+      context: inFrame(name),
       typeName: task?.type_name,
       ...taskFacets(task),
     })

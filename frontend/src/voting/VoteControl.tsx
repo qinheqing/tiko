@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { useVotingHost } from '@/voting/useVoting'
 
@@ -6,6 +7,7 @@ const OWN_POINTER = 'nodrag nopan nowheel'
 
 /** The person's votes on an element of the running round, at its top right corner. */
 export function VoteControl({ id }: { id: string }) {
+  const t = useT()
   const { round, active, vote } = useVotingHost()
   if (!round || !active || !round.elements.includes(id)) return null
   const count = round.mine[id] ?? 0
@@ -23,7 +25,7 @@ export function VoteControl({ id }: { id: string }) {
       {count > 0 && (
         <button
           type="button"
-          aria-label="Take back a vote"
+          aria-label={t('Take back a vote', '撤回一票')}
           className="flex size-7 items-center justify-center rounded-full hover:bg-black/10"
           onClick={() => vote(id, -1)}
         >
@@ -33,14 +35,14 @@ export function VoteControl({ id }: { id: string }) {
       {count > 0 && (
         <span
           className="min-w-3 text-center text-sm font-semibold tabular-nums"
-          aria-label="Your votes"
+          aria-label={t('Your votes', '你的选票')}
         >
           {count}
         </span>
       )}
       <button
         type="button"
-        aria-label="Vote"
+        aria-label={t('Vote', '投票')}
         disabled={!more}
         className={cn(
           'flex size-7 items-center justify-center rounded-full disabled:opacity-40',

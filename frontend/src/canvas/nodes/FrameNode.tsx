@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { memo } from 'react'
 import { EditableText } from '@/canvas/nodes/EditableText'
@@ -9,6 +10,7 @@ import { useReadOnly } from '@/canvas/readonly'
 
 function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
   const readOnly = useReadOnly()
+  const t = useT()
   // A tint, not the full color: the elements inside keep their own surfaces readable.
   const tint =
     data.color && data.color !== 'none'
@@ -40,7 +42,7 @@ function FrameNodeView({ id, data, selected }: NodeProps<FrameNodeType>) {
           value={data.title}
           field="title"
           maxLength={200}
-          placeholder="Frame"
+          placeholder={t('Frame', '框架')}
           singleLine
           className="text-muted-foreground truncate"
         />

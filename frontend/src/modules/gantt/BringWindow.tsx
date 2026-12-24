@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { PopoverContent } from '@/components/ui/popover'
 import type { Brought } from '@/modules/gantt/bring'
 import type { GanttContent } from '@/modules/gantt/schema'
+import { useT } from '@/lib/i18n'
 
 export type Rule = NonNullable<GanttContent['bring']>[string]
 
@@ -139,8 +140,6 @@ export function below(next: Relations | undefined) {
   return { items, tasks }
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
 /**
  * Asks which tasks under or linked to the given ones to bring into the Gantt (spec 059): right
  * after they were added, or for one row from its menu. `preview` lands a choice without writing,
@@ -199,12 +198,15 @@ export function BringWindow({
       else set.delete(group)
       return { ...now, [block]: { ...now[block], [part]: set } }
     })
+  const t = useT()
+  const count = (n: number, en: string, zh: string) =>
+    n === 1 ? t('1 ' + en, '1 ' + zh) : t('{n} ' + en + 's', '{n} ' + zh).replace('{n}', String(n))
   const hasUnder = list.some((b) => b.groups.some((g) => g.kind === 'under'))
   const action = counts.rows
-    ? `Add ${counts.rows}`
+    ? t('Add {n}', '添加 {n}').replace('{n}', String(counts.rows))
     : counts.lines
-      ? `Draw ${plural(counts.lines, 'line')}`
-      : 'Add'
+      ? t('Draw {n}', '绘制 {n}').replace('{n}', count(counts.lines, 'line', '条依赖线'))
+      : t('Add', '添加')
 
   return (
     <PopoverContent
@@ -213,13 +215,19 @@ export function BringWindow({
       className="flex max-h-[70vh] w-96 flex-col gap-3 overflow-y-auto p-3 text-[13px]"
       onEscapeKeyDown={onClose}
       onInteractOutside={onClose}
-      aria-label="Bring along"
+      aria-label={t('Bring along', '一并移到')}
     >
       {list.map((block) => (
         <div key={block.id} className="flex flex-col gap-1.5">
           <div className="font-medium">
-            Bring along with{' '}
-            {block.keys.size === 1 ? [...block.keys][0] : `${block.keys.size} ${block.title}s`}?
+            {block.keys.size === 1
+              ? t('Bring along with {key}?', '要一并移到 {key} 的相关任务吗？').replace(
+                  '{key}',
+                  [...block.keys][0],
+                )
+              : t('Bring along with {n} {type}?', '要一并移到这 {n} 个{type}的相关任务吗？')
+                  .replace('{n}', String(block.keys.size))
+                  .replace('{type}', block.title)}
           </div>
           {(['under', 'link'] as const).map((kind) => {
             const groups = block.groups.filter((g) => g.kind === kind)
@@ -227,7 +235,7 @@ export function BringWindow({
             return (
               <div key={kind} className="flex flex-col gap-1">
                 <div className="text-muted-foreground mt-1 text-[11px] font-medium tracking-wide uppercase">
-                  {kind === 'under' ? 'Under it' : 'Linked'}
+                  {kind === 'under' ? t('Under it', '下级任务') : t('Linked', '关联任务')}
                 </div>
                 {groups.map((g) => (
                   <div key={g.id} className="flex flex-col gap-1">
@@ -238,7 +246,11 @@ export function BringWindow({
                       />
                       <span className="flex-1">{g.label}</span>
                       <span className="text-muted-foreground tabular-nums">
-                        {g.planned ? `${g.count - g.planned} new of ${g.count}` : g.count}
+                        {g.planned
+                          ? t('{fresh} new of {n}', '{n} 个中有 {fresh} 个是新的')
+                              .replace('{fresh}', String(g.count - g.planned))
+                              .replace('{n}', String(g.count))
+                          : g.count}
                       </span>
                     </label>
                     {kind === 'link' && choice[block.id].ticked.has(g.id) && (
@@ -247,7 +259,7 @@ export function BringWindow({
                           checked={choice[block.id].lines.has(g.id)}
                           onCheckedChange={(on) => flip(block.id, 'lines', g.id, on === true)}
                         />
-                        <span>as dependency lines</span>
+                        <span>{t('as dependency lines', '显示为依赖线')}</span>
                       </label>
                     )}
                   </div>
@@ -268,7 +280,12 @@ export function BringWindow({
                   })
                 }
               />
-              <span>Do the same for every {block.title} in this plan</span>
+              <span>
+                {t(
+                  'Do the same for every {name} in this plan',
+                  '对此计划中的每个{name}都这样做',
+                ).replace('{name}', block.title)}
+              </span>
             </label>
           )}
         </div>
@@ -276,17 +293,28 @@ export function BringWindow({
       {hasUnder && (
         <label className="flex items-center gap-2 border-t pt-2.5">
           <Checkbox checked={deeper} onCheckedChange={(on) => setDeeper(on === true)} />
-          <span className="flex-1">And what is under them too</span>
+          <span className="flex-1">{t('And what is under them too', '连同它们的下级任务')}</span>
           <span className="text-muted-foreground tabular-nums">
-            {!deeper ? '' : next.isError ? 'not available' : waiting ? '…' : second.items.length}
+            {!deeper
+              ? ''
+              : next.isError
+                ? t('not available', '不可用')
+                : waiting
+                  ? '…'
+                  : second.items.length}
           </span>
         </label>
       )}
       {(counts.already > 0 || counts.left > 0) && (
         <p className="text-muted-foreground">
           {[
-            counts.already && `${plural(counts.already, 'task')} already in the plan`,
-            counts.left && `${counts.left} left out: the plan is full or too deep`,
+            counts.already &&
+              `${count(counts.already, 'task', '个任务')} ${t('already in the plan', '已在计划中')}`,
+            counts.left &&
+              `${t('{n} left out', '{n} 个未加入').replace('{n}', String(counts.left))}: ${t(
+                'the plan is full or too deep',
+                '计划已满或层级过深',
+              )}`,
           ]
             .filter(Boolean)
             .join('. ')}
@@ -295,7 +323,7 @@ export function BringWindow({
       )}
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          {later ? 'Cancel' : 'Just the tasks'}
+          {later ? t('Cancel', '取消') : t('Just the tasks', '只添加任务')}
         </Button>
         <span className="flex-1" />
         <Button

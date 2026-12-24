@@ -5,6 +5,7 @@ import { HEADER, ROW_HEIGHT } from '@/modules/gantt/rows'
 import type { Span } from '@/modules/gantt/timeline'
 import { useZoom } from '@/modules/expanded'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n'
 
 /** A visible row's bar in timeline pixels, below the header. */
 export type BarPlace = { left: number; right: number; y: number; span: Span }
@@ -26,6 +27,7 @@ const ARROW = 6
 
 /** Dependency lines over the rows; a conflicting one is drawn in the warning color. */
 export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }: Props) {
+  const t = useT()
   const lines = links.flatMap((link) => {
     const from = bars.get(link.from)
     const to = bars.get(link.to)
@@ -75,7 +77,11 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
               strokeWidth={10}
               tabIndex={0}
               role="button"
-              aria-label={conflict ? 'Dependency, starts too early' : 'Dependency'}
+              aria-label={
+                conflict
+                  ? t('Dependency, starts too early', '依赖：开始时间过早')
+                  : t('Dependency', '依赖')
+              }
               className="cursor-pointer outline-none"
               style={{ pointerEvents: 'stroke' }}
               onPointerDown={(event) => {
@@ -104,8 +110,8 @@ export function Links({ links, bars, wire, picked, onPick, onRemove, rowHeight }
       {chosen && (
         <button
           type="button"
-          aria-label="Remove the dependency"
-          title="Remove the dependency"
+          aria-label={t('Remove the dependency', '移除依赖')}
+          title={t('Remove the dependency', '移除依赖')}
           onClick={() => onRemove(chosen.link.id)}
           className="bg-card text-muted-foreground hover:text-foreground absolute z-20 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm"
           style={{ left: Math.max(chosen.mid.x, 8), top: HEADER + chosen.mid.y }}
@@ -127,6 +133,7 @@ export function ConnectHandle({
   onWire: (wire: { from: Point; to: Point } | null) => void
   onDrop: (target: Element | null) => void
 }) {
+  const t = useT()
   const getZoom = useZoom()
   const drag = useRef<{ x: number; y: number; zoom: number } | null>(null)
   const from = { x: bar.right, y: bar.y }
@@ -137,8 +144,11 @@ export function ConnectHandle({
   return (
     <span
       role="button"
-      aria-label="Drag to another task to link it"
-      title="Drag to another task: it starts after this one"
+      aria-label={t('Drag to another task to link it', '拖到另一个任务以建立依赖')}
+      title={t(
+        'Drag to another task: it starts after this one',
+        '拖到另一个任务：该任务将在本任务之后开始',
+      )}
       onPointerDown={(event) => {
         event.stopPropagation()
         event.currentTarget.setPointerCapture(event.pointerId)

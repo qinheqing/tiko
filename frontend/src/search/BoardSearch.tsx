@@ -7,6 +7,7 @@ import { flyTo, reducedMotion, rememberView } from '@/canvas/fly'
 import type { AppEdge, AppNode } from '@/canvas/types'
 import { followBoardLink, isHere, parseBoardLink } from '@/lib/board-links'
 import { useShortcut } from '@/lib/shortcuts'
+import { useT } from '@/lib/i18n'
 import { useCommandList, type Command } from './commands'
 import { buildIndex, type Entry } from './index'
 import {
@@ -44,6 +45,7 @@ type Props = {
 }
 
 export function BoardSearch({ boardId, nodes, edges, tasks, onJump, onSelect }: Props) {
+  const t = useT()
   const open = useSearchOpen()
   const commands = useCommandList()
   const flow = useReactFlow()
@@ -87,8 +89,10 @@ export function BoardSearch({ boardId, nodes, edges, tasks, onJump, onSelect }: 
       const entry = here && index.find((e) => e.target === link.element)
       const name = commands.find((c) => c.id === `board:${link.board}`)?.title
       const title = here
-        ? `Go to ${entry && entry.text.trim() ? `"${firstLine(entry.text)}"` : 'the linked element'}`
-        : (name ?? 'Go to the linked board')
+        ? entry && entry.text.trim()
+          ? t('Go to "{text}"', '前往“{text}”').replace('{text}', firstLine(entry.text))
+          : t('Go to the linked element', '前往链接指向的元素')
+        : (name ?? t('Go to the linked board', '前往链接指向的画板'))
       return {
         id: 'link',
         title,
@@ -97,7 +101,7 @@ export function BoardSearch({ boardId, nodes, edges, tasks, onJump, onSelect }: 
         run: () => followBoardLink(link),
       }
     },
-    [index, commands],
+    [index, commands, t],
   )
 
   const finish = () => {

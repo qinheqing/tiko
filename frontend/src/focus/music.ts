@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { t } from '@/lib/i18n'
 import { newId } from '@/lib/id'
 import * as library from './library'
 import type { Mode } from './timer'
@@ -11,6 +12,8 @@ export interface Track {
   duration?: number
   /** Set for the user's own tracks, which live in IndexedDB. */
   id?: string
+  /** Chinese title of a built-in track. */
+  zh?: string
   /** An own track the browser refused to keep; it plays until the tab closes. */
   unsaved?: boolean
 }
@@ -27,17 +30,43 @@ export const trackKey = (track: Track) => track.id ?? track.src
 export const BUILT_IN: Track[] = [
   {
     title: 'Laundry On The Wire',
+    zh: '晾衣绳上',
     author: 'HoliznaCC0',
     src: '/music/laundry-on-the-wire.mp3',
     duration: 180,
   },
-  { title: 'Keeping Cool', author: 'HoliznaCC0', src: '/music/keeping-cool.mp3', duration: 153 },
-  { title: 'First Snow', author: 'HoliznaCC0', src: '/music/first-snow.mp3', duration: 174 },
-  { title: '2 Hour Delay', author: 'HoliznaCC0', src: '/music/2-hour-delay.mp3', duration: 132 },
-  { title: 'Families', author: 'HoliznaCC0', src: '/music/families.mp3', duration: 144 },
-  { title: 'Autumn', author: 'HoliznaCC0', src: '/music/autumn.mp3', duration: 170 },
+  {
+    title: 'Keeping Cool',
+    zh: '保持清凉',
+    author: 'HoliznaCC0',
+    src: '/music/keeping-cool.mp3',
+    duration: 153,
+  },
+  {
+    title: 'First Snow',
+    zh: '初雪',
+    author: 'HoliznaCC0',
+    src: '/music/first-snow.mp3',
+    duration: 174,
+  },
+  {
+    title: '2 Hour Delay',
+    zh: '延误两小时',
+    author: 'HoliznaCC0',
+    src: '/music/2-hour-delay.mp3',
+    duration: 132,
+  },
+  {
+    title: 'Families',
+    zh: '家人们',
+    author: 'HoliznaCC0',
+    src: '/music/families.mp3',
+    duration: 144,
+  },
+  { title: 'Autumn', zh: '秋天', author: 'HoliznaCC0', src: '/music/autumn.mp3', duration: 170 },
   {
     title: 'Lofi Hip Hop Loop',
+    zh: 'Lofi 嘻哈循环',
     author: 'omfgdude',
     src: '/music/lofi-hip-hop-loop.mp3',
     duration: 128,
@@ -211,7 +240,7 @@ function fromStored(stored: library.StoredTrack): Track {
   return {
     id: stored.id,
     title: stored.title,
-    author: 'Your file',
+    author: t('Your file', '你的文件'),
     src: URL.createObjectURL(stored.file),
     duration: stored.duration,
   }
@@ -277,13 +306,26 @@ export async function addFiles(files: Iterable<File>) {
     unsaved: results[i].status === 'rejected',
   }))
   const tracks = [...current().tracks, ...own]
+  const titles = failed.map((f) => f.title).join(', ')
   const why = failed.some((f) => library.isQuotaError(f.error))
-    ? 'browser storage is full'
-    : 'the browser blocks storage for this site'
+    ? t('browser storage is full', '浏览器存储空间已满')
+    : t('the browser blocks storage for this site', '浏览器禁止此网站使用存储')
   set({
     tracks,
     saveError: failed.length
-      ? `Couldn't keep ${failed.map((f) => f.title).join(', ')}: ${why}. ${failed.length > 1 ? 'They play' : 'It plays'} until you close the tab.`
+      ? failed.length > 1
+        ? t(
+            "Couldn't keep {titles}: {why}. They play until you close the tab.",
+            '无法保存 {titles}：{why}。关闭标签页前它们仍可播放。',
+          )
+            .replace('{titles}', titles)
+            .replace('{why}', why)
+        : t(
+            "Couldn't keep {titles}: {why}. It plays until you close the tab.",
+            '无法保存 {titles}：{why}。关闭标签页前它仍可播放。',
+          )
+            .replace('{titles}', titles)
+            .replace('{why}', why)
       : undefined,
   })
   pick(tracks.length - stored.length)

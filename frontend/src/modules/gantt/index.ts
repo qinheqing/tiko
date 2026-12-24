@@ -3,11 +3,20 @@ import { GanttControls, GanttModule } from '@/modules/gantt/GanttModule'
 import { acceptCard, bodyHeight, panelSticks, rowTask, timelineLeft } from '@/modules/gantt/rows'
 import { ganttDefaults, ganttSchema } from '@/modules/gantt/schema'
 import { defineModule } from '@/modules/types'
+import { t } from '@/lib/i18n'
 
 export const gantt = defineModule({
   kind: 'gantt',
-  name: 'Gantt',
-  description: 'Plan live tasks on a timeline with quarters, months and weeks.',
+  // Read when shown, so the gallery and the node follow the interface language.
+  get name() {
+    return t('Gantt', '甘特图')
+  },
+  get description() {
+    return t(
+      'Plan live tasks on a timeline with quarters, months and weeks.',
+      '在按季度、月和周划分的时间轴上规划实时任务。',
+    )
+  },
   Icon: ChartGantt,
   size: { width: 960, height: 320 },
   minSize: { width: 480, height: 200 },

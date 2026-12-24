@@ -3,6 +3,7 @@ import { leafDone } from '@/modules/gantt/done'
 import type { Row } from '@/modules/gantt/rows'
 import type { Stage } from '@/modules/gantt/stages'
 import { subtreeEnd } from '@/modules/gantt/tree'
+import { t } from '@/lib/i18n'
 
 export type FlagKind = 'risk' | 'blocker'
 export type Flag = NonNullable<Stage['flag']>
@@ -47,8 +48,15 @@ export function branchFlags(
 
 /** "1 blocker, 2 risks" */
 export function flagsText(flags: Flags) {
-  const part = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '')
-  return [part(flags.blocker, 'blocker'), part(flags.risk, 'risk')].filter(Boolean).join(', ')
+  const part = (n: number, en: string, zh: string) =>
+    n
+      ? t('{n} ' + en + '{s}', '{n} ' + zh)
+          .replace('{n}', String(n))
+          .replace('{s}', n === 1 ? '' : 's')
+      : ''
+  return [part(flags.blocker, 'blocker', '个阻塞'), part(flags.risk, 'risk', '个风险')]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /** A flag set from the popover: the reason trimmed, an empty one left out. */

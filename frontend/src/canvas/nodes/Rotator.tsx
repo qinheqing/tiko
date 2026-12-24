@@ -1,4 +1,5 @@
 import { useReactFlow, useStore, useUpdateNodeInternals } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -83,6 +84,7 @@ export function Rotator({
 }
 
 function Spots({ id, rotation }: { id: string; rotation: number }) {
+  const t = useT()
   const zoom = useStore((state) => state.transform[2])
   const { updateNodeData } = useReactFlow()
   const start = useRef<{ angle: number; rotation: number } | null>(null)
@@ -108,8 +110,15 @@ function Spots({ id, rotation }: { id: string; rotation: number }) {
       <div
         key={`${top}-${left}`}
         role={icon ? 'button' : undefined}
-        aria-label={icon ? 'Rotate' : undefined}
-        title={icon ? 'Rotate (Shift or arrow keys: 15° steps)' : undefined}
+        aria-label={icon ? t('Rotate', '旋转') : undefined}
+        title={
+          icon
+            ? t(
+                'Rotate (Shift or arrow keys: 15° steps)',
+                '旋转（按住 Shift 或用方向键：每次 15°）',
+              )
+            : undefined
+        }
         className="nodrag nopan text-muted-foreground hover:text-foreground absolute flex items-center justify-center"
         style={{
           width: size,

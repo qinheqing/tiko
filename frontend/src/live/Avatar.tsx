@@ -1,4 +1,5 @@
 import { initials, type PresenceUser } from '@/live/presence'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 /** A person on the board: their initials on their color. The same in the top bar and at a cursor. */
@@ -30,10 +31,14 @@ const SHOWN = 5
 
 /** Who else has the board open, in the top bar. */
 export function Faces({ people }: { people: PresenceUser[] }) {
+  const t = useT()
   if (people.length === 0) return null
   const rest = people.slice(SHOWN)
   return (
-    <div className="mr-1 ml-1 flex items-center" aria-label="People on this board">
+    <div
+      className="mr-1 ml-1 flex items-center"
+      aria-label={t('People on this board', '此画板上的成员')}
+    >
       {people.slice(0, SHOWN).map((user) => (
         <Avatar key={user.id} user={user} title className="ring-card -ml-1 ring-2 first:ml-0" />
       ))}

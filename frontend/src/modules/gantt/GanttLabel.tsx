@@ -27,6 +27,8 @@ import { BoardSourceMark } from '@/sources/SourceMark'
 import { useTaskLinkProps } from '@/lib/task-links'
 import { useReadOnly } from '@/canvas/readonly'
 import { flagsText, worst, type Flags } from '@/modules/gantt/flags'
+import { useT } from '@/lib/i18n'
+import { fill } from '@/modules/text'
 
 type Props = {
   row: Row
@@ -88,6 +90,7 @@ export function GanttLabel({
   progress,
   flags,
 }: Props) {
+  const t = useT()
   const readOnly = useReadOnly()
   const linkProps = useTaskLinkProps()
   const { mixed } = useContext(BoardSourcesContext)
@@ -106,7 +109,7 @@ export function GanttLabel({
   }
 
   const done = task?.status_category === 'done'
-  const name = row.key ?? (row.title || 'row')
+  const name = row.key ?? (row.title || t('row', '行'))
   return (
     <div
       onPointerDown={down}
@@ -132,7 +135,10 @@ export function GanttLabel({
       {hasChildren ? (
         <button
           type="button"
-          aria-label={`${row.collapsed ? 'Expand' : 'Collapse'} ${name}`}
+          aria-label={fill(
+            row.collapsed ? t('Expand {name}', '展开{name}') : t('Collapse {name}', '折叠{name}'),
+            { name },
+          )}
           aria-expanded={!row.collapsed}
           onClick={onToggle}
           className="text-muted-foreground hover:text-foreground pointer-events-auto -mx-0.5 shrink-0 rounded-sm"
@@ -151,10 +157,20 @@ export function GanttLabel({
           checked={leafDone}
           disabled={!onDone}
           onCheckedChange={(checked) => onDone?.(checked === true)}
-          aria-label={`${leafDone ? 'Mark not done' : 'Mark done'}: ${name}`}
+          aria-label={t('{action}: {name}', '{action}：{name}')
+            .replace(
+              '{action}',
+              leafDone ? t('Mark not done', '标记为未完成') : t('Mark done', '标记为完成'),
+            )
+            .replace('{name}', name)}
           title={
             row.key
-              ? `${leafDone ? 'Done' : 'Open'} in ${task ? sourceName(task.source) : 'the tracker'}`
+              ? fill(
+                  leafDone
+                    ? t('Done in {tracker}', '{tracker}中已完成')
+                    : t('Open in {tracker}', '{tracker}中未完成'),
+                  { tracker: task ? sourceName(task.source) : t('the tracker', '跟踪器') },
+                )
               : undefined
           }
           className={cn(
@@ -195,7 +211,7 @@ export function GanttLabel({
           )}
           <span className={cn('truncate', done && 'line-through')} title={task?.summary}>
             {task?.state === 'not_found'
-              ? 'not found'
+              ? t('not found', '未找到')
               : task?.state === 'no_token'
                 ? [
                     task.summary,
@@ -204,7 +220,12 @@ export function GanttLabel({
                     .filter(Boolean)
                     .join(' · ')
                 : task?.state === 'not_connected'
-                  ? [task.summary, `${sourceName(task.source)} is not connected here`]
+                  ? [
+                      task.summary,
+                      fill(t('{tracker} is not connected here', '尚未在此连接{tracker}'), {
+                        tracker: sourceName(task.source),
+                      }),
+                    ]
                       .filter(Boolean)
                       .join(' · ')
                   : task?.summary}
@@ -215,7 +236,7 @@ export function GanttLabel({
           autoFocus
           defaultValue={row.title}
           maxLength={200}
-          aria-label="Row title"
+          aria-label={t('Row title', '行标题')}
           className="bg-background min-w-0 flex-1 rounded-sm border px-1 outline-none"
           onBlur={(event) => {
             setEditing(false)
@@ -235,12 +256,15 @@ export function GanttLabel({
             leafDone && 'text-muted-foreground line-through',
           )}
         >
-          {row.title || 'Untitled'}
+          {row.title || t('Untitled', '无标题')}
         </span>
       )}
       {progress && progress.total > 0 && (
         <span
-          title={`${progress.done} of ${progress.total} done`}
+          title={fill(t('{done} of {total} done', '已完成 {done}/{total}'), {
+            done: progress.done,
+            total: progress.total,
+          })}
           className={cn(
             'text-muted-foreground shrink-0 pl-1 text-[12px] tabular-nums',
             progress.done === progress.total && 'text-status-done-foreground font-medium',
@@ -255,23 +279,53 @@ export function GanttLabel({
         // Out of sight but in the tab order: hover or keyboard focus shows them.
         className="bg-panel sr-only ml-auto shrink-0 items-center focus-within:not-sr-only focus-within:flex group-hover/label:not-sr-only group-hover/label:flex"
       >
-        {url && <RowAction label={`Open ${name} in the tracker`} Icon={ExternalLink} href={url} />}
+        {url && (
+          <RowAction
+            label={fill(t('Open {name} in the tracker', '在跟踪器中打开{name}'), { name })}
+            Icon={ExternalLink}
+            href={url}
+          />
+        )}
         {follow !== undefined && onFollow && (
           <RowAction
-            label={follow ? `Keep own dates for ${name}` : `Follow tracker dates for ${name}`}
+            label={
+              follow
+                ? fill(t('Keep own dates for {name}', '{name}保留自己的日期'), { name })
+                : fill(t('Follow tracker dates for {name}', '{name}跟随跟踪器的日期'), { name })
+            }
             Icon={follow ? PinOff : CalendarSync}
             onClick={() => onFollow(!follow)}
           />
         )}
         {onBring && (
-          <RowAction label={`Bring along with ${name}…`} Icon={ListTree} onClick={onBring} />
+          <RowAction
+            label={fill(t('Bring along with {name}…', '连同{name}一并移到…'), { name })}
+            Icon={ListTree}
+            onClick={onBring}
+          />
         )}
-        <RowAction label={`Add a task under ${name}`} Icon={ListPlus} onClick={onAddChild} />
+        <RowAction
+          label={fill(t('Add a task under {name}', '在{name}下添加任务'), { name })}
+          Icon={ListPlus}
+          onClick={onAddChild}
+        />
         {depth > 0 && (
-          <RowAction label={`Outdent ${name}`} Icon={ListIndentDecrease} onClick={onOutdent} />
+          <RowAction
+            label={fill(t('Outdent {name}', '减少{name}的缩进'), { name })}
+            Icon={ListIndentDecrease}
+            onClick={onOutdent}
+          />
         )}
-        <RowAction label={`Indent ${name}`} Icon={ListIndentIncrease} onClick={onIndent} />
-        <RowAction label={`Remove ${name}`} Icon={X} onClick={onRemove} />
+        <RowAction
+          label={fill(t('Indent {name}', '增加{name}的缩进'), { name })}
+          Icon={ListIndentIncrease}
+          onClick={onIndent}
+        />
+        <RowAction
+          label={fill(t('Remove {name}', '移除{name}'), { name })}
+          Icon={X}
+          onClick={onRemove}
+        />
       </span>
     </div>
   )

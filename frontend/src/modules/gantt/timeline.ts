@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n'
+
 /** Calendar days as whole numbers since 1970-01-01, so date math is integer math. */
 export type Day = number
 
@@ -8,22 +10,51 @@ export type Cell = { label: string; from: number; span: number; weekend?: boolea
 const MS_PER_DAY = 86_400_000
 export const MAX_RANGE_DAYS = 1096
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+const WEEKDAYS: [string, string][] = [
+  ['Mon', '周一'],
+  ['Tue', '周二'],
+  ['Wed', '周三'],
+  ['Thu', '周四'],
+  ['Fri', '周五'],
+  ['Sat', '周六'],
+  ['Sun', '周日'],
 ]
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_NAMES: [string, string][] = [
+  ['January', '1月'],
+  ['February', '2月'],
+  ['March', '3月'],
+  ['April', '4月'],
+  ['May', '5月'],
+  ['June', '6月'],
+  ['July', '7月'],
+  ['August', '8月'],
+  ['September', '9月'],
+  ['October', '10月'],
+  ['November', '11月'],
+  ['December', '12月'],
+]
+const MONTHS: [string, string][] = [
+  ['Jan', '1月'],
+  ['Feb', '2月'],
+  ['Mar', '3月'],
+  ['Apr', '4月'],
+  ['May', '5月'],
+  ['Jun', '6月'],
+  ['Jul', '7月'],
+  ['Aug', '8月'],
+  ['Sep', '9月'],
+  ['Oct', '10月'],
+  ['Nov', '11月'],
+  ['Dec', '12月'],
+]
+
+/** The month and the year, "October 2026". */
+const monthLabel = (day: Day) => {
+  const { year, month } = parts(day)
+  return t('{month} {year}', '{year}年{month}')
+    .replace('{month}', t(...MONTH_NAMES[month]))
+    .replace('{year}', String(year))
+}
 
 export function parseDay(iso: string): Day {
   const [y, m, d] = iso.split('-').map(Number)
@@ -119,8 +150,10 @@ const nextQuarter = (day: Day) => quarterBounds(quarterIndex(day) + 1).start
 
 const nextYear = (day: Day) => monthStart(parts(day).year + 1, 0)
 
-const quarterLabel = (day: Day) => `Q${(quarterIndex(day) % 4) + 1} ${parts(day).year}`
-const monthLabel = (day: Day) => `${MONTH_NAMES[parts(day).month]} ${parts(day).year}`
+const quarterLabel = (day: Day) =>
+  t('Q{n} {year}', '{year}年 Q{n}')
+    .replace('{n}', String((quarterIndex(day) % 4) + 1))
+    .replace('{year}', String(parts(day).year))
 
 // "5–9": a week's first and last shown day; months sit in the row above.
 const dayRange = (from: Day, to: Day) =>
@@ -172,7 +205,7 @@ export function header(
   }
   return {
     top: cells(start, end, nextQuarter, quarterLabel),
-    bottom: cells(start, end, nextMonth, (day) => MONTHS[parts(day).month]),
+    bottom: cells(start, end, nextMonth, (day) => t(...MONTHS[parts(day).month])),
   }
 }
 
@@ -292,13 +325,24 @@ export function newSpan(range: Span, at?: Day, now = today()): Span {
 /** "Mon Oct 5", with the year when asked. */
 export function formatDate(day: Day, year = false) {
   const { year: y, month, date } = parts(day)
-  return `${WEEKDAYS[weekday(day)]} ${MONTHS[month]} ${date}${year ? `, ${y}` : ''}`
+  return t('{weekday} {month} {date}{year}', '{month}{date}日 {weekday}{year}')
+    .replace('{weekday}', t(...WEEKDAYS[weekday(day)]))
+    .replace('{month}', t(...MONTHS[month]))
+    .replace('{date}', String(date))
+    .replace('{year}', year ? t(', {y}', ' {y}年').replace('{y}', String(y)) : '')
 }
 
 /** "Mon Oct 5 – Fri Oct 16 · 12 days"; years only when the span crosses one. */
 export function formatSpan(span: Span, days = rangeDays(span.start, span.end)) {
-  const length = `${days} ${days === 1 ? 'day' : 'days'}`
-  if (span.start === span.end) return `${formatDate(span.start)} · ${length}`
+  const length =
+    days === 1 ? t('1 day', '1 天') : t('{n} days', '{n} 天').replace('{n}', String(days))
+  if (span.start === span.end)
+    return t('{date} · {length}', '{date} · {length}')
+      .replace('{date}', formatDate(span.start))
+      .replace('{length}', length)
   const years = parts(span.start).year !== parts(span.end).year
-  return `${formatDate(span.start, years)} – ${formatDate(span.end, years)} · ${length}`
+  return t('{from} – {to} · {length}', '{from} – {to} · {length}')
+    .replace('{from}', formatDate(span.start, years))
+    .replace('{to}', formatDate(span.end, years))
+    .replace('{length}', length)
 }

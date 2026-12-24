@@ -160,6 +160,7 @@ import { useRowView } from '@/modules/gantt/useRowWindow'
 import { Windowed } from '@/modules/gantt/Windowed'
 import { ColumnResizer } from '@/modules/gantt/ColumnResizer'
 import { cn } from '@/lib/utils'
+import { getLang, t, useT } from '@/lib/i18n'
 import { didOnboarding } from '@/onboarding/done'
 import { usePlanning } from '@/planning/context'
 import { openSettings } from '@/settings/store'
@@ -174,11 +175,11 @@ const EJECTED = { card: 96, note: 200, gap: 16 }
 const PICKED = 'tiko:gantt-rows-picked'
 // A label narrower than this would be clipped to nonsense, so the cell stays blank.
 const MIN_LABEL_PX = 40
-const SCALES: { scale: Scale; label: string }[] = [
-  { scale: 'day', label: 'Days' },
-  { scale: 'week', label: 'Weeks' },
-  { scale: 'month', label: 'Months' },
-  { scale: 'quarter', label: 'Quarters' },
+const scales = (t: (en: string, zh: string) => string): { scale: Scale; label: string }[] => [
+  { scale: 'day', label: t('Days', '日') },
+  { scale: 'week', label: t('Weeks', '周') },
+  { scale: 'month', label: t('Months', '月') },
+  { scale: 'quarter', label: t('Quarters', '季度') },
 ]
 
 /** Header cells in pixels; a cell of hidden weekend days only is left out. */
@@ -223,6 +224,7 @@ export function GanttModule({
   const tasks = useContext(TasksContext)
   // The board's copy of a Gantt open over the board sleeps under it.
   const asleep = useContext(ExpandedIdContext) === id && !expanded
+  const t = useT()
   const planning = usePlanning()
   const readOnly = useReadOnly()
   const taskOf = (row: Row) => {
@@ -351,17 +353,26 @@ export function GanttModule({
     if (pushed.length > 0) {
       toast(
         pushed.length === 1
-          ? 'Moved 1 waiting bar later'
-          : `Moved ${pushed.length} waiting bars later`,
+          ? t('Moved 1 waiting bar later', '已将 1 个等待中的任务条后移')
+          : t('Moved {n} waiting bars later', '已将 {n} 个等待中的任务条后移').replace(
+              '{n}',
+              String(pushed.length),
+            ),
         { id: 'gantt-pushed' },
       )
     }
     if (detached.length === 0) return true
     toast(
       detached.length === 1
-        ? 'The bar keeps your dates now, not the tracker’s'
-        : `${detached.length} bars keep your dates now, not the tracker’s`,
-      { action: { label: 'Undo', onClick: () => setFollow(detached, true) } },
+        ? t(
+            'The bar keeps your dates now, not the tracker’s',
+            '该任务条现在保留你的日期，不再跟随跟踪器',
+          )
+        : t(
+            '{n} bars keep your dates now, not the tracker’s',
+            '{n} 个任务条现在保留你的日期，不再跟随跟踪器',
+          ).replace('{n}', String(detached.length)),
+      { action: { label: t('Undo', '撤销'), onClick: () => setFollow(detached, true) } },
     )
     return true
   }
@@ -416,7 +427,13 @@ export function GanttModule({
   const full = content.rows.length >= MAX_ROWS
   // A disabled button gave no reason, so people took the full plan for a bug.
   const sayFull = () =>
-    toast(`A Gantt holds up to ${MAX_ROWS} rows. Remove some to add more.`, { id: 'gantt-full' })
+    toast(
+      t(
+        'A Gantt holds up to {n} rows. Remove some to add more.',
+        '一个甘特图最多 {n} 行。请移除一些行后再添加。',
+      ).replace('{n}', String(MAX_ROWS)),
+      { id: 'gantt-full' },
+    )
   // A person's own order on screen; the board keeps the order people dragged rows into.
   const [storedSort, setSort] = useSort(id)
   const sort = storedSort.filter(
@@ -471,7 +488,8 @@ export function GanttModule({
         heldIds.has(row.id),
       )
     : shownRows(ordered(content), planning, taskOf)
-  const sayNoMove = () => toast('Clear the sort to move rows', { id: 'gantt-sorted' })
+  const sayNoMove = () =>
+    toast(t('Clear the sort to move rows', '清除排序后才能移动行'), { id: 'gantt-sorted' })
   const capped = expanded ? visible : visible.slice(0, BOARD_ROWS)
   const more = visible.length - capped.length
   const filtered = activeFilters(content, planning.enabled) !== null
@@ -539,11 +557,17 @@ export function GanttModule({
   const told = (out: Landed) => {
     const count = out.added.length + out.moved.length
     return [
-      count && `${count} ${count === 1 ? 'task' : 'tasks'}`,
-      out.lines && `${out.lines} ${out.lines === 1 ? 'line' : 'lines'}`,
+      count &&
+        (count === 1
+          ? t('1 task', '1 个任务')
+          : t('{n} tasks', '{n} 个任务').replace('{n}', String(count))),
+      out.lines &&
+        (out.lines === 1
+          ? t('1 line', '1 条依赖线')
+          : t('{n} lines', '{n} 条依赖线').replace('{n}', String(out.lines))),
     ]
       .filter(Boolean)
-      .join(' and ')
+      .join(t(' and ', '和'))
   }
   const askBring = (asked: Task[], fresh: Set<string>, later = false) =>
     getRelations(
@@ -552,7 +576,13 @@ export function GanttModule({
     )
       .then(async (relations) => {
         if (!Object.keys(relations.sources).length) {
-          if (later) toast('Nothing under or linked to this task in the tracker')
+          if (later)
+            toast(
+              t(
+                'Nothing under or linked to this task in the tracker',
+                '跟踪器中没有该任务的下级或关联任务',
+              ),
+            )
           return
         }
         if (later) return openBring({ asked, relations, fresh, later })
@@ -567,11 +597,20 @@ export function GanttModule({
         if (rest.size) openBring({ asked, relations, fresh, only: rest })
       })
       .catch(() => {
-        if (later) return toast('The tracker did not answer. Try again in a moment.')
+        if (later)
+          return toast(
+            t('The tracker did not answer. Try again in a moment.', '跟踪器没有响应，请稍后重试。'),
+          )
         // Said out loud: a silent miss reads as "nothing linked" when the tracker was only slow.
-        toast('Could not check the tracker for tasks under or linked to it', {
-          action: { label: 'Try again', onClick: () => void askBring(asked, fresh) },
-        })
+        toast(
+          t(
+            'Could not check the tracker for tasks under or linked to it',
+            '无法从跟踪器查询该任务的下级或关联任务',
+          ),
+          {
+            action: { label: t('Try again', '重试'), onClick: () => void askBring(asked, fresh) },
+          },
+        )
       })
   /** Brings what the plan's rules say for these blocks; false when it would not fit. */
   const byRule = async (
@@ -605,16 +644,26 @@ export function GanttModule({
     const what = told(out)
     if (!what) return true
     const keys = ruled.flatMap((b) => [...b.keys])
-    toast(`Added ${keys.length === 1 ? keys[0] : `${keys.length} tasks`} with ${what}`, {
-      action: { label: 'Undo', onClick: () => undoBring(before, out) },
-      cancel: {
-        label: 'Change',
-        onClick: () => {
-          undoBring(before, out)
-          openBring({ asked, relations, fresh, only: new Set(ruled.map((b) => b.id)) })
+    toast(
+      t('Added {keys} with {what}', '已添加{keys}，并一并移到{what}')
+        .replace(
+          '{keys}',
+          keys.length === 1
+            ? keys[0]
+            : t('{n} tasks', '{n} 个任务').replace('{n}', String(keys.length)),
+        )
+        .replace('{what}', what),
+      {
+        action: { label: t('Undo', '撤销'), onClick: () => undoBring(before, out) },
+        cancel: {
+          label: t('Change', '更改'),
+          onClick: () => {
+            undoBring(before, out)
+            openBring({ asked, relations, fresh, only: new Set(ruled.map((b) => b.id)) })
+          },
         },
       },
-    })
+    )
     return true
   }
   const addTasks = (list: Task[]) => {
@@ -643,8 +692,8 @@ export function GanttModule({
     setBring(null)
     const what = told(out)
     if (what) {
-      toast(`Brought ${what} along`, {
-        action: { label: 'Undo', onClick: () => undoBring(before, out) },
+      toast(t('Brought {what} along', '已一并移到{what}').replace('{what}', what), {
+        action: { label: t('Undo', '撤销'), onClick: () => undoBring(before, out) },
       })
     }
   }
@@ -891,7 +940,7 @@ export function GanttModule({
               }}
             >
               <ColumnResizer
-                label="Resize the task column"
+                label={t('Resize the task column', '调整任务列的宽度')}
                 width={labelWidth}
                 min={LABEL_WIDTH.min}
                 max={
@@ -915,10 +964,16 @@ export function GanttModule({
                 <TaskSort keys={sort} onSort={onSort} onClear={() => setSort([])} />
                 {nested && (
                   <>
-                    <FoldAll label="Expand all" onClick={() => fold(foldAll(content, false))}>
+                    <FoldAll
+                      label={t('Expand all', '全部展开')}
+                      onClick={() => fold(foldAll(content, false))}
+                    >
                       <ChevronsUpDown className="size-3.5" />
                     </FoldAll>
-                    <FoldAll label="Collapse all" onClick={() => fold(foldAll(content, true))}>
+                    <FoldAll
+                      label={t('Collapse all', '全部折叠')}
+                      onClick={() => fold(foldAll(content, true))}
+                    >
                       <ChevronsDownUp className="size-3.5" />
                     </FoldAll>
                   </>
@@ -929,14 +984,14 @@ export function GanttModule({
                   className="text-muted-foreground bg-muted shrink-0 border-b px-3 leading-8 font-medium"
                   style={{ height: lane }}
                 >
-                  Time off
+                  {t('Time off', '请假')}
                 </div>
               )}
               <div
                 ref={rowsEl}
                 data-gantt-rows
                 role="listbox"
-                aria-label="Rows"
+                aria-label={t('Rows', '行')}
                 aria-multiselectable
                 className="relative"
               >
@@ -1019,7 +1074,11 @@ export function GanttModule({
                   style={{ height }}
                   onClick={() => expandModule?.(id)}
                 >
-                  {more === 1 ? '1 more row' : `${more} more rows`} · Expand
+                  {more === 1
+                    ? t('1 more row', '还有 1 行')
+                    : t('{n} more rows', '还有 {n} 行').replace('{n}', String(more))}
+                  {' · '}
+                  {t('Expand', '展开')}
                 </button>
               )}
               {expanded && (
@@ -1122,7 +1181,7 @@ export function GanttModule({
                 <div
                   key={day}
                   data-gantt-day-off
-                  title="Day off"
+                  title={t('Day off', '休假日')}
                   className="bg-muted/60 absolute inset-y-0"
                   style={{ left: xOf(axis, day), width: axis.px }}
                 />
@@ -1136,7 +1195,7 @@ export function GanttModule({
               <div
                 ref={todayLine}
                 data-testid="gantt-today"
-                title="Today"
+                title={t('Today', '今天')}
                 className="bg-primary pointer-events-none absolute bottom-0 z-10 w-px"
                 style={{
                   left: xOf(axis, now) + (axis.working && isWeekend(now) ? 0 : axis.px / 2),
@@ -1270,8 +1329,11 @@ export function GanttModule({
                 style={{ height: ROW_HEIGHT }}
               >
                 {filtered && content.rows.length > 0
-                  ? 'No tasks match these filters.'
-                  : 'Drop cards here, or add a task or a row.'}
+                  ? t('No tasks match these filters.', '没有符合这些筛选条件的任务。')
+                  : t(
+                      'Drop cards here, or add a task or a row.',
+                      '将卡片拖到这里，或添加一个任务或一行。',
+                    )}
               </p>
             )}
             {selected && !expanded && extenders}
@@ -1301,17 +1363,27 @@ function ownsKey(event: KeyboardEvent, root: HTMLElement | null) {
 
 /** How a bar's dates relate to the tracker's, for its look and its tooltip. */
 function trackerNotes(row: Row, parent: boolean, task: Task | undefined, off: Tracked | null) {
-  if (off) return { notes: [`Tracker: ${trackerDates(off)}`] }
+  if (off)
+    return {
+      notes: [t('Tracker: {dates}', '跟踪器：{dates}').replace('{dates}', trackerDates(off))],
+    }
   if (!follows(row, parent) || task?.state !== 'ok') return {}
   const tracked = trackerSpan(task)
-  if (!tracked) return { notes: ['The tracker has no dates for this task'] }
+  if (!tracked)
+    return { notes: [t('The tracker has no dates for this task', '跟踪器中没有该任务的日期')] }
   const guess = {
-    start: 'Start is a guess: the tracker has only a due date',
-    end: 'End is a guess: the tracker has only a start date',
+    start: t(
+      'Start is a guess: the tracker has only a due date',
+      '开始日期为推测值：跟踪器只有截止日期',
+    ),
+    end: t(
+      'End is a guess: the tracker has only a start date',
+      '结束日期为推测值：跟踪器只有开始日期',
+    ),
   }
   return {
     guess: tracked.guess,
-    notes: [tracked.guess ? guess[tracked.guess] : 'Dates from the tracker'],
+    notes: [tracked.guess ? guess[tracked.guess] : t('Dates from the tracker', '日期来自跟踪器')],
   }
 }
 
@@ -1366,6 +1438,7 @@ function DriftGhost({
   /** A parent spans its children; a viewer who cannot edit just reads the dates. */
   parent: boolean
 }) {
+  const t = useT()
   const [hovered, setHovered] = useState(false)
   const [open, setOpen] = useState(false)
   const box = ghostBox(tracked, axis)
@@ -1376,7 +1449,10 @@ function DriftGhost({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={`Tracker dates: ${trackerDates(tracked)}`}
+            aria-label={t('Tracker dates: {dates}', '跟踪器日期：{dates}').replace(
+              '{dates}',
+              trackerDates(tracked),
+            )}
             className={cn(HIT, 'z-[1] cursor-pointer')}
             style={{ ...box, clipPath: aroundBar(box.width, box.left, bar) }}
             onPointerEnter={() => setHovered(true)}
@@ -1385,12 +1461,12 @@ function DriftGhost({
         </PopoverTrigger>
         <PopoverContent side="top" className="flex w-auto max-w-64 flex-col gap-2 p-3 text-[13px]">
           <p>
-            <span className="text-muted-foreground">In the tracker: </span>
+            <span className="text-muted-foreground">{t('In the tracker: ', '跟踪器中：')}</span>
             {trackerDates(tracked)}
           </p>
           {onFollow ? (
             <Button size="sm" variant="outline" onClick={onFollow}>
-              Follow tracker dates
+              {t('Follow tracker dates', '跟随跟踪器日期')}
             </Button>
           ) : onSpread ? (
             <>
@@ -1403,18 +1479,24 @@ function DriftGhost({
                   setOpen(false)
                 }}
               >
-                Fit stages to tracker dates
+                {t('Fit stages to tracker dates', '让阶段适配跟踪器日期')}
               </Button>
               <p className="text-muted-foreground text-[12px]">
                 {canSpread
-                  ? 'Stages share the dates equally, then adjust them as you need.'
-                  : 'The tracker dates have fewer days than the row has stages.'}
+                  ? t(
+                      'Stages share the dates equally, then adjust them as you need.',
+                      '各阶段平分这些日期，之后可按需调整。',
+                    )
+                  : t(
+                      'The tracker dates have fewer days than the row has stages.',
+                      '跟踪器日期的天数少于该行的阶段数。',
+                    )}
               </p>
             </>
           ) : (
             parent && (
               <p className="text-muted-foreground text-[12px]">
-                Rows with children keep their own dates.
+                {t('Rows with children keep their own dates.', '有下级行的行保留自己的日期。')}
               </p>
             )
           )}
@@ -1453,13 +1535,22 @@ function ExtendButton({
   disabled: boolean
   onClick: () => void
 }) {
-  const label = `Add a ${unit} ${side === 'start' ? 'before' : 'after'}`
+  const t = useT()
+  const units: Record<string, string> = {
+    week: t('week', '周'),
+    month: t('month', '月'),
+    quarter: t('quarter', '季度'),
+    year: t('year', '年'),
+  }
+  const label = t('Add a {unit} {side}', '在{side}添加一个{unit}')
+    .replace('{unit}', units[unit] ?? unit)
+    .replace('{side}', side === 'start' ? t('before', '之前') : t('after', '之后'))
   return (
     <Button
       variant="outline"
       size="icon"
       aria-label={label}
-      title={disabled ? 'The range is limited to 3 years' : label}
+      title={disabled ? t('The range is limited to 3 years', '时间范围最多 3 年') : label}
       disabled={disabled}
       onClick={onClick}
       className={cn(
@@ -1508,7 +1599,7 @@ function keyOf(row: Row, task: Task | undefined) {
 
 function formatRange(start: string, end: string) {
   const fmt = (iso: string, year: boolean) =>
-    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : 'en-US', {
       month: 'short',
       day: 'numeric',
       ...(year && { year: 'numeric' }),
@@ -1520,13 +1611,19 @@ function formatRange(start: string, end: string) {
 
 /** Scale, range dates and milestones in the selection bar; Planning options behind "More". */
 export function GanttControls({ content, onChange, side }: ModuleControlsProps<GanttContent>) {
+  const t = useT()
   const planning = usePlanning()
+  const SCALES = scales(t)
   const current = SCALES.find((s) => s.scale === content.scale) ?? SCALES[1]
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="ghost" aria-label={`Scale: ${current.label}`}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={t('Scale: {scale}', '刻度：{scale}').replace('{scale}', current.label)}
+          >
             {current.label}
             <ChevronDown className="size-3.5" strokeWidth={1.75} />
           </Button>
@@ -1549,19 +1646,26 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
         size="sm"
         variant="ghost"
         disabled={content.milestones.length >= MAX_MILESTONES}
-        title="Add a milestone in the middle of the range; drag it to its date"
+        title={t(
+          'Add a milestone in the middle of the range; drag it to its date',
+          '在范围中间添加一个里程碑；拖动它可调整日期',
+        )}
         onClick={() => {
           const { start, end } = range(content)
           onChange(addMilestone(content, Math.floor((start + end) / 2)))
         }}
       >
         <Diamond className="size-4" strokeWidth={1.75} />
-        Milestone
+        {t('Milestone', '里程碑')}
       </Button>
       {(planning.enabled || content.bring) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label="More Gantt options">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t('More Gantt options', '更多甘特图选项')}
+            >
               <Ellipsis className="size-4" strokeWidth={1.75} />
             </Button>
           </DropdownMenuTrigger>
@@ -1569,7 +1673,7 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
             {planning.enabled && (
               <>
                 <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
-                  Names of people
+                  {t('Names of people', '成员姓名的显示位置')}
                 </DropdownMenuLabel>
                 <DropdownMenuRadioGroup
                   value={content.people ?? 'inline'}
@@ -1578,8 +1682,12 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
                     onChange(where === 'below' ? { ...content, people: 'below' } : rest)
                   }}
                 >
-                  <DropdownMenuRadioItem value="inline">After the stage type</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="below">Under each stage</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="inline">
+                    {t('After the stage type', '显示在阶段类型之后')}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="below">
+                    {t('Under each stage', '显示在每个阶段下方')}
+                  </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuCheckboxItem
@@ -1589,12 +1697,12 @@ export function GanttControls({ content, onChange, side }: ModuleControlsProps<G
                     onChange(on ? { ...content, workingDays: true } : rest)
                   }}
                 >
-                  Working days only
+                  {t('Working days only', '只显示工作日')}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => openSettings('planning')}>
                   <Users className="size-4" strokeWidth={1.75} />
-                  People…
+                  {t('People…', '成员……')}
                 </DropdownMenuItem>
               </>
             )}
@@ -1622,6 +1730,7 @@ function BringRules({
   separated: boolean
   onChange: (remember: Record<string, Rule | null>) => void
 }) {
+  const t = useT()
   const named = (id: string) => {
     const type = id.slice(id.indexOf(':') + 1)
     return type.charAt(0).toUpperCase() + type.slice(1)
@@ -1630,7 +1739,7 @@ function BringRules({
     <>
       {separated && <DropdownMenuSeparator />}
       <DropdownMenuLabel className="text-muted-foreground text-[12px] font-normal">
-        Bring along
+        {t('Bring along', '一并移到')}
       </DropdownMenuLabel>
       {Object.entries(rules).map(([id, rule]) => {
         const set = (change: Partial<Rule>) => onChange({ [id]: { ...rule, ...change } })
@@ -1638,7 +1747,9 @@ function BringRules({
           set({ groups: rule.groups.map((g) => (g.id === gid ? { ...g, ...change } : g)) })
         return (
           <DropdownMenuSub key={id}>
-            <DropdownMenuSubTrigger>With every {named(id)}</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>
+              {t('With every {name}', '每个{name}都一并移到').replace('{name}', named(id))}
+            </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-60">
               {rule.groups.map((g) => (
                 <DropdownMenuCheckboxItem
@@ -1659,7 +1770,10 @@ function BringRules({
                     onSelect={(event) => event.preventDefault()}
                     onCheckedChange={(line) => group(g.id, { line })}
                   >
-                    {g.label}: as dependency lines
+                    {t('{label}: as dependency lines', '{label}：显示为依赖线').replace(
+                      '{label}',
+                      g.label,
+                    )}
                   </DropdownMenuCheckboxItem>
                 ))}
               <DropdownMenuCheckboxItem
@@ -1667,11 +1781,11 @@ function BringRules({
                 onSelect={(event) => event.preventDefault()}
                 onCheckedChange={(deeper) => set({ deeper })}
               >
-                And what is under them too
+                {t('And what is under them too', '连同它们的下级任务')}
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => onChange({ [id]: null })}>
-                Stop bringing along
+                {t('Stop bringing along', '不再一并移到')}
               </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
@@ -1682,6 +1796,7 @@ function BringRules({
 }
 
 function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttContent>) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState({ start: content.start, end: content.end })
   const valid =
@@ -1712,9 +1827,9 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
       }}
     >
       <PopoverTrigger asChild>
-        <Button size="sm" variant={open ? 'secondary' : 'ghost'} aria-label="Dates">
+        <Button size="sm" variant={open ? 'secondary' : 'ghost'} aria-label={t('Dates', '日期')}>
           <CalendarRange className="size-4" strokeWidth={1.75} />
-          Dates
+          {t('Dates', '日期')}
         </Button>
       </PopoverTrigger>
       <PopoverContent side={side} className="w-64 p-3">
@@ -1722,7 +1837,7 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
           {(['start', 'end'] as const).map((field) => (
             <div key={field} className="flex flex-col gap-1">
               <Label htmlFor={`gantt-${field}`} className="text-[13px] capitalize">
-                {field}
+                {field === 'start' ? t('Start', '开始日期') : t('End', '结束日期')}
               </Label>
               <Input
                 id={`gantt-${field}`}
@@ -1734,25 +1849,31 @@ function RangePopover({ content, onChange, side }: ModuleControlsProps<GanttCont
           ))}
           {!valid && (
             <p role="alert" className="text-destructive text-[13px]">
-              The end must be after the start, at most 3 years apart.
+              {t(
+                'The end must be after the start, at most 3 years apart.',
+                '结束日期必须在开始日期之后，且两者相差最多 3 年。',
+              )}
             </p>
           )}
           <Button type="submit" size="sm" disabled={!valid}>
-            Apply
+            {t('Apply', '应用')}
           </Button>
           <Button
             type="button"
             size="sm"
             variant="outline"
             disabled={!fitted}
-            title="Dates and scale that show every bar and milestone"
+            title={t(
+              'Dates and scale that show every bar and milestone',
+              '调整日期和刻度以显示所有任务条和里程碑',
+            )}
             onClick={() => {
               if (!fitted) return
               onChange(fitted)
               setOpen(false)
             }}
           >
-            Fit to the plan
+            {t('Fit to the plan', '适配计划')}
           </Button>
         </form>
       </PopoverContent>

@@ -5,6 +5,7 @@ import { addPerson, storePerson, type Person } from '@/api/planning'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { toastError } from '@/lib/toast'
+import { t, useT } from '@/lib/i18n'
 
 // Mirrors MAX_STAGE_PEOPLE in backend/app/domain/modules/gantt.py.
 export const MAX_STAGE_PEOPLE = 10
@@ -16,7 +17,7 @@ export type Named = { id: string; name: string; archived: boolean }
 export function stagePeople(ids: string[], people: Person[]): Named[] {
   return ids.map((id) => {
     const person = people.find((p) => p.id === id)
-    return { id, name: person?.name ?? 'Unknown', archived: person?.archived ?? true }
+    return { id, name: person?.name ?? t('Unknown', '未知'), archived: person?.archived ?? true }
   })
 }
 
@@ -58,6 +59,7 @@ type Props = {
 
 /** People of a stage in its popover: chips to remove, a field that finds or adds someone. */
 export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Props) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -93,7 +95,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-muted-foreground text-[12px]">People</span>
+      <span className="text-muted-foreground text-[12px]">{t('People', '成员')}</span>
       <div className="flex flex-wrap gap-1">
         {stagePeople(chosen, people).map((p) => (
           <span
@@ -106,7 +108,7 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
             {p.name}
             <button
               type="button"
-              aria-label={`Remove ${p.name}`}
+              aria-label={t('Remove {name}', '移除{name}').replace('{name}', p.name)}
               onClick={() => onRemove(p.id)}
               className="text-muted-foreground hover:text-foreground px-1.5"
             >
@@ -115,13 +117,13 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
           </span>
         ))}
         {chosen.length === 0 && (
-          <span className="text-muted-foreground text-[12px]">Nobody yet</span>
+          <span className="text-muted-foreground text-[12px]">{t('Nobody yet', '还没有人')}</span>
         )}
       </div>
       {!full && (
         <Input
-          aria-label="Add a person"
-          placeholder="Add a person"
+          aria-label={t('Add a person', '添加成员')}
+          placeholder={t('Add a person', '添加成员')}
           maxLength={80}
           value={query}
           disabled={saving}
@@ -133,7 +135,11 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
         />
       )}
       {!full && shown.length > 0 && (
-        <div role="listbox" aria-label="People to add" className="flex flex-col">
+        <div
+          role="listbox"
+          aria-label={t('People to add', '可添加的成员')}
+          className="flex flex-col"
+        >
           {shown.map((choice, i) => (
             <button
               key={choice.kind === 'person' ? choice.person.id : `${choice.kind}:${choice.name}`}
@@ -149,14 +155,21 @@ export function StagePeople({ chosen, people, assignees, onAdd, onRemove }: Prop
               )}
             >
               {choice.kind === 'new' ? (
-                <span>+ Add “{choice.name}” to people</span>
+                <span>
+                  {t('+ Add “{name}” to people', '+ 将“{name}”添加为成员').replace(
+                    '{name}',
+                    choice.name,
+                  )}
+                </span>
               ) : (
                 <>
                   <span className="truncate">
                     {choice.kind === 'person' ? choice.person.name : choice.name}
                   </span>
                   <span className="text-muted-foreground ml-auto shrink-0 text-[12px]">
-                    {choice.kind === 'person' ? choice.person.teams.join(', ') : 'From tracker'}
+                    {choice.kind === 'person'
+                      ? choice.person.teams.join(', ')
+                      : t('From tracker', '来自跟踪器')}
                   </span>
                 </>
               )}

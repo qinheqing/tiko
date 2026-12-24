@@ -11,16 +11,26 @@ import {
 } from '@/api/votes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useLang, useT } from '@/lib/i18n'
 import { toastError } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
+const dateFormats = {
+  en: new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }),
+  zh: new Intl.DateTimeFormat('zh-CN', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }),
+}
 
 /** A finished round's ranking, and the board's past rounds. */
 export function VoteResults({
@@ -41,6 +51,7 @@ export function VoteResults({
   onFly: (element: string) => void
   exists: (element: string) => boolean
 }) {
+  const t = useT()
   const client = useQueryClient()
   const lookup = useQuery({
     queryKey: [...votesKey(boardId), roundId],
@@ -54,7 +65,7 @@ export function VoteResults({
   return (
     <div
       role="region"
-      aria-label="Vote results"
+      aria-label={t('Vote results', '投票结果')}
       className="bg-card absolute top-20 right-4 z-20 flex max-h-[calc(100%-7rem)] w-80 max-w-[calc(100%-2rem)] flex-col rounded-lg border shadow-md"
     >
       <div className="flex items-center gap-1 border-b p-2">
@@ -62,7 +73,7 @@ export function VoteResults({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="All votes"
+            aria-label={t('All votes', '全部投票')}
             onClick={() => onPick(null)}
           >
             <ChevronLeft />
@@ -89,7 +100,7 @@ export function VoteResults({
           </form>
         ) : (
           <span className="flex-1 truncate px-1 text-sm font-semibold">
-            {roundId === null ? 'Votes' : (round?.name ?? '…')}
+            {roundId === null ? t('Votes', '投票') : (round?.name ?? '…')}
           </span>
         )}
         {round?.can_manage && roundId !== null && !renaming && (
@@ -97,7 +108,7 @@ export function VoteResults({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label="Rename vote"
+              aria-label={t('Rename vote', '重命名投票')}
               onClick={() => setRenaming(true)}
             >
               <Pencil />
@@ -105,7 +116,7 @@ export function VoteResults({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label="Delete vote"
+              aria-label={t('Delete vote', '删除投票')}
               onClick={() =>
                 deleteRound(boardId, round.id).then(() => {
                   onPick(null)
@@ -117,7 +128,7 @@ export function VoteResults({
             </Button>
           </>
         )}
-        <Button size="icon-xs" variant="ghost" aria-label="Close" onClick={onClose}>
+        <Button size="icon-xs" variant="ghost" aria-label={t('Close', '关闭')} onClick={onClose}>
           <X />
         </Button>
       </div>
@@ -128,9 +139,11 @@ export function VoteResults({
           <Ranking round={round} onFly={onFly} exists={exists} />
         ) : lookup.isError ? (
           <div className="flex items-center gap-2 p-2 text-sm">
-            <span className="text-muted-foreground flex-1">The results did not load.</span>
+            <span className="text-muted-foreground flex-1">
+              {t('The results did not load.', '结果加载失败。')}
+            </span>
             <Button size="xs" variant="outline" onClick={() => void lookup.refetch()}>
-              Try again
+              {t('Try again', '重试')}
             </Button>
           </div>
         ) : null}
@@ -146,11 +159,16 @@ function Past({
   overview: VotesOverview | undefined
   onPick: (roundId: string) => void
 }) {
+  const t = useT()
+  const lang = useLang()
   const past = overview?.past ?? []
   if (!past.length)
     return (
       <p className="text-muted-foreground p-2 text-sm">
-        No votes yet. Select notes or cards and press Vote in the bar above them.
+        {t(
+          'No votes yet. Select notes or cards and press Vote in the bar above them.',
+          '还没有投票。选择便签或卡片，然后点击上方的投票按钮。',
+        )}
       </p>
     )
   return (
@@ -164,7 +182,8 @@ function Past({
           >
             <span className="flex-1 truncate">{round.name}</span>
             <span className="text-muted-foreground shrink-0 text-xs">
-              {dateFormat.format(new Date(round.started_at))} · {round.voted_count} voted
+              {dateFormats[lang].format(new Date(round.started_at))} ·{' '}
+              {t('{n} voted', '{n} 人已投').replace('{n}', String(round.voted_count))}
             </span>
           </button>
         </li>
@@ -182,15 +201,21 @@ function Ranking({
   onFly: (element: string) => void
   exists: (element: string) => boolean
 }) {
+  const t = useT()
   const results = round.results ?? []
   const top = Math.max(1, ...results.map((r) => r.count))
   return (
     <>
       <p className="text-muted-foreground px-1 pb-2 text-xs">
-        {round.voted_count ?? 0} {round.voted_count === 1 ? 'person' : 'people'} voted ·{' '}
-        {round.anonymous ? 'anonymous' : 'open'}
+        {t('{n} voted', '{n} 人已投').replace(
+          '{n}',
+          `${round.voted_count ?? 0} ${t(round.voted_count === 1 ? 'person' : 'people', '人')}`,
+        )}{' '}
+        · {round.anonymous ? t('anonymous', '匿名') : t('open', '公开')}
       </p>
-      {!results.length && <p className="text-muted-foreground px-1 text-sm">Nobody voted.</p>}
+      {!results.length && (
+        <p className="text-muted-foreground px-1 text-sm">{t('Nobody voted.', '无人投票。')}</p>
+      )}
       <ol className="flex flex-col gap-1">
         {results.map((row, index) => {
           const here = exists(row.element)
@@ -207,8 +232,12 @@ function Ranking({
                     {index + 1}
                   </span>
                   <span className={cn('line-clamp-2 flex-1', !here && 'text-muted-foreground')}>
-                    {row.text || (here ? 'Untitled' : '')}
-                    {!here && <span className="block text-xs italic">No longer on the board</span>}
+                    {row.text || (here ? t('Untitled', '无标题') : '')}
+                    {!here && (
+                      <span className="block text-xs italic">
+                        {t('No longer on the board', '已不在画板上')}
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">{row.count}</span>
                 </span>

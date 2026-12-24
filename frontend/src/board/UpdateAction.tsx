@@ -10,6 +10,7 @@ import {
   watchUpdate,
 } from '@/board/UpdateProgress'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/lib/i18n'
 import { toastError } from '@/lib/toast'
 import { Scroller } from '@/components/Scroller'
 
@@ -21,13 +22,16 @@ const INSTALLERS = [
 const INSTALLER_GUIDE = 'https://docs.tiko.run/updates/#when-a-release-needs-the-installer'
 
 function NeedsInstaller({ version }: { version: string }) {
+  const t = useT()
   return (
     <div className="flex flex-col gap-1.5">
       <span>
-        v{version} cannot be installed with one click. Run the installer again on the server; your
-        boards stay.{' '}
+        {t(
+          'v{version} cannot be installed with one click. Run the installer again on the server; your boards stay. ',
+          'v{version} 无法一键安装。请在服务器上重新运行安装脚本；你的画板会保留。',
+        ).replace('{version}', version)}
         <a href={INSTALLER_GUIDE} target="_blank" rel="noreferrer" className="text-primary">
-          How it works
+          {t('How it works', '操作方法')}
         </a>
       </span>
       {INSTALLERS.map(([system, command]) => (
@@ -41,12 +45,18 @@ function NeedsInstaller({ version }: { version: string }) {
 }
 
 function Failed({ status }: { status: NonNullable<UpdateInfo['status']> }) {
+  const t = useT()
   return (
     <div className="text-destructive flex flex-col gap-0.5">
-      <span>The last update failed: {status.error}</span>
+      <span>
+        {t('The last update failed: {error}', '上次更新失败：{error}').replace(
+          '{error}',
+          status.error ?? '',
+        )}
+      </span>
       {status.log.length > 0 && (
         <details className="text-muted-foreground">
-          <summary className="cursor-pointer">Log</summary>
+          <summary className="cursor-pointer">{t('Log', '日志')}</summary>
           <Scroller viewportClassName="max-h-32">
             <pre className="font-mono text-[11px] whitespace-pre-wrap">{status.log.join('\n')}</pre>
           </Scroller>
@@ -58,6 +68,7 @@ function Failed({ status }: { status: NonNullable<UpdateInfo['status']> }) {
 
 /** The way to update from About: the button for an admin, or what to do instead. */
 export function UpdateAction({ info, admin }: { info: VersionInfo; admin: boolean }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const query = useUpdate(true)
   const update = query.data
@@ -85,27 +96,45 @@ export function UpdateAction({ info, admin }: { info: VersionInfo; admin: boolea
     if (served || status.state === 'done') {
       return (
         <div role="status" className="flex flex-col gap-1.5">
-          <span>v{status.target} is ready.</span>
+          <span>
+            {t('v{version} is ready.', 'v{version} 已就绪。').replace(
+              '{version}',
+              status.target ?? '',
+            )}
+          </span>
           <Button size="sm" className="self-start" onClick={reload}>
-            Reload
+            {t('Reload', '重新加载')}
           </Button>
         </div>
       )
     }
     return (
       <div role="status" className="flex flex-col gap-1.5">
-        <span>Updating to v{status.target}…</span>
+        <span>
+          {t('Updating to v{version}…', '正在更新到 v{version}……').replace(
+            '{version}',
+            status.target ?? '',
+          )}
+        </span>
         <UpdateSteps status={status} restarting={restarting} />
       </div>
     )
   }
-  if (!admin) return <span className="text-muted-foreground">Ask the server admin to update.</span>
+  if (!admin)
+    return (
+      <span className="text-muted-foreground">
+        {t('Ask the server admin to update.', '请让服务器管理员执行更新。')}
+      </span>
+    )
   if (!update.available) {
     return (
       <span className="text-muted-foreground">
         {update.hosting
-          ? `Redeploy tiko on ${PLATFORM[update.hosting]} to update.`
-          : 'Run the installer again to update.'}
+          ? t('Redeploy tiko on {host} to update.', '在 {host} 上重新部署 tiko 即可更新。').replace(
+              '{host}',
+              PLATFORM[update.hosting] ?? '',
+            )
+          : t('Run the installer again to update.', '重新运行安装脚本即可更新。')}
       </span>
     )
   }
@@ -122,22 +151,28 @@ export function UpdateAction({ info, admin }: { info: VersionInfo; admin: boolea
           <span>
             {breaking.length === 1 ? (
               <>
-                v{breaking[0].version} changes how something works.{' '}
+                {t(
+                  'v{version} changes how something works. ',
+                  'v{version} 改变了部分功能的工作方式。',
+                ).replace('{version}', breaking[0].version)}
                 <a href={breaking[0].url} target="_blank" rel="noreferrer" className="text-primary">
-                  Read the notes
+                  {t('Read the notes', '阅读说明')}
                 </a>{' '}
-                before you update.
+                {t('before you update.', '后再更新。')}
               </>
             ) : (
-              'Some of these releases change how something works. Read their notes before you update.'
+              t(
+                'Some of these releases change how something works. Read their notes before you update.',
+                '其中部分版本改变了部分功能的工作方式。请在更新前阅读其说明。',
+              )
             )}
           </span>
           <div className="flex gap-1.5">
             <Button size="sm" disabled={start.isPending} onClick={() => start.mutate()}>
-              Update anyway
+              {t('Update anyway', '仍要更新')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-              Cancel
+              {t('Cancel', '取消')}
             </Button>
           </div>
         </div>
@@ -148,7 +183,7 @@ export function UpdateAction({ info, admin }: { info: VersionInfo; admin: boolea
           disabled={start.isPending}
           onClick={() => (breaking.length ? setConfirming(true) : start.mutate())}
         >
-          Update now
+          {t('Update now', '立即更新')}
         </Button>
       )}
     </div>

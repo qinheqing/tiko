@@ -1,10 +1,12 @@
 import { MODULES } from '@/modules/registry'
+import { useT } from '@/lib/i18n'
 
 /** Gallery of every registered module; picking one adds it to the board. */
 export function ModulePicker({ onPick }: { onPick: (kind: string) => void }) {
+  const t = useT()
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-muted-foreground px-2 pt-1 text-[13px]">Modules</p>
+      <p className="text-muted-foreground px-2 pt-1 text-[13px]">{t('Modules', '模块')}</p>
       {MODULES.map(({ kind, name, description, Icon }) => (
         <button
           key={kind}

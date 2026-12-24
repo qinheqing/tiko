@@ -7,11 +7,13 @@ import type * as library from './library'
 import * as music from './music'
 import { updateSettings, updateTimer, useFocus } from './store'
 import { LIMITS, reset, skip, type TimerSettings } from './timer'
+import { useT } from '@/lib/i18n'
 import { Scroller } from '@/components/Scroller'
 
 type Length = keyof typeof LIMITS
 
 function Stepper({ field, label, unit }: { field: Length; label: string; unit?: string }) {
+  const t = useT()
   const { settings } = useFocus()
   const value = settings[field]
   const [min, max] = LIMITS[field]
@@ -22,7 +24,7 @@ function Stepper({ field, label, unit }: { field: Length; label: string; unit?: 
       <div role="group" aria-labelledby={id} className="flex h-7 items-center rounded-md border">
         <button
           type="button"
-          aria-label={`Less ${label.toLowerCase()}`}
+          aria-label={`${t('Less', '减少')}${label}`}
           disabled={value <= min}
           onClick={() => updateSettings({ [field]: value - 1 })}
           className="text-muted-foreground hover:bg-muted hover:text-foreground grid h-full w-6 place-items-center rounded-l-md disabled:opacity-40"
@@ -35,7 +37,7 @@ function Stepper({ field, label, unit }: { field: Length; label: string; unit?: 
         </span>
         <button
           type="button"
-          aria-label={`More ${label.toLowerCase()}`}
+          aria-label={`${t('More', '增加')}${label}`}
           disabled={value >= max}
           onClick={() => updateSettings({ [field]: value + 1 })}
           className="text-muted-foreground hover:bg-muted hover:text-foreground grid h-full w-6 place-items-center rounded-r-md disabled:opacity-40"
@@ -70,12 +72,19 @@ function Toggle({
   )
 }
 
-const BLOCKED: Partial<Record<NotifyPermission, string>> = {
-  denied: 'Notifications are blocked for this site in the browser settings.',
-  unsupported: 'This browser does not show notifications.',
+function blocked(t: (en: string, zh: string) => string, permission: NotifyPermission) {
+  if (permission === 'denied')
+    return t(
+      'Notifications are blocked for this site in the browser settings.',
+      '此网站的通知已被浏览器设置拦截。',
+    )
+  if (permission === 'unsupported')
+    return t('This browser does not show notifications.', '此浏览器不支持通知。')
+  return undefined
 }
 
 function TimerTab() {
+  const t = useT()
   const { settings } = useFocus()
   const [permission, setPermission] = useState(notifyPermission)
   const set = (patch: Partial<TimerSettings>) => updateSettings(patch)
@@ -95,7 +104,7 @@ function TimerTab() {
           onClick={() => updateTimer((timer, s) => skip(timer, s))}
         >
           <SkipForward strokeWidth={1.75} />
-          Skip phase
+          {t('Skip phase', '跳过本时段')}
         </Button>
         <Button
           variant="outline"
@@ -104,28 +113,28 @@ function TimerTab() {
           onClick={() => updateTimer((_, s) => reset(s))}
         >
           <RotateCcw strokeWidth={1.75} />
-          Reset cycle
+          {t('Reset cycle', '重置周期')}
         </Button>
       </div>
       <div className="bg-border h-px" />
-      <Stepper field="focus" label="Focus" unit="min" />
-      <Stepper field="short" label="Short break" unit="min" />
-      <Stepper field="long" label="Long break" unit="min" />
-      <Stepper field="rounds" label="Rounds before long break" />
+      <Stepper field="focus" label={t('Focus', '专注')} unit={t('min', '分钟')} />
+      <Stepper field="short" label={t('Short break', '短休息')} unit={t('min', '分钟')} />
+      <Stepper field="long" label={t('Long break', '长休息')} unit={t('min', '分钟')} />
+      <Stepper field="rounds" label={t('Rounds before long break', '长休息前的轮数')} />
       <div className="bg-border h-px" />
       <Toggle
-        label="Sound at the end"
+        label={t('Sound at the end', '结束时播放提示音')}
         checked={settings.sound}
         onChange={(sound) => set({ sound })}
       />
       <Toggle
-        label="Browser notification"
+        label={t('Browser notification', '浏览器通知')}
         checked={settings.notify}
         onChange={toggleNotify}
-        hint={settings.notify ? BLOCKED[permission] : undefined}
+        hint={settings.notify ? blocked(t, permission) : undefined}
       />
       <Toggle
-        label="Start the next phase on its own"
+        label={t('Start the next phase on its own', '自动开始下一时段')}
         checked={settings.autoStart}
         onChange={(autoStart) => set({ autoStart })}
       />
@@ -133,13 +142,22 @@ function TimerTab() {
   )
 }
 
-const PROTECTION: Record<library.Protection, string> = {
-  protected: 'Protected from automatic cleanup.',
-  unprotected: 'The browser may clear them when disk space runs low.',
-  unavailable: 'Open tiko over HTTPS or on localhost to protect them from cleanup.',
+function protectionNote(t: (en: string, zh: string) => string, state: library.Protection) {
+  if (state === 'protected')
+    return t('Protected from automatic cleanup.', '已受保护，不会被自动清理。')
+  if (state === 'unprotected')
+    return t(
+      'The browser may clear them when disk space runs low.',
+      '磁盘空间不足时，浏览器可能会清除它们。',
+    )
+  return t(
+    'Open tiko over HTTPS or on localhost to protect them from cleanup.',
+    '请通过 HTTPS 或 localhost 访问 tiko，以免它们被清理。',
+  )
 }
 
 function MusicTab() {
+  const t = useT()
   const player = music.useMusic()
   const files = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLOListElement>(null)
@@ -151,7 +169,7 @@ function MusicTab() {
   return (
     <div className="flex flex-col gap-2 text-[13px]">
       <Scroller className="-mx-1" viewportClassName="max-h-[196px]">
-        <ol ref={list} className="flex flex-col gap-px" aria-label="Tracks">
+        <ol ref={list} className="flex flex-col gap-px" aria-label={t('Tracks', '曲目')}>
           {player.tracks.map((track, i) => (
             <li key={music.trackKey(track)} className="group/track relative">
               <button
@@ -162,10 +180,10 @@ function MusicTab() {
               >
                 <span className="text-muted-foreground w-4 font-mono tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">
-                  {track.title}{' '}
+                  {t(track.title, track.zh ?? track.title)}{' '}
                   <span className="text-muted-foreground font-normal">
                     · {track.author}
-                    {track.unsaved && ', this tab only'}
+                    {track.unsaved && t(', this tab only', '，仅限此标签页')}
                   </span>
                 </span>
                 {track.duration !== undefined && (
@@ -177,7 +195,7 @@ function MusicTab() {
               {track.id && (
                 <button
                   type="button"
-                  aria-label={`Remove ${track.title}`}
+                  aria-label={`${t('Remove', '移除')}${t(track.title, track.zh ?? track.title)}`}
                   onClick={() => music.removeOwnTrack(track.id!)}
                   className="text-muted-foreground bg-muted hover:text-foreground absolute top-1/2 right-1 grid h-5 w-8 justify-items-end pr-0.5 -translate-y-1/2 place-items-center rounded opacity-0 group-hover/track:opacity-100 focus-visible:opacity-100"
                 >
@@ -195,7 +213,7 @@ function MusicTab() {
         onClick={() => files.current?.click()}
       >
         <Plus strokeWidth={1.75} />
-        Add your own tracks
+        {t('Add your own tracks', '添加你自己的曲目')}
       </Button>
       {player.saveError && (
         <p role="alert" className="text-destructive text-[12px] leading-snug">
@@ -204,8 +222,11 @@ function MusicTab() {
       )}
       {player.storage && (
         <p className="text-muted-foreground text-[12px] leading-snug">
-          Your files: {music.formatBytes(player.storage.bytes)} in this browser.{' '}
-          {PROTECTION[player.storage.protection]}
+          {t(
+            'Your files: {size} in this browser. ',
+            '你的文件：{size}，保存在此浏览器中。',
+          ).replace('{size}', music.formatBytes(player.storage.bytes))}
+          {protectionNote(t, player.storage.protection)}
         </p>
       )}
       <input
@@ -222,7 +243,7 @@ function MusicTab() {
       <div className="bg-border h-px" />
       <label className="text-muted-foreground flex items-center gap-2">
         <Volume1 className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="sr-only">Volume</span>
+        <span className="sr-only">{t('Volume', '音量')}</span>
         <input
           type="range"
           min={0}
@@ -233,42 +254,45 @@ function MusicTab() {
         />
       </label>
       <Toggle
-        label="Pause music on breaks"
+        label={t('Pause music on breaks', '休息时暂停音乐')}
         checked={player.pauseOnBreaks}
         onChange={music.setPauseOnBreaks}
       />
       <p className="text-muted-foreground text-[11px]">
-        Tracks by HoliznaCC0 and omfgdude, CC0, via OpenGameArt. Your own files stay in this browser
-        and are never uploaded.
+        {t(
+          'Tracks by HoliznaCC0 and omfgdude, CC0, via OpenGameArt. Your own files stay in this browser and are never uploaded.',
+          '内置曲目来自 OpenGameArt，作者 HoliznaCC0 和 omfgdude，遵循 CC0 许可。你自己的文件只保存在此浏览器中，不会上传。',
+        )}
       </p>
     </div>
   )
 }
 
 const TABS = [
-  { id: 'timer', label: 'Timer', Panel: TimerTab },
-  { id: 'music', label: 'Music', Panel: MusicTab },
+  { id: 'timer', label: 'Timer', zh: '计时器', Panel: TimerTab },
+  { id: 'music', label: 'Music', zh: '音乐', Panel: MusicTab },
 ] as const
 
 export function FocusSettings() {
+  const t = useT()
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('timer')
   const id = useId()
   const { Panel } = TABS.find((t) => t.id === tab)!
   return (
     <div className="flex flex-col gap-2.5">
       <div role="tablist" className="bg-muted flex gap-0.5 rounded-md p-0.5">
-        {TABS.map((t) => (
+        {TABS.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
             role="tab"
-            id={`${id}-${t.id}`}
-            aria-selected={tab === t.id}
+            id={`${id}-${item.id}`}
+            aria-selected={tab === item.id}
             aria-controls={`${id}-panel`}
-            onClick={() => setTab(t.id)}
+            onClick={() => setTab(item.id)}
             className="text-muted-foreground aria-selected:bg-card aria-selected:text-foreground flex-1 rounded px-2 py-0.5 text-[12px] aria-selected:shadow-xs"
           >
-            {t.label}
+            {t(item.label, item.zh)}
           </button>
         ))}
       </div>

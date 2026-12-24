@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n'
 import {
   NodeResizeControl,
   ResizeControlVariant,
@@ -95,6 +96,7 @@ function Lines({
   inset: string
   onMark?: (line: number) => void
 }) {
+  const t = useT()
   // Once per render: a long block would split its text again for every line.
   const width = `${digits(text)}ch`
   return text.split('\n').map((line, i) => {
@@ -119,7 +121,10 @@ function Lines({
               marked.has(n) && 'text-foreground',
             )}
             style={{ left: PAD, width }}
-            title={onMark && (marked.has(n) ? 'Unmark line' : 'Mark line')}
+            title={
+              onMark &&
+              (marked.has(n) ? t('Unmark line', '取消标记该行') : t('Mark line', '标记该行'))
+            }
             onClick={onMark && (() => onMark(n))}
             onDoubleClick={(event) => event.stopPropagation()}
           >
@@ -180,6 +185,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
   const collapsed = !editing && (ownFold ?? data.collapsed ?? false)
   const shown = editing ? draft : data.text
   const tokens = useTokens(shown, data.language)
+  const t = useT()
 
   const start = () => {
     if (readOnly) return
@@ -218,9 +224,12 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
       () => {
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
-        toast.success('Code copied')
+        toast.success(t('Code copied', '代码已复制'))
       },
-      () => toast.error('Not copied', { description: 'The browser did not allow the clipboard.' }),
+      () =>
+        toast.error(t('Not copied', '未复制'), {
+          description: t('The browser did not allow the clipboard.', '浏览器不允许访问剪贴板。'),
+        }),
     )
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -275,7 +284,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
                 value={data.title ?? ''}
                 field="title"
                 maxLength={200}
-                placeholder={readOnly ? '' : 'Add a title'}
+                placeholder={readOnly ? '' : t('Add a title', '添加标题')}
                 singleLine
                 startFresh={false}
                 className="text-foreground min-w-0 truncate font-medium whitespace-nowrap"
@@ -293,10 +302,15 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
               variant={numbered ? 'secondary' : 'ghost'}
               size="icon"
               className="nodrag size-6"
-              aria-label="Line numbers"
+              aria-label={t('Line numbers', '行号')}
               aria-pressed={numbered}
               title={
-                numbered ? 'Hide line numbers' : 'Show line numbers; click one to mark its line'
+                numbered
+                  ? t('Hide line numbers', '隐藏行号')
+                  : t(
+                      'Show line numbers; click one to mark its line',
+                      '显示行号；点击行号可标记该行',
+                    )
               }
               onClick={() => updateNodeData(id, { numbered: !numbered })}
             >
@@ -307,8 +321,8 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
             variant="ghost"
             size="icon"
             className="nodrag size-6"
-            aria-label="Copy code"
-            title="Copy code"
+            aria-label={t('Copy code', '复制代码')}
+            title={t('Copy code', '复制代码')}
             onClick={copy}
           >
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
@@ -317,8 +331,8 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
             variant="ghost"
             size="icon"
             className="nodrag size-6"
-            aria-label={collapsed ? 'Unfold code' : 'Fold code'}
-            title={collapsed ? 'Unfold' : 'Fold'}
+            aria-label={collapsed ? t('Unfold code', '展开代码') : t('Fold code', '折叠代码')}
+            title={collapsed ? t('Unfold', '展开') : t('Fold', '折叠')}
             onClick={fold}
           >
             {collapsed ? (
@@ -336,7 +350,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
               style={{ paddingLeft: inset }}
             >
               <Lines
-                text={shown || (editing ? '' : 'Code')}
+                text={shown || (editing ? '' : t('Code', '代码'))}
                 tokens={shown ? tokens : null}
                 numbered={numbered && !!shown}
                 marked={marked}
@@ -350,7 +364,7 @@ function CodeNodeView({ id, data, selected, height }: NodeProps<CodeNodeType>) {
                 maxLength={CODE_MAX_CHARS}
                 autoFocus
                 spellCheck={false}
-                aria-label="Code"
+                aria-label={t('Code', '代码')}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={onKeyDown}
                 onBlur={finish}

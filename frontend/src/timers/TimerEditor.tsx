@@ -6,27 +6,28 @@ import { Textarea } from '@/components/ui/textarea'
 import type { TaskLink } from '@/canvas/tasks-context'
 import type { TimerData } from '@/canvas/types'
 import { notifyPermission } from '@/focus/alerts'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { useNow } from './clock'
 import {
   formatDue,
   formatLeftLong,
   parseWhen,
-  PRESETS,
+  presets,
   suggestionNote,
   suggestWhen,
-  WHEN_HINT,
+  whenHint,
 } from './time'
 import {
   DEFAULT_MS,
   describeWatch,
   finish,
   goesOffAt,
-  REPEATS,
+  repeats,
   setDue,
   setRepeat,
   snooze,
-  SNOOZES,
+  snoozes,
   timerState,
   watchStatus,
 } from './timer'
@@ -73,13 +74,17 @@ function Segmented<T>({
   )
 }
 
-const MODES: Choice<'time' | 'status'>[] = [
-  { value: 'time', label: 'At a time' },
-  { value: 'status', label: 'When the status changes' },
+const MODES: (t: T) => Choice<'time' | 'status'>[] = (t) => [
+  { value: 'time', label: t('At a time', '到点响铃') },
+  { value: 'status', label: t('When the status changes', '状态变更时') },
 ]
+type T = ReturnType<typeof useT>
 
 /** Popover content of a timer: what it waits for and when it goes off. */
 export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
+  const t = useT()
+  const REPEATS = repeats()
+  const SNOOZES = snoozes()
   const now = useNow()
   const id = useId()
   const [input, setInput] = useState('')
@@ -112,23 +117,26 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
   const series = data.repeat ? ` · ${repeat.label}` : ''
   const line = watch
     ? state === 'fired'
-      ? `${describeWatch(watch)}.`
+      ? `${describeWatch(watch)}${t('.', '。')}`
       : state === 'done'
-        ? `Done. ${describeWatch(watch)}.`
-        : `Goes off ${describeWatch(watch)}.`
+        ? `${t('Done.', '已完成。')}${describeWatch(watch)}${t('.', '。')}`
+        : t('Goes off {watch}.', '{watch}响铃。').replace('{watch}', describeWatch(watch))
     : typed
       ? 'error' in typed
         ? unfinished
-          ? 'Keep typing or pick a suggestion. Tab takes the first one.'
+          ? t(
+              'Keep typing or pick a suggestion. Tab takes the first one.',
+              '请继续输入或选择一个建议。按 Tab 采用第一个。',
+            )
           : typed.error
-        : `Goes off ${formatDue(typed.at, now)} · in ${formatLeftLong(typed.at - now)}. Press Enter to set.`
+        : `${t('Goes off {when}', '{when}响铃').replace('{when}', formatDue(typed.at, now))} · ${t('in {left}', '{left}后').replace('{left}', formatLeftLong(typed.at - now))}${t('. Press Enter to set.', '。按回车设置。')}`
       : at === null
-        ? 'Waiting.'
+        ? t('Waiting.', '等待中。')
         : state === 'fired'
-          ? `Went off ${formatDue(at, now)}${series}.`
+          ? `${t('Went off {when}', '已于 {when} 响铃').replace('{when}', formatDue(at, now))}${series}${t('.', '。')}`
           : state === 'done'
-            ? `Done. Was set for ${formatDue(at, now)}.`
-            : `Goes off ${formatDue(at, now)} · in ${formatLeftLong(at - now)}${series}.`
+            ? `${t('Done.', '已完成。')}${t('Was set for {when}.', '原定于 {when}。').replace('{when}', formatDue(at, now))}`
+            : `${t('Goes off {when}', '{when}响铃').replace('{when}', formatDue(at, now))} · ${t('in {left}', '{left}后').replace('{left}', formatLeftLong(at - now))}${series}${t('.', '。')}`
 
   const setMode = (mode: 'time' | 'status') => {
     if (mode === 'status' && task) onChange(watchStatus(data, task, task.status))
@@ -137,12 +145,16 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      {holder && <p className="text-muted-foreground text-[12px]">Attached to {holder}</p>}
+      {holder && (
+        <p className="text-muted-foreground text-[12px]">
+          {t('Attached to {holder}', '附着在 {holder} 上').replace('{holder}', holder)}
+        </p>
+      )}
       <Textarea
         value={data.note}
         onChange={(event) => onChange({ ...data, note: event.target.value })}
-        placeholder="What are you waiting for?"
-        aria-label="Note"
+        placeholder={t('What are you waiting for?', '你在等待什么？')}
+        aria-label={t('Note', '备注')}
         maxLength={500}
         rows={2}
         autoFocus
@@ -150,8 +162,8 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
       />
       {(task || watch) && (
         <Segmented
-          label="Goes off"
-          options={MODES}
+          label={t('Goes off', '响铃方式')}
+          options={MODES(t)}
           value={watch ? 'status' : 'time'}
           onChange={setMode}
         />
@@ -159,19 +171,23 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
       {!watch && (
         <form onSubmit={submit} className="flex flex-col gap-1.5">
           <label htmlFor={id} className="text-muted-foreground text-[13px]">
-            Goes off in or at
+            {t('Goes off in or at', '多久后或何时响铃')}
           </label>
           <Input
             id={id}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={complete}
-            placeholder={WHEN_HINT}
+            placeholder={whenHint()}
             autoComplete="off"
             spellCheck={false}
           />
           {suggestions.length > 0 ? (
-            <div role="group" aria-label="Suggestions" className="flex flex-wrap gap-1">
+            <div
+              role="group"
+              aria-label={t('Suggestions', '建议')}
+              className="flex flex-wrap gap-1"
+            >
               {suggestions.map((suggestion) => (
                 <Button
                   key={suggestion.input}
@@ -191,7 +207,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
             </div>
           ) : (
             <div className="flex flex-wrap gap-1">
-              {PRESETS.map((preset) => (
+              {presets().map((preset) => (
                 <Button
                   key={preset.label}
                   type="button"
@@ -205,7 +221,7 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
             </div>
           )}
           <Segmented
-            label="Repeat"
+            label={t('Repeat', '重复')}
             options={REPEATS}
             value={data.repeat}
             onChange={(value) => onChange(setRepeat(data, value))}
@@ -223,14 +239,17 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
       </p>
       {blocked && (
         <p className="text-muted-foreground text-[12px]">
-          Notifications are off for this site, so only the board shows a reminder that goes off.
+          {t(
+            'Notifications are off for this site, so only the board shows a reminder that goes off.',
+            '此站点的浏览器通知已关闭，提醒响铃时只在画板上显示。',
+          )}
         </p>
       )}
       <div className="flex items-center gap-1 border-t pt-2">
         {state === 'fired' && (
           <>
             <Button size="sm" onClick={() => onChange(finish(data, now))}>
-              Done
+              {t('Done', '完成')}
             </Button>
             {SNOOZES.map(({ label, ms }) => (
               <Button
@@ -246,14 +265,16 @@ export function TimerEditor({ data, holder, task, onChange, onDelete }: Props) {
         )}
         {(state === 'running' || state === 'soon' || state === 'watching') && (
           <Button size="sm" variant="ghost" onClick={() => onChange(finish(data, now))}>
-            {data.repeat && !watch ? 'Skip to the next time' : 'Mark done'}
+            {data.repeat && !watch
+              ? t('Skip to the next time', '跳到下一次')
+              : t('Mark done', '标记为完成')}
           </Button>
         )}
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Delete reminder"
-          title="Delete reminder"
+          aria-label={t('Delete reminder', '删除提醒')}
+          title={t('Delete reminder', '删除提醒')}
           className="text-muted-foreground ml-auto"
           onClick={onDelete}
         >

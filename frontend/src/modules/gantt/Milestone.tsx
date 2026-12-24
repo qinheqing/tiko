@@ -13,6 +13,7 @@ import {
 } from '@/modules/gantt/timeline'
 import { useZoom } from '@/modules/expanded'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/i18n'
 
 type Props = {
   milestone: MilestoneData
@@ -23,6 +24,7 @@ type Props = {
 
 /** A dated checkpoint: a line through the rows and a diamond with its title in the footer lane. */
 export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
+  const t = useT()
   const { range } = axis
   const getZoom = useZoom()
   const [editing, setEditing] = useState(false)
@@ -77,7 +79,7 @@ export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
             autoFocus
             defaultValue={milestone.title}
             maxLength={200}
-            aria-label="Milestone title"
+            aria-label={t('Milestone title', '里程碑标题')}
             className="bg-background w-32 rounded-sm border px-1 text-[11px] outline-none"
             onBlur={(event) => {
               setEditing(false)
@@ -95,7 +97,7 @@ export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
               !milestone.title && 'text-muted-foreground',
             )}
           >
-            {milestone.title || 'Milestone'}
+            {milestone.title || t('Milestone', '里程碑')}
           </span>
         )}
         <span
@@ -108,8 +110,11 @@ export function Milestone({ milestone, axis, onChange, onRemove }: Props) {
         </span>
         <button
           type="button"
-          aria-label={`Remove ${milestone.title || 'milestone'}`}
-          title="Remove"
+          aria-label={t('Remove {name}', '移除{name}').replace(
+            '{name}',
+            milestone.title || t('milestone', '里程碑'),
+          )}
+          title={t('Remove', '移除')}
           onClick={onRemove}
           className="text-muted-foreground hover:text-foreground hidden rounded-sm group-hover/milestone:block"
         >

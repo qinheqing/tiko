@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { memo } from 'react'
@@ -13,6 +14,7 @@ import { useReadOnly } from '@/canvas/readonly'
 function ShapeNodeView({ id, data, selected, width = 0, height = 0 }: NodeProps<ShapeNodeType>) {
   const readOnly = useReadOnly()
   useTurnedHandles(id, data.rotation)
+  const t = useT()
   const stroke = data.stroke ?? 1.5
   // On the drawing and the text as one layer, not the node, so the selection outline and handles stay solid.
   const opacity = data.opacity === undefined ? undefined : data.opacity / 100
@@ -62,7 +64,7 @@ function ShapeNodeView({ id, data, selected, width = 0, height = 0 }: NodeProps<
             value={data.text}
             field="text"
             maxLength={SHAPE_MAX_CHARS}
-            placeholder="Text"
+            placeholder={t('Text', '文本')}
           />
         </div>
       </div>

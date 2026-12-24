@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { Ban } from 'lucide-react'
@@ -21,6 +22,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
   // An element in a running vote keeps its text and look until the end.
   const inVote = useInVote(id)
   const readOnly = useReadOnly() || inVote
+  const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [fontSize, setFontSize] = useState(STICKY_FONT)
   // Bumped on every blocked edit so the sign's animation restarts.
@@ -86,7 +88,7 @@ function StickyNodeView({ id, data, selected, width, height }: NodeProps<StickyN
             value={data.text}
             field="text"
             maxLength={STICKY_MAX_CHARS}
-            placeholder="Note"
+            placeholder={t('Note', '便签')}
             onSwap={fit}
             className={cn(TEXT, 'h-full overflow-hidden')}
           />

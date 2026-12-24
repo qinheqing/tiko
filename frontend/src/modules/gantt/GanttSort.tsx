@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { END, NAME, START, type SortKey } from '@/modules/gantt/sort'
+import { t, useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 /** How a column takes part in the sort, as its header says it. */
@@ -22,9 +23,17 @@ function Arrow({ place }: { place: ReturnType<typeof placeOf> }) {
   return place.desc ? <ArrowDown className="size-3.5" /> : <ArrowUp className="size-3.5" />
 }
 
+const fill = (text: string, name: string) => text.replace('{name}', name)
+
 function describe(name: string, place: ReturnType<typeof placeOf>) {
-  if (!place) return `Sort by ${name}`
-  return `Sorted by ${name}, ${place.desc ? 'descending' : 'ascending'}`
+  if (!place) return fill(t('Sort by {name}', '按{name}排序'), name)
+  return fill(
+    t('Sorted by {name}, {order}', '按{name}排序，{order}').replace(
+      '{order}',
+      place.desc ? t('descending', '降序') : t('ascending', '升序'),
+    ),
+    name,
+  )
 }
 
 /** A field column's sort arrow: hidden until hover while the column takes no part. */
@@ -39,8 +48,9 @@ export function SortArrow({
   keys: SortKey[]
   onSort: (key: string, add: boolean) => void
 }) {
+  const t = useT()
   const place = placeOf(keys, field)
-  const hint = `${describe(name, place)} · Shift+click adds a key`
+  const hint = `${describe(name, place)} · ${t('Shift+click adds a key', 'Shift+点击可叠加排序项')}`
   return (
     <button
       type="button"
@@ -62,10 +72,10 @@ export function SortArrow({
   )
 }
 
-const TASK_KEYS = [
-  { key: NAME, name: 'Name' },
-  { key: START, name: 'Start' },
-  { key: END, name: 'End' },
+const taskKeys = (t: (en: string, zh: string) => string) => [
+  { key: NAME, name: t('Name', '名称') },
+  { key: START, name: t('Start', '开始日期') },
+  { key: END, name: t('End', '结束日期') },
 ]
 
 /** The task column sorts by its name or its bar's dates, picked from a menu; Clear sort lives
@@ -79,7 +89,8 @@ export function TaskSort({
   onSort: (key: string, add: boolean) => void
   onClear: () => void
 }) {
-  const own = TASK_KEYS.map((k) => ({ ...k, place: placeOf(keys, k.key) }))
+  const t = useT()
+  const own = taskKeys(t).map((k) => ({ ...k, place: placeOf(keys, k.key) }))
   const active = own.find((k) => k.place)
   return (
     <>
@@ -88,8 +99,8 @@ export function TaskSort({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={active ? describe(active.name, active.place) : 'Sort rows'}
-            title={active ? describe(active.name, active.place) : 'Sort rows'}
+            aria-label={active ? describe(active.name, active.place) : t('Sort rows', '对行排序')}
+            title={active ? describe(active.name, active.place) : t('Sort rows', '对行排序')}
             className={cn(
               'nodrag pointer-events-auto size-6 shrink-0',
               active ? 'text-foreground' : 'text-muted-foreground',
@@ -115,7 +126,7 @@ export function TaskSort({
           {keys.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onClear}>Clear sort</DropdownMenuItem>
+              <DropdownMenuItem onClick={onClear}>{t('Clear sort', '清除排序')}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -124,8 +135,8 @@ export function TaskSort({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Clear sort"
-          title="Clear sort"
+          aria-label={t('Clear sort', '清除排序')}
+          title={t('Clear sort', '清除排序')}
           className="nodrag text-muted-foreground pointer-events-auto size-6 shrink-0"
           onClick={onClear}
         >

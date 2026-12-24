@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n'
 import { normalize } from './match'
 
 export const FIELDS = ['assignee', 'status', 'type', 'priority'] as const
@@ -15,11 +16,14 @@ export const MARKERS: Record<Field, string> = {
   priority: 'priority:',
 }
 
-export const FIELD_TITLES: Record<Field, string> = {
-  assignee: 'Assignee',
-  status: 'Status',
-  type: 'Type',
-  priority: 'Priority',
+/** Names of the filter fields, as the palette shows them. */
+export function fieldTitles(): Record<Field, string> {
+  return {
+    assignee: t('Assignee', '负责人'),
+    status: t('Status', '状态'),
+    type: t('Type', '类型'),
+    priority: t('Priority', '优先级'),
+  }
 }
 
 export type Parsed = {

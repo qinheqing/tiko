@@ -1,6 +1,7 @@
 import type { GanttContent } from '@/modules/gantt/schema'
 import { formatDay, type Day, type Span } from '@/modules/gantt/timeline'
 import { newId } from '@/lib/id'
+import { t } from '@/lib/i18n'
 
 export type Milestone = GanttContent['milestones'][number]
 export type Link = GanttContent['links'][number]
@@ -10,7 +11,7 @@ export const MAX_LINKS = 400
 
 export function addMilestone(content: GanttContent, day: Day): GanttContent {
   if (content.milestones.length >= MAX_MILESTONES) return content
-  const milestone = { id: newId(), date: formatDay(day), title: 'Milestone' }
+  const milestone = { id: newId(), date: formatDay(day), title: t('Milestone', '里程碑') }
   return { ...content, milestones: [...content.milestones, milestone] }
 }
 

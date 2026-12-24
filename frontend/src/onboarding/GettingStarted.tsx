@@ -10,21 +10,23 @@ import {
 } from '@/api/onboarding'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { setChecklistOpen, useChecklistOpen } from '@/onboarding/checklist-open'
 import { onOnboardingDone } from '@/onboarding/done'
 import { openSettings } from '@/settings/store'
 
-const LABELS: Record<Item, string> = {
-  add_card: 'Add a task card',
-  paste_link: 'Paste a task link onto the board',
-  search_filter: 'Search with a filter',
-  set_timer: 'Set a reminder',
-  timer_list: 'Open the list of reminders',
-  gantt_task: 'Put a task into a Gantt chart',
-  focus: 'Start a focus session',
-  tracker: 'Connect your tracker',
-}
+const labels = (t: T): Record<Item, string> => ({
+  add_card: t('Add a task card', '添加任务卡片'),
+  paste_link: t('Paste a task link onto the board', '把任务链接粘贴到画板上'),
+  search_filter: t('Search with a filter', '用筛选条件搜索'),
+  set_timer: t('Set a reminder', '设置提醒'),
+  timer_list: t('Open the list of reminders', '打开提醒列表'),
+  gantt_task: t('Put a task into a Gantt chart', '把任务放进甘特图'),
+  focus: t('Start a focus session', '开始一次专注'),
+  tracker: t('Connect your tracker', '连接你的跟踪器'),
+})
+type T = ReturnType<typeof useT>
 
 // Loaded on the first Show me: most people never press it.
 const Coach = lazy(() => import('@/onboarding/Coach'))
@@ -34,6 +36,8 @@ const ALL_DONE_MS = 2400
 
 /** The getting started pill and list; ticks items for as long as the person is signed in. */
 export function GettingStarted({ demo = false }: { demo?: boolean }) {
+  const t = useT()
+  const LABELS = labels(t)
   const queryClient = useQueryClient()
   const state = useOnboarding().data
   const change = (next: OnboardingChange) => saveOnboarding(queryClient, next)
@@ -96,14 +100,16 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
               variant="ghost"
               size="sm"
               className={cn('gap-1.5 text-[13px]', finished.current && 'getting-started-done')}
-              aria-label={`Getting started, ${done.length} of ${items.length} done`}
+              aria-label={t('Getting started, {a} of {b} done', '开始使用，已完成 {a}/{b}')
+                .replace('{a}', String(done.length))
+                .replace('{b}', String(items.length))}
             >
               {allDone ? (
                 <Check className="text-primary size-4" strokeWidth={2} />
               ) : (
                 <ListChecks className="size-4" strokeWidth={1.75} />
               )}
-              Getting started
+              {t('Getting started', '开始使用')}
               <span className="text-muted-foreground font-mono text-[12px]">
                 {done.length}/{items.length}
               </span>
@@ -112,9 +118,11 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
         </div>
         <PopoverContent side="top" align="start" className="w-80 gap-2 p-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[14px] font-semibold">Getting started</h2>
+            <h2 className="text-[14px] font-semibold">{t('Getting started', '开始使用')}</h2>
             <span className="text-muted-foreground text-[12px]">
-              {done.length} of {items.length}
+              {t('{a} of {b}', '{a}/{b}')
+                .replace('{a}', String(done.length))
+                .replace('{b}', String(items.length))}
             </span>
           </div>
           <div className="bg-muted h-1 overflow-hidden rounded-full">
@@ -123,7 +131,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
               style={{ width: `${(done.length / items.length) * 100}%` }}
             />
           </div>
-          <ul className="-mx-1 flex flex-col" aria-label="Getting started">
+          <ul className="-mx-1 flex flex-col" aria-label={t('Getting started', '开始使用')}>
             {items.map((item) => {
               const isDone = !!state.done[item]
               return (
@@ -139,11 +147,13 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
                   )}
                   <span className={cn('flex-1', isDone && 'text-muted-foreground line-through')}>
                     {LABELS[item]}
-                    <span className="sr-only">{isDone ? ', done' : ', not done yet'}</span>
+                    <span className="sr-only">
+                      {isDone ? t(', done', '，已完成') : t(', not done yet', '，尚未完成')}
+                    </span>
                   </span>
                   {!isDone && (
                     <Button variant="ghost" size="xs" onClick={() => showMe(item)}>
-                      Show me
+                      {t('Show me', '演示一下')}
                     </Button>
                   )}
                 </li>
@@ -160,7 +170,7 @@ export function GettingStarted({ demo = false }: { demo?: boolean }) {
                 change({ hidden: true })
               }}
             >
-              Hide
+              {t('Hide', '隐藏')}
             </Button>
           </div>
         </PopoverContent>

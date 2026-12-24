@@ -1,3 +1,4 @@
+import { getLang, t } from '@/lib/i18n'
 import { shortDate } from '@/lib/time'
 
 const MINUTE = 60_000
@@ -14,15 +15,20 @@ const DOTTED = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2}))?$/
 const ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
-export const PRESETS = [
-  { label: '15m', input: '15m' },
-  { label: '30m', input: '30m' },
-  { label: '1h', input: '1h' },
-  { label: '2h', input: '2h' },
-  { label: 'Tomorrow 10:00', input: 'tomorrow 10:00' },
-]
+export function presets() {
+  return [
+    { label: '15m', input: '15m' },
+    { label: '30m', input: '30m' },
+    { label: '1h', input: '1h' },
+    { label: '2h', input: '2h' },
+    { label: t('Tomorrow 10:00', '明天 10:00'), input: 'tomorrow 10:00' },
+  ]
+}
 
-export const WHEN_HINT = '30m, 2h, tomorrow 10:00, 25.10 15:00'
+// Suggestions read English only, so the hint stays as typed.
+export function whenHint() {
+  return '30m, 2h, tomorrow 10:00, 25.10 15:00'
+}
 
 export type When = { at: number } | { error: string }
 
@@ -31,8 +37,14 @@ export function parseWhen(input: string, now: number): When | null {
   const text = input.trim().toLowerCase().replace(/\s+/g, ' ')
   if (!text) return null
   const at = parseDuration(text, now) ?? parseMoment(text, now)
-  if (at === undefined) return { error: `Could not read this time. Try ${WHEN_HINT}.` }
-  if (at <= now) return { error: 'This time has already passed.' }
+  if (at === undefined)
+    return {
+      error: t(
+        `Could not read this time. Try ${whenHint()}.`,
+        `无法识别这个时间。请试试 ${whenHint()}。`,
+      ),
+    }
+  if (at <= now) return { error: t('This time has already passed.', '这个时间已经过去了。') }
   return { at }
 }
 
@@ -222,6 +234,15 @@ export function formatLeftLong(ms: number) {
   const minutes = Math.ceil(seconds / 60)
   if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
+  if (getLang() === 'zh') {
+    if (seconds < 60) return `${seconds} 秒`
+    const zhHours = Math.floor(minutes / 60)
+    const zhDays = Math.floor(zhHours / 24)
+    const rest = (n: number, unit: string) => (n ? `${n} ${unit}` : '')
+    return [rest(zhDays, '天'), rest(zhHours % 24, '小时'), rest(minutes % 60, '分钟')]
+      .filter(Boolean)
+      .join(' ')
+  }
   if (hours < 24) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`
   const days = Math.floor(hours / 24)
   if (days < 3 && hours % 24) return `${days} d ${hours % 24} h`
@@ -229,12 +250,41 @@ export function formatLeftLong(ms: number) {
 }
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const WEEKDAY_NAMES_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const MONTHS_ZH = [
+  '一月',
+  '二月',
+  '三月',
+  '四月',
+  '五月',
+  '六月',
+  '七月',
+  '八月',
+  '九月',
+  '十月',
+  '十一月',
+  '十二月',
+]
+// The interface language sets the words; the time zone is the user's.
+const weekday = (at: number) =>
+  getLang() === 'zh'
+    ? WEEKDAY_NAMES_ZH[new Date(at).getDay()]
+    : WEEKDAY_NAMES[new Date(at).getDay()]
+// The day in Chinese: "10月25日", with the year ("10月25日 2027年") outside the current one.
+function shortDateZh(at: number, now: number) {
+  const d = new Date(at)
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  const day = `${d.getMonth() + 1}${MONTHS_ZH[d.getMonth()].slice(-1)}${d.getDate()}日`
+  return sameYear ? day : `${day} ${d.getFullYear()}年`
+}
 const pad = (n: number) => String(n).padStart(2, '0')
 
 // The UI is English whatever the browser locale; the time zone is the user's.
 /** The moment as "Sun, Oct 25, 15:30", with the year outside the current one: "Sun, Oct 25, 2027, 15:30". */
 export function formatDue(at: number, now = Date.now()) {
-  return `${WEEKDAY_NAMES[new Date(at).getDay()]}, ${shortDate(at, now)}, ${formatClock(at)}`
+  const date = getLang() === 'zh' ? shortDateZh(at, now) : shortDate(at, now)
+  const list = getLang() === 'zh' ? '，' : ', '
+  return `${weekday(at)}${list}${date}${list}${formatClock(at)}`
 }
 
 /**
@@ -244,9 +294,13 @@ export function formatDue(at: number, now = Date.now()) {
 export function suggestionNote({ input, at }: Suggestion, now: number) {
   const d = new Date(at)
   const today = d.toDateString() === new Date(now).toDateString()
-  const date = shortDate(at, now)
+  const date = getLang() === 'zh' ? shortDateZh(at, now) : shortDate(at, now)
   if (input.includes(':')) return today ? '' : date
-  return today ? formatClock(at) : `${WEEKDAY_NAMES[d.getDay()]} ${date}, ${formatClock(at)}`
+  return today
+    ? formatClock(at)
+    : getLang() === 'zh'
+      ? `${weekday(at)} ${date} ${formatClock(at)}`
+      : `${weekday(at)} ${date}, ${formatClock(at)}`
 }
 
 /** Clock time only, 24-hour: "15:30". */

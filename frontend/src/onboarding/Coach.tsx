@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react'
 import type { Item } from '@/api/onboarding'
 import { Button } from '@/components/ui/button'
 import { formatShortcut, type ShortcutId } from '@/lib/shortcuts'
+import { useT } from '@/lib/i18n'
 import { onOnboardingDone } from '@/onboarding/done'
 
 type Hint = {
@@ -11,7 +12,7 @@ type Hint = {
   anchor?: string
   // A control whose menu is open while this hint shows; the hint moves on once it closes.
   closes?: string
-  text: string
+  text: (t: T) => string
 }
 
 type Plan = {
@@ -21,52 +22,116 @@ type Plan = {
 }
 
 const key = (id: ShortcutId) => formatShortcut(id)[0].join('')
+type T = ReturnType<typeof useT>
 
 const PLANS: Record<Exclude<Item, 'tracker'>, Plan> = {
   add_card: {
     hints: [
-      { anchor: 'tool-card', text: `Click the task card button, or press ${key('card')}.` },
-      { text: 'Type a task key like DEMO-5, a link or a JQL query, then press Enter.' },
+      {
+        anchor: 'tool-card',
+        text: (t) =>
+          t(
+            'Click the task card button, or press {key}.',
+            '点击任务卡片按钮，或按 {key}。',
+          ).replace('{key}', key('card')),
+      },
+      {
+        text: (t) =>
+          t(
+            'Type a task key like DEMO-5, a link or a JQL query, then press Enter.',
+            '输入任务键（如 DEMO-5）、链接或 JQL 查询，然后按回车。',
+          ),
+      },
     ],
   },
   paste_link: {
     hints: [
       {
-        text: `Copy a task link or a key like DEMO-7, click an empty spot on the board and press ${key('paste')}.`,
+        text: (t) =>
+          t(
+            'Copy a task link or a key like DEMO-7, click an empty spot on the board and press {key}.',
+            '复制任务链接或键（如 DEMO-7），点击画板空白处并按 {key}。',
+          ).replace('{key}', key('paste')),
       },
     ],
   },
   search_filter: {
     hints: [
       {
-        text: `Press ${key('search')}, type status: and pick a status, then pick a result.`,
+        text: (t) =>
+          t(
+            'Press {key}, type status: and pick a status, then pick a result.',
+            '按 {key}，输入 status: 并选择一个状态，然后选择一条结果。',
+          ).replace('{key}', key('search')),
       },
     ],
   },
   set_timer: {
     hints: [
-      { anchor: 'tool-timer', text: `Click the reminder button, or press ${key('timer')}.` },
-      { text: 'Now click a card. The reminder sits next to it.' },
+      {
+        anchor: 'tool-timer',
+        text: (t) =>
+          t('Click the reminder button, or press {key}.', '点击提醒按钮，或按 {key}。').replace(
+            '{key}',
+            key('timer'),
+          ),
+      },
+      {
+        text: (t) =>
+          t(
+            'Now click a card. The reminder sits next to it.',
+            '现在点击一张卡片，提醒会放在它旁边。',
+          ),
+      },
     ],
   },
   timer_list: {
-    hints: [{ anchor: 'timer-list', text: 'Click here to see every reminder on the board.' }],
-    fallback: { anchor: 'main-menu', text: 'Open the main menu and pick Reminders.' },
+    hints: [
+      {
+        anchor: 'timer-list',
+        text: (t) =>
+          t('Click here to see every reminder on the board.', '点击这里查看画板上的所有提醒。'),
+      },
+    ],
+    fallback: {
+      anchor: 'main-menu',
+      text: (t) => t('Open the main menu and pick Reminders.', '打开主菜单并选择“提醒”。'),
+    },
   },
   gantt_task: {
     hints: [
-      { anchor: 'tool-module', text: `Click Modules, or press ${key('module')}.` },
-      { closes: 'tool-module', text: 'Pick Gantt.' },
       {
-        text: 'Drag a card onto the chart, or click Add on it and type a task key or a plain task.',
+        anchor: 'tool-module',
+        text: (t) =>
+          t('Click Modules, or press {key}.', '点击“模块”，或按 {key}。').replace(
+            '{key}',
+            key('module'),
+          ),
+      },
+      { closes: 'tool-module', text: (t) => t('Pick Gantt.', '选择“甘特图”。') },
+      {
+        text: (t) =>
+          t(
+            'Drag a card onto the chart, or click Add on it and type a task key or a plain task.',
+            '把卡片拖到图表上，或点击图表上的“添加”，输入任务键或普通任务。',
+          ),
       },
     ],
   },
   focus: {
-    hints: [{ anchor: 'focus-start', text: 'Press Start. You can pause any time.' }],
+    hints: [
+      {
+        anchor: 'focus-start',
+        text: (t) => t('Press Start. You can pause any time.', '点击“开始”，随时可以暂停。'),
+      },
+    ],
     fallback: {
       anchor: 'main-menu',
-      text: 'Turn on Focus timer in the main menu, then press Start.',
+      text: (t) =>
+        t(
+          'Turn on Focus timer in the main menu, then press Start.',
+          '在主菜单中打开“专注计时器”，然后点击“开始”。',
+        ),
     },
   },
 }
@@ -149,6 +214,7 @@ export default function Coach({
   item: Exclude<Item, 'tracker'>
   onClose: () => void
 }) {
+  const t = useT()
   const [hints] = useState(() => hintsFor(item))
   const [at, setAt] = useState(0)
   const [done, setDone] = useState(false)
@@ -212,16 +278,16 @@ export default function Coach({
             <Check className="text-primary size-4" strokeWidth={2} aria-hidden />
             <Confetti />
           </span>
-          <span className="flex-1 font-medium">Done</span>
+          <span className="flex-1 font-medium">{t('Done', '完成')}</span>
         </>
       ) : (
         <>
-          <span className="flex-1 leading-normal">{hint.text}</span>
+          <span className="flex-1 leading-normal">{hint.text(t)}</span>
           <Button
             variant="ghost"
             size="icon-xs"
             className="text-muted-foreground -mt-1 -mr-1"
-            aria-label="Stop showing"
+            aria-label={t('Stop showing', '不再显示')}
             onClick={onClose}
           >
             <X />

@@ -1,4 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react'
+import { useT } from '@/lib/i18n'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { LANGUAGE_NAMES, matchLanguages, type CodeLanguage } from '@/canvas/code/languages'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ export function LanguagePicker({
   value: CodeLanguage
   onPick: (language: CodeLanguage) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -72,8 +74,8 @@ export function LanguagePicker({
         <Input
           autoFocus
           value={query}
-          placeholder="Find a language"
-          aria-label="Find a language"
+          placeholder={t('Find a language', '查找语言')}
+          aria-label={t('Find a language', '查找语言')}
           role="combobox"
           aria-expanded
           aria-controls="code-languages"
@@ -104,7 +106,9 @@ export function LanguagePicker({
             </div>
           ))}
           {found.length === 0 && (
-            <p className="text-muted-foreground px-2 py-1.5 text-sm">No such language</p>
+            <p className="text-muted-foreground px-2 py-1.5 text-sm">
+              {t('No such language', '没有这样的语言')}
+            </p>
           )}
         </div>
       </PopoverContent>

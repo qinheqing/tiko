@@ -1,4 +1,5 @@
 import { useReactFlow, type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Maximize2, Puzzle } from 'lucide-react'
 import { memo, useCallback, useContext, useEffect, type ReactNode } from 'react'
@@ -18,6 +19,7 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
   // Locked in place, a module keeps its title and size and is still worked in.
   const fixed = useReadOnly()
   const readOnly = useContext(ReadOnlyContext)
+  const t = useT()
   const planning = usePlanning()
   const { updateNodeData, updateNode } = useReactFlow()
   const host = useContext(ModuleHostContext)
@@ -86,8 +88,8 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label="Expand"
-            title="Expand"
+            aria-label={t('Expand', '展开')}
+            title={t('Expand', '展开')}
             className="nodrag text-muted-foreground -mr-1.5"
             onClick={() => expand(id)}
           >
@@ -115,8 +117,14 @@ function ModuleNodeView({ id, data, selected, width, height }: NodeProps<ModuleN
         ) : (
           <p className="text-muted-foreground p-3 text-[13px]">
             {def
-              ? 'This module has content this version cannot read.'
-              : `Unknown module "${data.kind}". A newer tiko can show it; it is kept as is.`}
+              ? t(
+                  'This module has content this version cannot read.',
+                  '此模块包含当前版本无法读取的内容。',
+                )
+              : t(
+                  'Unknown module "{kind}". A newer tiko can show it; it is kept as is.',
+                  '未知模块“{kind}”。更新版本的 tiko 可以显示它；内容已原样保留。',
+                ).replace('{kind}', data.kind)}
           </p>
         )}
       </div>

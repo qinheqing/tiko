@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { useT } from '@/lib/i18n'
 import { toastError } from '@/lib/toast'
 
 const clamp = (value: number, low: number, high: number) =>
@@ -56,6 +57,7 @@ export function StartVote({
   onOpenChange: (open: boolean) => void
   onStarted: (round: Round) => void
 }) {
+  const t = useT()
   const [name, setName] = useState('')
   const [votes, setVotes] = useState(5)
   const [stack, setStack] = useState(true)
@@ -69,7 +71,7 @@ export function StartVote({
     startRound(
       boardId,
       {
-        name: name.trim() || `Vote ${number}`,
+        name: name.trim() || t('Vote {n}', '投票 {n}').replace('{n}', String(number)),
         votes: clamp(votes, 1, 99),
         stack,
         minutes: timed ? clamp(minutes, 1, 60) : null,
@@ -88,10 +90,15 @@ export function StartVote({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Start a vote</DialogTitle>
+          <DialogTitle>{t('Start a vote', '发起投票')}</DialogTitle>
           <DialogDescription>
-            On {elements.length} {elements.length === 1 ? 'element' : 'elements'}. Nobody sees the
-            others' votes until the end, and the elements stay as they are until then.
+            {t(
+              "On {n}. Nobody sees the others' votes until the end, and the elements stay as they are until then.",
+              '针对 {n}。结束前无人能看到他人的选票，在此之前这些元素保持不变。',
+            ).replace(
+              '{n}',
+              `${elements.length} ${t(elements.length === 1 ? 'element' : 'elements', '个元素')}`,
+            )}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -102,16 +109,16 @@ export function StartVote({
           }}
         >
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="vote-name">Name</Label>
+            <Label htmlFor="vote-name">{t('Name', '名称')}</Label>
             <Input
               id="vote-name"
               value={name}
               maxLength={100}
-              placeholder={`Vote ${number}`}
+              placeholder={t('Vote {n}', '投票 {n}').replace('{n}', String(number))}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <Row id="vote-count" label="Votes per person">
+          <Row id="vote-count" label={t('Votes per person', '每人票数')}>
             <Input
               id="vote-count"
               type="number"
@@ -124,17 +131,20 @@ export function StartVote({
           </Row>
           <Row
             id="vote-stack"
-            label="Several votes on one element"
-            hint="Off: each person's votes go to different elements."
+            label={t('Several votes on one element', '可对同一元素投多票')}
+            hint={t(
+              "Off: each person's votes go to different elements.",
+              '关闭时：每人的选票须投给不同元素。',
+            )}
           >
             <Switch id="vote-stack" checked={stack} onCheckedChange={setStack} />
           </Row>
-          <Row id="vote-timed" label="Timer">
+          <Row id="vote-timed" label={t('Timer', '计时器')}>
             <div className="flex items-center gap-2">
               {timed && (
                 <>
                   <Input
-                    aria-label="Minutes"
+                    aria-label={t('Minutes', '分钟')}
                     type="number"
                     min={1}
                     max={60}
@@ -142,7 +152,7 @@ export function StartVote({
                     value={minutes}
                     onChange={(event) => setMinutes(event.target.valueAsNumber)}
                   />
-                  <span className="text-muted-foreground text-sm">min</span>
+                  <span className="text-muted-foreground text-sm">{t('min', '分钟')}</span>
                 </>
               )}
               <Switch id="vote-timed" checked={timed} onCheckedChange={setTimed} />
@@ -150,21 +160,24 @@ export function StartVote({
           </Row>
           <Row
             id="vote-anonymous"
-            label="Anonymous"
+            label={t('Anonymous', '匿名')}
             hint={
               anonymous
-                ? 'Results show counts only.'
-                : 'Results show who gave how many votes to each element.'
+                ? t('Results show counts only.', '结果只显示票数。')
+                : t(
+                    'Results show who gave how many votes to each element.',
+                    '结果显示每人给各元素投了几票。',
+                  )
             }
           >
             <Switch id="vote-anonymous" checked={anonymous} onCheckedChange={setAnonymous} />
           </Row>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('Cancel', '取消')}
             </Button>
             <Button type="submit" disabled={busy || elements.length === 0}>
-              Start vote
+              {t('Start vote', '开始投票')}
             </Button>
           </DialogFooter>
         </form>

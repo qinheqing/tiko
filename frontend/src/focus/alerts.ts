@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n'
 import type { Phase } from './timer'
 
 let audio: AudioContext | null = null
@@ -45,15 +46,23 @@ export async function askNotify(): Promise<NotifyPermission> {
   return Notification.requestPermission()
 }
 
-const MESSAGES: Record<Phase, [string, string]> = {
-  focus: ['Focus done', 'Time for a break.'],
-  short: ['Break over', 'Ready for the next focus.'],
-  long: ['Long break over', 'Ready for a new cycle.'],
+function messages(phase: Phase): [string, string] {
+  switch (phase) {
+    case 'focus':
+      return [t('Focus done', '专注完成'), t('Time for a break.', '该休息一下了。')]
+    case 'short':
+      return [t('Break over', '休息结束'), t('Ready for the next focus.', '准备好开始下一轮专注。')]
+    case 'long':
+      return [
+        t('Long break over', '长休息结束'),
+        t('Ready for a new cycle.', '准备好开始新的周期。'),
+      ]
+  }
 }
 
 export function notify(phase: Phase) {
   if (notifyPermission() !== 'granted') return
-  const [title, body] = MESSAGES[phase]
+  const [title, body] = messages(phase)
   try {
     new Notification(title, { body, tag: 'tiko-focus' })
   } catch {

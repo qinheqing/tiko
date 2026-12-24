@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n'
+
 export type Phase = 'focus' | 'short' | 'long'
 export type Status = 'idle' | 'running' | 'paused' | 'finished'
 
@@ -172,27 +174,36 @@ export function formatClock(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
-const PHASE_NAMES: Record<Phase, string> = {
-  focus: 'Focus',
-  short: 'Short break',
-  long: 'Long break',
+function phaseName(phase: Phase): { title: string; lower: string } {
+  if (phase === 'focus') return { title: t('Focus', '专注'), lower: t('focus', '专注') }
+  if (phase === 'short')
+    return { title: t('Short break', '短休息'), lower: t('short break', '短休息') }
+  return { title: t('Long break', '长休息'), lower: t('long break', '长休息') }
 }
 
 export function describe(state: TimerState, settings: TimerSettings, mode: Mode): string {
-  const round = `round ${state.round} of ${settings.rounds}`
-  const phase = PHASE_NAMES[state.phase]
+  const round = t('round {a} of {b}', '第 {a} 轮，共 {b} 轮')
+    .replace('{a}', String(state.round))
+    .replace('{b}', String(settings.rounds))
+  const phase = phaseName(state.phase)
   switch (mode) {
     case 'idle':
-      return state.phase === 'focus' ? `Ready to focus · ${round}` : `Ready: ${phase.toLowerCase()}`
+      return state.phase === 'focus'
+        ? t('Ready to focus · {round}', '准备开始专注 · {round}').replace('{round}', round)
+        : t('Ready: {phase}', '准备：{phase}').replace('{phase}', phase.lower)
     case 'focus':
-      return `Focus · ${round}`
+      return t('Focus · {round}', '专注 · {round}').replace('{round}', round)
     case 'break':
-      return phase
+      return phase.title
     case 'paused':
-      return `Paused: ${phase.toLowerCase()} · ${round}`
+      return t('Paused: {phase} · {round}', '已暂停：{phase} · {round}')
+        .replace('{phase}', phase.lower)
+        .replace('{round}', round)
     case 'done':
-      return `Focus done · take a ${state.round >= settings.rounds ? 'long' : 'short'} break`
+      return state.round >= settings.rounds
+        ? t('Focus done · take a long break', '专注完成 · 开始长休息')
+        : t('Focus done · take a short break', '专注完成 · 开始短休息')
     case 'rested':
-      return 'Break over · start the next focus'
+      return t('Break over · start the next focus', '休息结束 · 开始下一轮专注')
   }
 }

@@ -1,4 +1,5 @@
 import { type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { Resizer } from '@/canvas/nodes/Resizer'
 import { Rotator, turned, useTurnedHandles } from '@/canvas/nodes/Rotator'
 import { memo } from 'react'
@@ -12,6 +13,7 @@ import { useReadOnly } from '@/canvas/readonly'
 function TextNodeView({ id, data, selected }: NodeProps<TextNodeType>) {
   const readOnly = useReadOnly()
   useTurnedHandles(id, data.rotation)
+  const t = useT()
   return (
     <div className="relative h-full w-full" style={turned(data.rotation)}>
       <Resizer
@@ -38,7 +40,7 @@ function TextNodeView({ id, data, selected }: NodeProps<TextNodeType>) {
           value={data.text}
           field="text"
           maxLength={5000}
-          placeholder="Text"
+          placeholder={t('Text', '文本')}
         />
       </div>
       {/* Last, so the element never covers its turning spots. */}

@@ -9,6 +9,7 @@ import { AUTH_REQUIRED_EVENT } from '@/api/client'
 import { PLANNING_CHANGED_EVENT } from '@/api/planning'
 import { VOTES_CHANGED_EVENT } from '@/api/votes'
 import type { AppEdge, AppNode } from '@/canvas/types'
+import { t } from '@/lib/i18n'
 import { LOCAL, LiveBinding } from '@/live/binding'
 import { dragFeed, remoteDrags } from '@/live/drags'
 import {
@@ -172,8 +173,11 @@ export function useLiveBoard(
       decoder.pos = decoder.arr.length
       toast(
         count === 1
-          ? '1 row did not fit the plan and was left out.'
-          : `${count} rows did not fit the plan and were left out.`,
+          ? t('1 row did not fit the plan and was left out.', '有 1 行放不进计划，已略过。')
+          : t(
+              '{n} rows did not fit the plan and were left out.',
+              '有 {n} 行放不进计划，已略过。',
+            ).replace('{n}', String(count)),
         { id: 'gantt-trimmed' },
       )
     }
@@ -289,11 +293,17 @@ export function useLiveBoard(
       if (code === UPGRADE) {
         // The server takes nothing more from this tab: an edit now would be lost on reload.
         setStatus('outdated')
-        toast('A new version of tiko is out. Reload to get it.', {
-          id: 'tiko-upgrade',
-          duration: Infinity,
-          action: { label: 'Reload', onClick: () => window.location.reload() },
-        })
+        toast(
+          t('A new version of tiko is out. Reload to get it.', 'tiko 有新版本，重新加载即可使用。'),
+          {
+            id: 'tiko-upgrade',
+            duration: Infinity,
+            action: {
+              label: t('Reload', '重新加载'),
+              onClick: () => window.location.reload(),
+            },
+          },
+        )
       }
       if (code === ROOM_FULL) {
         setStatus('full')

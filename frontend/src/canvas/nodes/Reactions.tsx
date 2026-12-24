@@ -1,4 +1,5 @@
 import { useOnViewportChange } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { SmilePlus, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { stickerUrl } from '@/api/stickers'
@@ -20,13 +21,23 @@ const OWN_POINTER = 'nodrag nopan nowheel'
 const TAB =
   'bg-card border-border flex h-5 items-center rounded-t-none rounded-b-md border border-t-0 px-1.5'
 
+const ZH: Record<ReactionId, string> = {
+  like: '赞',
+  love: '爱',
+  party: '庆祝',
+  laugh: '笑死',
+  think: '嗯……',
+  dislike: '踩',
+}
+
 function Emoji({ id, size }: { id: ReactionId; size: number }) {
   const { source } = useReactions()
+  const t = useT()
   const { code, label } = REACTIONS.find((r) => r.id === id)!
   return (
     <img
       src={stickerUrl(code, 96, false, source)}
-      alt={label}
+      alt={t(label, ZH[id])}
       draggable={false}
       className="shrink-0"
       style={{ width: size, height: size }}
@@ -36,14 +47,15 @@ function Emoji({ id, size }: { id: ReactionId; size: number }) {
 
 /** The six emoji to pick from. */
 export function ReactionPicker({ onPick }: { onPick: (id: ReactionId) => void }) {
+  const t = useT()
   return (
     <div className="flex gap-0.5">
       {REACTIONS.map(({ id, label }) => (
         <button
           key={id}
           type="button"
-          aria-label={label}
-          title={label}
+          aria-label={t(label, ZH[id])}
+          title={t(label, ZH[id])}
           className="hover:bg-accent rounded-md p-1 transition-transform hover:scale-110"
           onClick={() => onPick(id)}
         >
@@ -57,6 +69,7 @@ export function ReactionPicker({ onPick }: { onPick: (id: ReactionId) => void })
 /** Reactions hung under a sticky or a card, with a button to add one. */
 export function Reactions({ id, data }: { id: string; data: Record<string, unknown> }) {
   const { me, react } = useReactions()
+  const t = useT()
   const [picking, setPicking] = useState(false)
   useOnViewportChange({ onStart: () => setPicking(false) })
   const given = reactionsOf(data)
@@ -89,8 +102,8 @@ export function Reactions({ id, data }: { id: string; data: Record<string, unkno
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label="Add reaction"
-              title="Add reaction"
+              aria-label={t('Add reaction', '添加表情回应')}
+              title={t('Add reaction', '添加表情回应')}
               className={cn(TAB, 'reaction-add text-muted-foreground hover:text-foreground')}
             >
               <SmilePlus className="size-3.5" strokeWidth={1.75} />
@@ -127,10 +140,11 @@ function Chip({
   onToggle?: () => void
 }) {
   const { label } = REACTIONS.find((r) => r.id === emoji)!
+  const t = useT()
   const chip = (
     <button
       type="button"
-      aria-label={`${label}: ${people.length}`}
+      aria-label={`${t(label, ZH[emoji])}: ${people.length}`}
       aria-pressed={onToggle ? own : undefined}
       // Not disabled: a viewer still hovers it for the names.
       aria-disabled={!onToggle}
@@ -169,6 +183,7 @@ function WhoReacted({
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState(false)
   const timer = useRef(0)
+  const t = useT()
   useOnViewportChange({ onStart: () => setOpen(false) })
   useEffect(() => () => window.clearTimeout(timer.current), [])
   // A guest of a public link sees counts only.
@@ -209,10 +224,13 @@ function WhoReacted({
       >
         <div className="text-muted-foreground flex items-center gap-1.5 px-1.5 pt-1 pb-1.5">
           <Emoji id={emoji} size={16} />
-          <span className="text-foreground font-medium">{label}</span>
+          <span className="text-foreground font-medium">{t(label, ZH[emoji])}</span>
           <span className="ml-auto tabular-nums">{people.length}</span>
         </div>
-        <ul className={cn('flex flex-col', all && 'max-h-60 overflow-y-auto')} aria-label="Reacted">
+        <ul
+          className={cn('flex flex-col', all && 'max-h-60 overflow-y-auto')}
+          aria-label={t('Reacted', '回应者')}
+        >
           {shown.map((person) => (
             <li key={person.id} className="flex items-center gap-2 rounded-md px-1.5 py-1">
               {person.known ? (
@@ -241,7 +259,7 @@ function WhoReacted({
             className="text-muted-foreground hover:bg-accent hover:text-foreground mt-0.5 rounded-md px-1.5 py-1 text-left"
             onClick={() => setAll(true)}
           >
-            and {more} more
+            {t('and {n} more', '还有{n}人').replace('{n}', String(more))}
           </button>
         )}
       </PopoverContent>

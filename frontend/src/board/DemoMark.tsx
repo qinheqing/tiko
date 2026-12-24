@@ -1,17 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { t, useT } from '@/lib/i18n'
 
 const DAY_MS = 24 * 3600 * 1000
 
 /** How long a demo visitor's boards are still kept, in whole days. */
 export function demoDaysLeft(expiresAt: string, now = Date.now()): string {
   const days = Math.max(1, Math.ceil((Date.parse(expiresAt) - now) / DAY_MS))
-  return days === 1 ? '1 day' : `${days} days`
+  return days === 1 ? t('1 day', '1 天') : t('{n} days', '{n} 天').replace('{n}', String(days))
 }
 
 /** Tells a demo visitor that their boards are temporary. */
 export function DemoMark({ expiresAt }: { expiresAt: string }) {
+  const t = useT()
   const queryClient = useQueryClient()
   // The visitor may have signed up in another tab: coming back to this one asks who they are now.
   useEffect(() => {
@@ -23,9 +25,12 @@ export function DemoMark({ expiresAt }: { expiresAt: string }) {
     <Badge
       variant="outline"
       className="text-muted-foreground mx-1"
-      title="Only you see your boards. They are deleted after 7 days without a visit; keep real work data out of the demo."
+      title={t(
+        'Only you can see your boards. They are deleted after 7 days without a visit; keep real work data out of the demo.',
+        '画板只有你自己可见。连续 7 天未访问后将被删除；请勿在演示中存放真实工作数据。',
+      )}
     >
-      Demo · {demoDaysLeft(expiresAt)}
+      {t('Demo', '演示')} · {demoDaysLeft(expiresAt)}
     </Badge>
   )
 }

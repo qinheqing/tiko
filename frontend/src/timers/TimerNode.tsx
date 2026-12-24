@@ -5,6 +5,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { takeFresh } from '@/canvas/editing'
 import { taskRef, TasksContext } from '@/canvas/tasks-context'
 import type { TaskCardData, TimerData, TimerNode as TimerNodeType } from '@/canvas/types'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { holderLabel } from './attach'
 import { useNow } from './clock'
@@ -25,19 +26,25 @@ const ICONS: Record<TimerState, typeof AlarmClock> = {
   watching: Eye,
 }
 
-function hint(data: TimerData, state: TimerState, now: number) {
+function hint(t: T, data: TimerData, state: TimerState, now: number) {
   const at = goesOffAt(data)
   if (data.watch && state !== 'done') {
     const watch = describeWatch(data.watch)
-    return state === 'fired' ? watch : `Goes off ${watch}`
+    return state === 'fired'
+      ? watch
+      : t('Goes off {watch}', '{watch}响铃').replace('{watch}', watch)
   }
-  if (at === null) return 'Waiting'
-  if (state === 'fired') return `Went off ${formatDue(at, now)}`
-  if (state === 'done') return 'Done'
-  return `${formatDue(at, now)} · in ${formatLeftLong(at - now)}`
+  if (at === null) return t('Waiting', '等待中')
+  if (state === 'fired')
+    return t('Went off {when}', '已于 {when} 响铃').replace('{when}', formatDue(at, now))
+  if (state === 'done') return t('Done', '已完成')
+  return `${formatDue(at, now)} · ${t('in {left}', '{left}后').replace('{left}', formatLeftLong(at - now))}`
 }
 
+type T = ReturnType<typeof useT>
+
 function TimerNodeView({ id, data, parentId, selected, dragging }: NodeProps<TimerNodeType>) {
+  const t = useT()
   const now = useNow()
   const { updateNodeData, deleteElements } = useReactFlow()
   const holder = useStore((s) => {
@@ -80,7 +87,7 @@ function TimerNodeView({ id, data, parentId, selected, dragging }: NodeProps<Tim
           onClick={onClick}
           data-state={state}
           data-flash={flashing || undefined}
-          aria-label={`Reminder${data.note ? `: ${data.note}` : ''}`}
+          aria-label={`${t('Reminder', '提醒')}${data.note ? `: ${data.note}` : ''}`}
           className={cn(
             'timer-cube group relative flex size-10 flex-col items-center justify-center gap-0.5 rounded-lg',
             selected && 'ring-primary ring-2 ring-offset-1',
@@ -89,7 +96,7 @@ function TimerNodeView({ id, data, parentId, selected, dragging }: NodeProps<Tim
           <Icon className="size-3.5" strokeWidth={2} />
           {data.repeat && !data.watch && state !== 'done' && (
             <Repeat
-              aria-label="Repeats"
+              aria-label={t('Repeats', '重复')}
               className="bg-card text-foreground absolute -top-1.5 -right-1.5 size-3.5 rounded-full border p-0.5"
               strokeWidth={2.5}
             />
@@ -105,7 +112,7 @@ function TimerNodeView({ id, data, parentId, selected, dragging }: NodeProps<Tim
               className="bg-foreground/80 text-background pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-30 hidden max-w-72 -translate-x-1/2 flex-col rounded-[4px] px-1.5 py-1 text-[11px] leading-4 whitespace-nowrap group-hover:flex"
             >
               {data.note && <span className="truncate font-semibold">{data.note}</span>}
-              <span className="tabular-nums opacity-80">{hint(data, state, now)}</span>
+              <span className="tabular-nums opacity-80">{hint(t, data, state, now)}</span>
             </span>
           )}
         </div>

@@ -9,6 +9,7 @@ import type { GanttContent } from '@/modules/gantt/schema'
 import { parseDay, today, type Day } from '@/modules/gantt/timeline'
 import { visibleRows, type TreeRow } from '@/modules/gantt/tree'
 import type { PlanningState } from '@/planning/context'
+import { t } from '@/lib/i18n'
 
 // Mirror MAX_FILTERS and MAX_FILTER_VALUES in backend/app/domain/modules/gantt.py.
 export const MAX_FILTERS = 20
@@ -17,13 +18,18 @@ export const PERSON = 'person'
 export const TEAM = 'team'
 // The plan status filter (spec 065): not a field, so it never clashes with a tracker's Status.
 export const STATUS = 'status'
-export const STATUSES = [
-  { value: 'blocker', label: 'Blocker' },
-  { value: 'risk', label: 'Risk' },
-  { value: 'overdue', label: 'Overdue' },
-  { value: 'done', label: 'Done' },
-  { value: 'not_done', label: 'Not done' },
+const STATUSES = [
+  { value: 'blocker', en: 'Blocker', zh: '阻塞' },
+  { value: 'risk', en: 'Risk', zh: '风险' },
+  { value: 'overdue', en: 'Overdue', zh: '逾期' },
+  { value: 'done', en: 'Done', zh: '已完成' },
+  { value: 'not_done', en: 'Not done', zh: '未完成' },
 ]
+
+/** The plan statuses a filter offers, named in the interface language. */
+export function statusOptions(t: (en: string, zh: string) => string) {
+  return STATUSES.map(({ value, en, zh }) => ({ value, label: t(en, zh) }))
+}
 // The strip of views and filter chips above the Gantt, shown with Planning on.
 export const FILTER_BAR = 36
 
@@ -160,7 +166,7 @@ export function filterOptions(
   key: string,
   taskOf?: TaskOf,
 ): { value: string; label: string }[] {
-  if (key === STATUS) return STATUSES
+  if (key === STATUS) return statusOptions(t)
   const chosen = content.filters?.[key] ?? []
   const field = planning.fields.find((f) => f.id === key)
   if (field?.kind === 'tracker') {

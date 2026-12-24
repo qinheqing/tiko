@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { useT } from '@/lib/i18n'
 import {
   Bookmark,
   Bug,
@@ -86,7 +87,14 @@ export function typeIcon(typeName: string, chosen: Record<string, string>): Luci
 
 export function TypeIcon({ typeName }: { typeName: string }) {
   const Icon = typeIcon(typeName, useContext(TypeIconsContext))
-  return <Icon aria-label={typeName || 'Issue'} className="size-3.5 shrink-0" strokeWidth={1.75} />
+  const t = useT()
+  return (
+    <Icon
+      aria-label={typeName || t('Issue', '问题')}
+      className="size-3.5 shrink-0"
+      strokeWidth={1.75}
+    />
+  )
 }
 
 const LOZENGE = {

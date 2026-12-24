@@ -3,6 +3,7 @@ import type { Row } from '@/modules/gantt/rows'
 import type { GanttContent } from '@/modules/gantt/schema'
 import { fitStages } from '@/modules/gantt/stages'
 import { formatDate, parseDay, type Span } from '@/modules/gantt/timeline'
+import { t } from '@/lib/i18n'
 
 // A side the tracker has no date for is drawn a week from the other, like a new bar.
 export const GUESS_DAYS = 6
@@ -130,7 +131,9 @@ export function drift(task: Task | undefined, shown: Span): Tracked | null {
 
 /** The tracker's own dates in words; a side it has none for is left out. */
 export function trackerDates({ span, guess }: Tracked) {
-  if (guess === 'start') return `Due ${formatDate(span.end)}`
-  if (guess === 'end') return `Starts ${formatDate(span.start)}`
+  if (guess === 'start')
+    return t('Due {date}', '截止 {date}').replace('{date}', formatDate(span.end))
+  if (guess === 'end')
+    return t('Starts {date}', '开始于 {date}').replace('{date}', formatDate(span.start))
   return `${formatDate(span.start)} – ${formatDate(span.end)}`
 }

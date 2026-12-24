@@ -15,10 +15,12 @@ import {
 import { Input } from '@/components/ui/input'
 import { useRestore } from '@/home/organize'
 import { goTo } from '@/lib/navigation'
+import { useT } from '@/lib/i18n'
 import { ERROR_MS, toastError } from '@/lib/toast'
 
 /** Inline name field in the top bar; Enter saves, Escape or leaving the field cancels. */
 export function RenameBoardForm({ board, onDone }: { board: BoardSummary; onDone: () => void }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [name, setName] = useState(board.name)
   const rename = useMutation({
@@ -38,7 +40,7 @@ export function RenameBoardForm({ board, onDone }: { board: BoardSummary; onDone
   return (
     <form onSubmit={submit} className="flex items-center gap-1">
       <label htmlFor="board-rename" className="sr-only">
-        Board name
+        {t('Board name', '画板名称')}
       </label>
       <Input
         id="board-rename"
@@ -54,7 +56,7 @@ export function RenameBoardForm({ board, onDone }: { board: BoardSummary; onDone
         disabled={rename.isPending}
         aria-invalid={rename.isError}
       />
-      <Button type="submit" size="icon" variant="ghost" aria-label="Save name">
+      <Button type="submit" size="icon" variant="ghost" aria-label={t('Save name', '保存名称')}>
         <Check strokeWidth={1.75} />
       </Button>
     </form>
@@ -68,6 +70,7 @@ type TrashProps = {
 
 /** Asks before a board moves to the trash, then offers to undo it. */
 export function TrashBoardDialog({ board, onOpenChange }: TrashProps) {
+  const t = useT()
   const queryClient = useQueryClient()
   const restore = useRestore()
   const trash = useMutation({
@@ -86,11 +89,14 @@ export function TrashBoardDialog({ board, onOpenChange }: TrashProps) {
       void queryClient.invalidateQueries({ queryKey: ['boards'] })
       void queryClient.invalidateQueries({ queryKey: ['trash'] })
       onOpenChange(false)
-      toast.success(`${target.name} moved to the trash`, {
-        action: { label: 'Undo', onClick: () => restore.mutate(target.id) },
-        // Long enough to reach Undo.
-        duration: ERROR_MS,
-      })
+      toast.success(
+        t('{name} moved to the trash', '{name} 已移入回收站').replace('{name}', target.name),
+        {
+          action: { label: t('Undo', '撤销'), onClick: () => restore.mutate(target.id) },
+          // Long enough to reach Undo.
+          duration: ERROR_MS,
+        },
+      )
     },
     onError: toastError,
   })
@@ -98,22 +104,24 @@ export function TrashBoardDialog({ board, onOpenChange }: TrashProps) {
     <Dialog open={board !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Move to trash?</DialogTitle>
+          <DialogTitle>{t('Move to trash?', '移入回收站？')}</DialogTitle>
           <DialogDescription>
-            "{board?.name}" waits in the trash for 30 days. Until you restore it, people it is
-            shared with lose it and its public link stops working.
+            {t(
+              '"{name}" waits in the trash for 30 days. Until you restore it, people it is shared with lose it and its public link stops working.',
+              '“{name}”将在回收站中保留 30 天。在你恢复之前，与之共享的人将看不到它，它的公开链接也会失效。',
+            ).replace('{name}', board?.name ?? '')}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('Cancel', '取消')}
           </Button>
           <Button
             variant="destructive"
             disabled={trash.isPending}
             onClick={() => board && trash.mutate(board)}
           >
-            Move to trash
+            {t('Move to trash', '移入回收站')}
           </Button>
         </DialogFooter>
       </DialogContent>

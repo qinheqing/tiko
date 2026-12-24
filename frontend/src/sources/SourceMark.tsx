@@ -1,12 +1,14 @@
 import { CircleHelp } from 'lucide-react'
 import { useContext } from 'react'
 import { Emblem } from '@/components/Emblem'
+import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { BoardSourcesContext } from '@/sources/board-sources'
 import { isKnownSource, sourceMark, sourceName } from '@/sources/registry'
 
 /** The small logo of the tracker a task comes from. */
 export function SourceMark({ source, className }: { source: string; className?: string }) {
+  const t = useT()
   const size = cn('inline-block size-3.5 shrink-0', className)
   const mark = sourceMark(source)
   if (mark?.mark) {
@@ -27,14 +29,19 @@ export function SourceMark({ source, className }: { source: string; className?: 
   }
   if (isKnownSource(source)) {
     return (
-      <span role="img" aria-label="Demo task" title="Demo task" className={size}>
+      <span
+        role="img"
+        aria-label={t('Demo task', '演示任务')}
+        title={t('Demo task', '演示任务')}
+        className={size}
+      >
         <Emblem className="size-full" />
       </span>
     )
   }
   return (
     <CircleHelp
-      aria-label="Unknown tracker"
+      aria-label={t('Unknown tracker', '未知跟踪器')}
       className={cn(size, 'text-muted-foreground')}
       strokeWidth={1.75}
     />

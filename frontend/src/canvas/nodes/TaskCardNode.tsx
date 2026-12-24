@@ -1,4 +1,5 @@
 import { useOnViewportChange, useReactFlow, type NodeProps } from '@xyflow/react'
+import { useT } from '@/lib/i18n'
 import { memo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -26,6 +27,7 @@ function clip(text: string) {
 
 function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
   const task = useTask(data)
+  const t = useT()
   const linkProps = useTaskLinkProps()
   const { updateNodeData } = useReactFlow()
   const [open, setOpen] = useState(false)
@@ -101,9 +103,11 @@ function TaskCardNodeView({ id, data, selected }: NodeProps<TaskCardNodeType>) {
                 {shortKey(task?.source ?? data.source, data.key, task?.type_name)}
               </a>
             )}
-            {!task && <span className="text-muted-foreground">Loading…</span>}
+            {!task && <span className="text-muted-foreground">{t('Loading…', '加载中……')}</span>}
             {task?.state === 'not_found' && (
-              <span className="text-muted-foreground">Not found or no access</span>
+              <span className="text-muted-foreground">
+                {t('Not found or no access', '未找到或无权访问')}
+              </span>
             )}
             {(noToken || notConnected) && task.summary && (
               // What was last seen of the task, until its tracker can be asked again.
